@@ -1,6 +1,6 @@
 # 17-0 milestone tracker
 
-**Resume here:** M01–M10 complete. Next: M11, the scoring contract. See the decisions below and the [research brief](research.md). No Railway resources exist yet.
+**Resume here:** M01–M11 complete. Next: M12, weekly scoring and summaries. See the [scoring contract](scoring.md) and [research brief](research.md). No Railway resources exist yet.
 
 ## Working agreement
 
@@ -18,7 +18,7 @@ One minor milestone per commit on `main`; push each independently to `origin/mai
 - [x] **M08 – Kicker normalization.** Validated made, missed and blocked kicks, distance coverage, and incomplete-input behavior.
 - [x] **M09 – D/ST normalization.** Cross-checked defensive and special-teams attribution; missing weekly/PBP evidence stays unknown.
 - [x] **M10 – Availability inputs.** Joined all 17 injury report seasons (2009–2025); kept stat rows, reports, and conflicting evidence separate without inferring participation.
-- [ ] **M11 – Scoring contract.** After user approval, freeze rules for points, averages, floor/ceiling, samples, availability and positional ranking.
+- [x] **M11 – Scoring contract.** Locked half-PPR, kicker and D/ST points, plus 70% average, 20% floor and 10% ceiling. Injury reports are separate from ranking.
 - [ ] **M12 – Weekly scoring and summaries.** Test offense, K and D/ST scoring, percentiles, and sample counts.
 - [ ] **M13 – Candidate rankings.** Test era normalization, rankings, deterministic ties, and multiple ranked options for fallback.
 - [ ] **M14 – Catalog builder and historical audit.** Audit coverage from 2000 through the latest completed season and flag gaps in selectable roles.
@@ -43,6 +43,6 @@ One minor milestone per commit on `main`; push each independently to `origin/mai
 
 ## Remaining decision gates
 
-- **M11:** Approve scoring weights and the treatment of limited historical availability evidence after the data audit.
+
 - **M19–M20:** Approve draft presentation and projection model; both rating and record are already in scope.
 - **M24–M25:** Confirm Railway workspace, plan/spend, environment, domain, and launch timing before provisioning or public release.
