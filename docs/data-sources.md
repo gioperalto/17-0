@@ -14,6 +14,8 @@ Pinned endpoint verification inputs (SHA-256 of the original bytes; release asse
 
 Importers receive decompressed CSV streams. Required columns are selected by name; reordered and extra columns are allowed, missing/duplicate headers and inconsistent row widths fail. Tests use local fixtures only. For additional seasons use the same weekly filename patterns with the desired year and record the exact asset digests. Asset existence is not evidence of complete games or coverage.
 
+See [M20 historical leadership evidence](historical-leadership.md) for the offline coaching, ownership and personnel join and the opt-in audit against the pinned schedule.
+
 ## D/ST evidence
 
 PBP inputs (gzip bytes; credit nflverse/nflfastR): [2000](https://github.com/nflverse/nflverse-data/releases/download/pbp/play_by_play_2000.csv.gz) `18804cf9e8299adbbb6cdaca479aa2b33f3a76f4389afe5ccdc654b12477d7e8`; [2025](https://github.com/nflverse/nflverse-data/releases/download/pbp/play_by_play_2025.csv.gz) `a518c6b8750cc671f6078e71aa7a44033b37b5ba02dbd714e5fc9faee782c758`. The fixture projects only TDs and final play rows. Match PBP final scores to the schedule before using TD counts. This is a sanity check, not proof that every play is present. Do not substitute `pt_return_tds` (punting side) or sum aggregate TD columns as if they were disjoint. In particular, the 2025 Baltimore weekly `def_tds` is zero despite a verified fumble-return score. Points against is the opponent's final scoreboard total from all units, not a scoring-policy decision about which points a defense should be charged.

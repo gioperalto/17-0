@@ -1,0 +1,21 @@
+franchise,role,name,title,first_season,last_season,from,until,source
+CAR,owner,David Tepper,Owner,2018,2020,2018-07-09,,https://www.nfl.com/news/panthers-finalize-sale-to-david-tepper-coo-resigns-0ap3000000939752
+CAR,personnel,Marty Hurney,Interim General Manager,2017,2017,,,https://www.nfl.com/news/carolina-panthers-fire-general-manager-marty-hurney
+CAR,personnel,Marty Hurney,General Manager,2018,2020,,2020-12-21,https://www.nfl.com/news/carolina-panthers-fire-general-manager-marty-hurney
+CAR,interim_coach,Perry Fewell,Interim Head Coach,2019,2019,2019-12-03,,https://www.panthers.com/news/carolina-panthers-part-ways-with-head-coach-ron-rivera
+CLE,owner,Randy Lerner,Controlling owner,2012,2012,,2012-10-25,https://www.nfl.com/news/sale-of-cleveland-browns-to-jimmy-haslam-finalized-0ap1000000085361
+CLE,owner,Jimmy Haslam,Controlling owner,2012,2012,2012-10-25,,https://www.nfl.com/news/sale-of-cleveland-browns-to-jimmy-haslam-finalized-0ap1000000085361
+CLE,owner,Dee and Jimmy Haslam,Owners,2018,2018,,,https://www.clevelandbrowns.com/news/browns-head-coach-hue-jackson-relieved-of-duties
+CLE,personnel,John Dorsey,General Manager,2017,2019,2017-12-07,2019-12-31,https://www.clevelandbrowns.com/news/browns-and-john-dorsey-mutually-part-ways
+CLE,interim_coach,Gregg Williams,Interim Head Coach,2018,2018,2018-10-29,,https://www.clevelandbrowns.com/news/browns-head-coach-hue-jackson-relieved-of-duties
+DEN,owner,Walton-Penner Family Ownership Group,Ownership group,2022,2022,2022-08-09,,https://www.denverbroncos.com/news/putting-a-winning-team-on-the-field-is-our-no-1-priority-walton-penner-family-ow
+DEN,personnel,George Paton,General Manager,2022,2022,,,https://www.denverbroncos.com/news/broncos-part-ways-with-head-coach-nathaniel-hackett
+DEN,interim_coach,Jerry Rosburg,Interim Head Coach,2022,2022,2022-12-26,,https://www.denverbroncos.com/news/broncos-name-jerry-rosburg-as-interim-head-coach
+GB,owner,Green Bay Packers Inc.,Community-owned corporation,2002,2025,,,https://www.packers.com/history/
+GB,personnel,Brian Gutekunst,General Manager,2018,2025,2018-01-08,,https://www.packers.com/news/packers-sign-gutekunst-lafleur-and-ball-to-contract-extensions-jan-30-2026
+GB,interim_coach,Joe Philbin,Interim Head Coach,2018,2018,2018-12-03,,https://packers.com/news/packers-announce-head-coaching-change
+NE,personnel,Bill Belichick,Head Coach (final say on roster),2023,2023,,,https://www.patriots.com/news/patriots-mailbag-setting-the-table-for-the-patriots-offseason
+NE,personnel,Eliot Wolf,Executive Vice President of Player Personnel,2024,2024,2024-05-11,,https://www.patriots.com/news/eliot-wolf-named-executive-vice-president-of-player-personnel
+WAS,owner,Josh Harris-led ownership group,Ownership group,2023,2023,2023-07-21,,https://www.commanders.com/news/josh-harris-announces-acquisition-of-washington-commanders
+WAS,personnel,Martin Mayhew,General Manager,2021,2023,,,https://www.commanders.com/news/martin-mayhew-retires-after-26-nfl-seasons
+WAS,personnel,Adam Peters,General Manager,2024,2024,2024-01-15,,https://www.commanders.com/news/washington-commanders-name-adam-peters-general-manager

@@ -79,6 +79,10 @@ func ReadSchedule(r io.Reader) (*Schedule, error) {
 	if err != nil {
 		return nil, err
 	}
+	return scheduleFromRows(rows)
+}
+
+func scheduleFromRows(rows []row) (*Schedule, error) {
 	s := &Schedule{make(map[teamSeason][]TeamGame), make(map[gameTeam]TeamGame), make(map[teamWeek]TeamGame)}
 	ids := make(map[string]bool)
 	for _, r := range rows {
