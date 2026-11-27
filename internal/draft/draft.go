@@ -42,6 +42,7 @@ type State struct {
 	Franchise catalog.TeamKey
 	Draw      catalog.TeamKey
 	Roster    [slotCount]Selection
+	Rerolls   RerollBudget
 }
 
 func (s State) Complete() bool {

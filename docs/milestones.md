@@ -1,6 +1,6 @@
 # 17-0 milestone tracker
 
-**Resume here:** M01–M16 complete. Next: M17, independent rerolls, after confirming budgets and franchise lock timing in [franchise and modes](franchise-and-modes.md). The release seed is not yet packaged for Railway; see the [Railway guide](railway.md).
+**Resume here:** M01–M17 complete. Next: M18, stateless game interface. Confirm Pro reveal timing before implementing it; see [franchise and modes](franchise-and-modes.md). The release seed is not yet packaged for Railway; see the [Railway guide](railway.md).
 
 ## Working agreement
 
@@ -24,9 +24,9 @@ One minor milestone per commit on `main`; push each independently to `origin/mai
 - [x] **M14 – Catalog builder and historical audit.** Reproduced the catalog for all 830 franchise-seasons from 2000–2025, flagged source gaps separately, and included derived injury-report evidence.
 - [x] **M15 – Catalog loading and recovery.** Validated checksum/schema and immutable lookups; exercised idempotent volume seeding, failure readiness, and rollback locally.
 - [x] **M16 – Draft core.** Implemented independent schedule-franchise and round-player draws; verified seven-slot auto-selection, cross-season duplicate rejection, and WR fallback.
-- [ ] **M17 – Rerolls.** Test separate franchise team/year and player team/year controls, independent budgets, axis preservation, and no-op cases.
+- [x] **M17 – Rerolls.** Enforced one use per control per draft, unchanged state when no alternative exists, and both Franchise rerolls locking on the first pick.
 - [ ] **M18 – Stateless game interface.** Complete a draft in both modes without server-side user data. Test that Pro never receives unpicked candidate previews and Standard does.
-- [ ] **M19 – Draft UI.** Build a mobile-first Bulma UI with mode selection and grouped Franchise and Player Draw controls; test visible information in both modes.
+- [ ] **M19 – Draft UI.** Build a mobile-first Bulma UI with mode selection and grouped rerolls; test visible information in both modes, the upfront Franchise lock warning, and visible disabled controls after the first pick.
 - [ ] **M20 – Results.** Generate 17 played games with home-and-away games against each historical division rival and difficulty based on opponents. Show rating, record, and an injury-aware recap consistent with the simulated game log.
 - [ ] **M21 – X sharing.** Include record and rating in the prefilled composer and copy fallback without automatic posting or persisted results.
 - [ ] **M22 – Release QA and performance.** Test keyboard/mobile/full draft flows and measure startup, response latency and catalog memory against recorded budgets.
@@ -45,5 +45,5 @@ One minor milestone per commit on `main`; push each independently to `origin/mai
 ## Remaining decision gates
 
 
-- **M16–M20:** Both independent draws start in 2002 and use the same cataloged franchise-seasons. Confirm reroll timing, ownership treatment, and Pro reveal timing before the respective implementation. Approve the opponent-strength and injury calibration for results.
+- **M18–M20:** Confirm ownership treatment and Pro reveal timing before the respective implementation. Approve the opponent-strength and injury calibration for results.
 - **M24–M25:** Confirm Railway workspace, plan/spend, environment, domain, and launch timing before provisioning or public release.
