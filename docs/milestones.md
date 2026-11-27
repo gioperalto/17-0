@@ -1,6 +1,6 @@
 # 17-0 milestone tracker
 
-**Resume here:** M01–M04 checkpointed. Next: M05, validate source schemas and prepare fixtures. See the decisions below and the [research brief](research.md). No Railway resources exist yet.
+**Resume here:** M01–M05 complete. Next: M06, schedule normalization. See the decisions below and the [research brief](research.md). No Railway resources exist yet.
 
 ## Working agreement
 
@@ -12,7 +12,7 @@ One minor milestone per commit on `main`; push each independently to `origin/mai
 - [x] **M02 – Draft and storage decisions.** Record approval of rerolls, eligibility and duplicates, persistence boundaries, and launch feature scope.
 - [x] **M03 – Go service skeleton.** Race tests, vet, independent review, and binary smoke test passed: custom `PORT`, `GET /healthz` 200, SIGTERM exit 0.
 - [x] **M04 – CI checks.** Go format, vet, race tests, and build run in GitHub Actions without historical data downloads. Check the workflow result for this commit on GitHub.
-- [ ] **M05 – Source contract and fixtures.** Pin inputs and attribution; test schema drift and representative early/recent fixtures.
+- [x] **M05 – Source contract and fixtures.** Pinned nflverse sources, attributed 2000/2025 fixtures, and exercised schema-drift tests.
 - [ ] **M06 – Schedule and franchise normalization.** Test expansions, moves, aliases, and historical names; only completed regular-season games count.
 - [ ] **M07 – Offensive data normalization.** Turn QB, RB, WR and TE rows into team-stint game lines; prove split-team isolation.
 - [ ] **M08 – Kicker normalization.** Validate makes, misses and distance inputs; handle incomplete fields explicitly.
