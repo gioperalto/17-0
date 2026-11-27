@@ -1,6 +1,6 @@
 # 17-0 milestone tracker
 
-**Resume here:** M01–M15 complete. Next: M16, draft state and auto-selection. See [franchise and modes](franchise-and-modes.md) and the [Railway guide](railway.md). The loader has been tested locally; the release seed is not yet packaged for Railway.
+**Resume here:** M01–M16 complete. Next: M17, independent rerolls, after confirming budgets and franchise lock timing in [franchise and modes](franchise-and-modes.md). The release seed is not yet packaged for Railway; see the [Railway guide](railway.md).
 
 ## Working agreement
 
@@ -23,7 +23,7 @@ One minor milestone per commit on `main`; push each independently to `origin/mai
 - [x] **M13 – Candidate rankings.** Verified 70/20/10 same-season position normalization, exact tie-breaking from weekly scores, and ranked team-role fallbacks.
 - [x] **M14 – Catalog builder and historical audit.** Reproduced the catalog for all 830 franchise-seasons from 2000–2025, flagged source gaps separately, and included derived injury-report evidence.
 - [x] **M15 – Catalog loading and recovery.** Validated checksum/schema and immutable lookups; exercised idempotent volume seeding, failure readiness, and rollback locally.
-- [ ] **M16 – Draft core.** Model independent schedule-franchise and round-player draws; test auto-selection, duplicate rejection, and WR fallback.
+- [x] **M16 – Draft core.** Implemented independent schedule-franchise and round-player draws; verified seven-slot auto-selection, cross-season duplicate rejection, and WR fallback.
 - [ ] **M17 – Rerolls.** Test separate franchise team/year and player team/year controls, independent budgets, axis preservation, and no-op cases.
 - [ ] **M18 – Stateless game interface.** Complete a draft in both modes without server-side user data. Test that Pro never receives unpicked candidate previews and Standard does.
 - [ ] **M19 – Draft UI.** Build a mobile-first Bulma UI with mode selection and grouped Franchise and Player Draw controls; test visible information in both modes.
