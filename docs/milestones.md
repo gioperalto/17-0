@@ -1,6 +1,6 @@
 # 17-0 milestone tracker
 
-**Resume here:** M01–M02 complete. Next: M03, the Go service skeleton. See the decisions below and the [research brief](research.md). No Railway resources exist yet.
+**Resume here:** M01–M03 complete. Next: M04, GitHub Actions CI. See the decisions below and the [research brief](research.md). No Railway resources exist yet.
 
 ## Working agreement
 
@@ -10,7 +10,7 @@ One minor milestone per commit on `main`; push each independently to `origin/mai
 
 - [x] **M01 – Research and plan.** Review the reference draft loop, sample historical source data, document design risks, and checkpoint the work in Git.
 - [x] **M02 – Draft and storage decisions.** Record approval of rerolls, eligibility and duplicates, persistence boundaries, and launch feature scope.
-- [ ] **M03 – Go service skeleton.** Local start/shutdown and HTTP smoke test pass; service reads `PORT`.
+- [x] **M03 – Go service skeleton.** Race tests, vet, independent review, and binary smoke test passed: custom `PORT`, `GET /healthz` 200, SIGTERM exit 0.
 - [ ] **M04 – CI checks.** Go format, vet, race tests, and build run on `main` without real upstream downloads.
 - [ ] **M05 – Source contract and fixtures.** Pin inputs and attribution; test schema drift and representative early/recent fixtures.
 - [ ] **M06 – Schedule and franchise normalization.** Test expansions, moves, aliases, and historical names; only completed regular-season games count.
@@ -42,7 +42,6 @@ One minor milestone per commit on `main`; push each independently to `origin/mai
 - **Design:** Use [Bulma](https://bulma.io/documentation/start/responsiveness/) for a mobile-first layout. Verify draft and results on phone, tablet, and desktop.
 
 ## Remaining decision gates
-
 
 - **M11:** Approve scoring weights and the treatment of limited historical availability evidence after the data audit.
 - **M19–M20:** Approve draft presentation and projection model; both rating and record are already in scope.
