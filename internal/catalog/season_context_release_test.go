@@ -1,0 +1,85 @@
+package catalog_test
+
+import (
+	"compress/gzip"
+	"io"
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+
+	"github.com/gioperalto/17-0/internal/catalog"
+	"github.com/gioperalto/17-0/internal/draft"
+)
+
+func TestHistoricalSeasonContextLoad(t *testing.T) {
+	path := os.Getenv("SEASON_CONTEXT_AUDIT")
+	if path == "" {
+		t.Skip("set SEASON_CONTEXT_AUDIT to the pinned season-context.json.gz")
+	}
+	const contextPin = "53ec715c53bbf5cfe62746ce30f0c502e742eb96217623282efae665a8f22c35"
+	const catalogPin = "22f963da8044478d25789a8a389a83788f023130e8302a51d33a0837b1eaa0eb"
+	release, err := os.Open("../../release/catalog.json.gz")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release.Close()
+	gz, err := gzip.NewReader(release)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer gz.Close()
+	raw, err := io.ReadAll(gz)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seed := filepath.Join(t.TempDir(), "catalog.json")
+	if err := os.WriteFile(seed, raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	draftCatalog, err := catalog.Load("", seed, catalogPin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys := draftCatalog.Keys()
+	playable := slices.DeleteFunc(slices.Clone(keys), func(key catalog.TeamKey) bool { return key.Season < draft.FirstSeason })
+	if len(playable) != 768 || len(keys) == len(playable) {
+		t.Fatalf("unexpected catalog coverage: %d playable of %d keys", len(playable), len(keys))
+	}
+	idx, err := catalog.LoadSeasonContext(path, contextPin, playable)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gaps := 0
+	for _, key := range keys {
+		row, ok := idx.Lookup(key)
+		if ok != (key.Season >= draft.FirstSeason) {
+			t.Fatalf("unexpected coverage for %+v: %t", key, ok)
+		}
+		for _, stint := range row.Leadership.Personnel {
+			if stint.Name == "" {
+				gaps += stint.Games
+			}
+		}
+	}
+	if gaps != 7332 {
+		t.Fatalf("got %d unassigned personnel game sides, want 7332", gaps)
+	}
+	for _, tc := range []struct {
+		team, opponent string
+		margin         int64
+	}{{"BUF", "CIN", 96}, {"CIN", "BUF", 169}} {
+		row, _ := idx.Lookup(catalog.TeamKey{Season: 2022, Franchise: tc.team})
+		want := catalog.OpponentContext{Opponent: tc.opponent, CompletedGames: 16, PointDifferential: tc.margin}
+		if row.CompletedGames != 16 || !slices.Contains(row.Opponents, want) {
+			t.Fatalf("lost canceled matchup evidence for %s", tc.team)
+		}
+	}
+	den, _ := idx.Lookup(catalog.TeamKey{Season: 2022, Franchise: "DEN"})
+	if !slices.ContainsFunc(den.Leadership.Coaches, func(s catalog.LeadershipStint) bool {
+		return s.Name == "Jerry Rosburg" && s.Interim && s.Source != "" && s.Games == 2
+	}) {
+		t.Fatal("lost sourced DEN interim stint")
+	}
+	t.Logf("loaded all %d playable keys from the pinned release catalog; retained %d unassigned personnel game sides", len(playable), gaps)
+}

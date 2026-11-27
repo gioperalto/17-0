@@ -26,3 +26,14 @@ NFLDATA_ROTATION_AUDIT=/absolute/path/to/games.csv \
 NFLDATA_STANDINGS_AUDIT=/absolute/path/to/standings.csv \
   go test ./internal/catalog -run '^TestHistoricalSeasonContextArtifact$' -count=1 -v
 ```
+
+## Read-only loading
+
+`catalog.LoadSeasonContext(path, pin, playableKeys)` loads one gzip member into a separate in-memory index. Supply the trusted SHA-256 of the **compressed file** and the catalog keys eligible for the franchise draw (not the 2000–2001 rows). The loader bounds reads to 1 MiB compressed and 4 MiB decompressed, validates version 1 and its rows, and returns no index if a playable key is missing. Lookup returns a copy. A zero point differential with a valid completed-game denominator is evidence, and unnamed leadership stints remain unassigned. No application startup or catalog persistence uses this loader yet.
+
+To exercise the loader against the pinned artifact and checked-in release draft catalog:
+
+```sh
+SEASON_CONTEXT_AUDIT=/absolute/path/to/season-context.json.gz \
+  go test ./internal/catalog -run '^TestHistoricalSeasonContextLoad$' -count=1 -v
+```
