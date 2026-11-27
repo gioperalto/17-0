@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#122622">
+  <title>17–0 | Draft Room</title>
+  <link rel="icon" href="/assets/field.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/bulma.min.css">
+  <link rel="stylesheet" href="/assets/draft.css">
+  <script src="/assets/draft.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="shell masthead-inner">
+      <span class="wordmark">17–0</span>
+      <span class="eyebrow">Historical football draft</span>
+    </div>
+  </header>
+  <main class="shell">
+    <h1 class="title page-title">Draft Room</h1>
+    <div id="announcements">
+      <p id="status" class="notice" role="status"></p>
+      <p id="error" class="notice error" role="alert"></p>
+    </div>
+    <section id="setup" class="box" aria-labelledby="setup-title">
+      <h2 id="setup-title" class="title is-4" tabindex="-1">Choose your mode</h2>
+      <p class="mb-4">Build a seven-slot roster. Every pick takes the highest-ranked eligible player from the current draw.</p>
+      <div class="mode-options">
+        <div class="mode-option">
+          <button type="button" class="button primary" id="start-standard" aria-describedby="standard-description" disabled>Start Standard</button>
+          <p id="standard-description">See eligible players and their stats before each pick.</p>
+        </div>
+        <div class="mode-option">
+          <button type="button" class="button secondary" id="start-pro" aria-describedby="pro-description" disabled>Start Pro</button>
+          <p id="pro-description">See only the draw’s team and year. Stats unlock when you pick.</p>
+        </div>
+      </div>
+      <noscript><p class="mt-4">Enable JavaScript to start a draft.</p></noscript>
+    </section>
+    <section id="draft" aria-labelledby="draft-title" hidden>
+      <div class="section-heading">
+        <h2 id="draft-title" class="title is-4" tabindex="-1">Current draft</h2>
+        <span id="mode" class="tag mode-tag"></span>
+      </div>
+      <div class="draws">
+        <section class="box draw-panel" aria-labelledby="franchise-title">
+          <h3 id="franchise-title" class="eyebrow">Franchise</h3>
+          <p id="franchise-pair" class="pair"></p>
+          <p id="franchise-rule" class="rule">Want a different franchise? Reroll before your first pick. Your franchise locks when you fill your first roster slot.</p>
+          <div id="franchise-controls" class="controls"></div>
+        </section>
+        <section class="box draw-panel" aria-labelledby="draw-title">
+          <h3 id="draw-title" class="eyebrow">Player Draw</h3>
+          <p id="draw-pair" class="pair"></p>
+          <p id="draw-rule" class="rule">Changes the players available for this pick. Each reroll can be used once.</p>
+          <div id="player-controls" class="controls"></div>
+        </section>
+      </div>
+      <div class="section-heading roster-heading">
+        <h3 id="roster-title" class="title is-4" tabindex="-1">Roster</h3>
+        <span id="progress" class="eyebrow"></span>
+      </div>
+      <p id="complete" class="completion mb-4" hidden>Draft complete. All seven roster slots are filled.</p>
+      <ol id="roster" class="draft-board" aria-labelledby="roster-title"></ol>
+      <footer class="draft-footer">
+        <button type="button" class="button secondary" id="new-draft" aria-describedby="reset-note">New draft</button>
+        <p id="reset-note">Drafts are not saved. Starting over or reloading clears this draft.</p>
+      </footer>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,211 @@
+"use strict";
+
+const byID = (id) => document.getElementById(id);
+const setup = byID("setup");
+const board = byID("draft");
+const status = byID("status");
+const error = byID("error");
+const roster = byID("roster");
+const newDraft = byID("new-draft");
+const starts = [byID("start-standard"), byID("start-pro")];
+const warning = byID("franchise-rule").textContent;
+const drawRule = byID("draw-rule").textContent;
+const errors = {
+  invalid_token: "This draft has expired or the server restarted. Choose New draft to start again.",
+  draft_unavailable: "The historical catalog is unavailable. Try again later.",
+  pick_unavailable: "No eligible player can fill that slot from this draw. Try another slot or a Player Draw reroll.",
+  no_reroll_alternative: "There’s no eligible alternative for that reroll. Your reroll was not spent.",
+  reroll_used: "You’ve already used that reroll.",
+  franchise_locked: "Your franchise locked when you filled your first slot.",
+  draft_complete: "Your roster is already complete.",
+};
+let view = null;
+let busy = false;
+
+function el(tag, text = "", className = "") {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  node.className = className;
+  return node;
+}
+
+function button(text, className) {
+  const node = el("button", text, `button ${className}`);
+  node.type = "button";
+  return node;
+}
+
+const pairText = (pair) => `${pair.season} ${pair.name}`;
+const number = new Intl.NumberFormat("en-US", {maximumFractionDigits: 1});
+
+function playerDetails(container, player, heading, draw) {
+  container.append(el("strong", `${heading}${player.name}`));
+  if (draw) container.append(el("p", pairText(draw), "slot-note"));
+  const stats = [
+    `${player.games} ${player.games === 1 ? "game" : "games"}`,
+    `Avg ${number.format(player.average)}`,
+    `Floor ${number.format(player.floor)}`,
+    `Ceiling ${number.format(player.ceiling)}`,
+  ];
+  if (player.rating != null) stats.push(`Rating ${number.format(player.rating)}`);
+  if (player.rank != null) stats.push(`Rank #${player.rank}`);
+  if (player.fallback) stats.push("Short sample");
+  container.append(el("p", stats.join(" · "), "stats"));
+}
+
+function renderControls(group) {
+  const container = byID(`${group}-controls`);
+  container.replaceChildren();
+  const franchise = group === "franchise";
+  const rule = franchise ? "franchise-rule" : "draw-rule";
+  for (const axis of ["team", "year"]) {
+    const control = `${group}_${axis}`;
+    const used = view.rerolls_used[control];
+    const locked = franchise && view.franchise_locked;
+    const reroll = button(`Reroll ${axis}${used ? " · Used" : locked ? " · Locked" : ""}`, "secondary");
+    reroll.id = `reroll-${control}`;
+    reroll.disabled = used || locked || view.complete;
+    reroll.setAttribute("aria-label", `${reroll.textContent} (${franchise ? "Franchise" : "Player Draw"})`);
+    reroll.setAttribute("aria-describedby", rule);
+    reroll.addEventListener("click", () => command("reroll", {control}, reroll, `Updating ${franchise ? "franchise" : "player draw"}…`, () => {
+      const pair = franchise ? view.franchise : view.draw;
+      return `${franchise ? "Franchise" : "Player Draw"} ${axis} rerolled: ${pairText(pair)}.`;
+    }, () => container.querySelector("button:enabled") || firstPick()));
+    container.append(reroll);
+  }
+}
+
+function renderSlot({slot, pick}) {
+  const row = el("li", "", "slot");
+  const head = el("div", "", "slot-head");
+  const content = el("div", "", "slot-content");
+  head.append(el("h4", slot, "slot-code"));
+  row.append(head, content);
+  if (pick) {
+    head.append(el("span", "Locked", "tag locked-tag"));
+    playerDetails(content, pick.player, "", pick.draw);
+  } else {
+    const select = button(`Pick ${slot}`, "primary pick");
+    select.id = `pick-${slot}`;
+    head.append(select);
+    select.addEventListener("click", () => command("pick", {slot}, select, `Picking ${slot}…`, () => {
+      const selected = view.roster.find((entry) => entry.slot === slot).pick.player.name;
+      const progress = view.complete ? " Draft complete." : view.roster.filter((entry) => entry.pick).length === 1 ? " Franchise locked." : "";
+      return `${slot} locked: ${selected}.${progress}`;
+    }, () => view.complete ? byID("roster-title") : firstPick()));
+    if (view.mode === "standard") {
+      const [top, ...others] = view.previews?.[slot] ?? [];
+      if (!top) {
+        content.append(el("p", "No eligible player in this draw.", "slot-note"));
+        select.disabled = true;
+      } else {
+        playerDetails(content, top, "Auto-pick: ");
+        if (others.length) {
+          const details = el("details", "", "alternatives");
+          const list = el("ul");
+          for (const option of others) {
+            const item = el("li");
+            playerDetails(item, option, "");
+            list.append(item);
+          }
+          const summary = el("summary", `${others.length} more eligible`);
+          summary.id = `alternatives-${slot}`;
+          details.append(summary, list);
+          content.append(details);
+        }
+      }
+    }
+  }
+  return row;
+}
+
+function firstPick() {
+  return roster.querySelector(".pick:enabled") || byID("player-controls").querySelector("button:enabled") || newDraft;
+}
+
+function replacementFocus(id, region, pickID) {
+  const replacement = byID(id);
+  if (replacement && !replacement.disabled) return replacement;
+  if (view.complete) return byID("roster-title");
+  if (region !== roster) return region.querySelector("button:enabled") || firstPick();
+  const pick = pickID && byID(pickID);
+  return pick && !pick.disabled ? pick : firstPick();
+}
+
+function render() {
+  setup.hidden = view !== null;
+  board.hidden = view === null;
+  if (!view) {
+    roster.replaceChildren();
+    return;
+  }
+  byID("mode").textContent = view.mode === "standard" ? "Standard" : "Pro";
+  byID("franchise-pair").textContent = pairText(view.franchise);
+  byID("franchise-rule").textContent = view.franchise_locked ? "Locked after your first pick." : warning;
+  byID("draw-pair").textContent = view.draw ? pairText(view.draw) : "No further draws";
+  byID("draw-rule").textContent = view.complete ? "Rerolls are closed." : drawRule;
+  renderControls("franchise");
+  renderControls("player");
+  byID("progress").textContent = `${view.roster.filter(({pick}) => pick).length} / ${view.roster.length} locked`;
+  byID("complete").hidden = !view.complete;
+  roster.replaceChildren(...view.roster.map(renderSlot));
+}
+
+async function command(action, payload, source, pending, success, nextFocus) {
+  if (busy) return;
+  busy = true;
+  const actions = [...(view ? board : setup).querySelectorAll("button:enabled")];
+  // Keep controls tabbable during I/O; the busy guard blocks activation.
+  for (const control of actions) control.setAttribute("aria-disabled", "true");
+  status.textContent = pending;
+  error.textContent = "";
+  try {
+    const response = await fetch(`/api/draft/${action}`, {
+      method: "POST",
+      mode: "same-origin",
+      credentials: "omit",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(action === "start" ? payload : {...payload, token: view.token}),
+      signal: AbortSignal.timeout(10000),
+    });
+    const body = await response.json();
+    if (!response.ok) {
+      status.textContent = "";
+      error.textContent = Object.hasOwn(errors, body.error) ? errors[body.error] : "The draft command failed. Try again.";
+      return;
+    }
+    // Focus can move during I/O. Read it just before replacing the controls.
+    const focused = document.activeElement;
+    const rebuilt = focused.closest("#franchise-controls, #player-controls, #roster");
+    const hidingSetup = !view && setup.contains(focused);
+    const slotPick = focused.closest(".slot")?.querySelector(".pick")?.id;
+    view = body;
+    render();
+    status.textContent = success();
+    if (focused === source || hidingSetup) {
+      nextFocus().focus();
+    } else if (rebuilt && !focused.isConnected) {
+      replacementFocus(focused.id, rebuilt, slotPick).focus();
+    }
+  } catch {
+    status.textContent = "";
+    error.textContent = "Couldn’t complete that request. Check your connection and try again.";
+  } finally {
+    for (const control of actions) control.removeAttribute("aria-disabled");
+    busy = false;
+  }
+}
+
+for (const start of starts) {
+  start.disabled = false;
+  start.addEventListener("click", () => command("start", {mode: start === starts[0] ? "standard" : "pro"}, start, "Starting draft…", () => "Draft started.", () => byID("draft-title")));
+}
+newDraft.addEventListener("click", () => {
+  if (busy) return;
+  if (!view.complete && !window.confirm("Discard this draft and choose a mode again?")) return;
+  view = null;
+  status.textContent = "";
+  error.textContent = "";
+  render();
+  byID("setup-title").focus();
+});

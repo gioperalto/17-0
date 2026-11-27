@@ -1,6 +1,6 @@
 # 17-0 milestone tracker
 
-**Resume here:** M01–M18 and M23 complete. M23 moved up to fix the missing Railway seed; hosted readiness must be verified separately. Next: M19, the same-origin Bulma frontend. See the [draft API](game-api.md), [franchise and modes](franchise-and-modes.md), and [Railway guide](railway.md).
+**Resume here:** M01–M19 and M23 complete locally and on `main`. Next: smoke-test the M19 deploy at the existing Railway URL, then proceed to M20 after calibration approval. Railway readiness and Pro start were verified on the M23 deployment. See the [draft API](game-api.md), [franchise and modes](franchise-and-modes.md), and [Railway guide](railway.md).
 
 ## Working agreement
 
@@ -26,7 +26,7 @@ One minor milestone per commit on `main`; push each independently to `origin/mai
 - [x] **M16 – Draft core.** Implemented independent schedule-franchise and round-player draws; verified seven-slot auto-selection, cross-season duplicate rejection, and WR fallback.
 - [x] **M17 – Rerolls.** Enforced one use per control per draft, unchanged state when no alternative exists, and both Franchise rerolls locking on the first pick.
 - [x] **M18 – Stateless game interface.** Verified full drafts against the historical catalog in both modes: Standard receives eligible previews; Pro reveals only locked picks and their stats. Signed continuation state requires no server-side user storage.
-- [ ] **M19 – Draft UI.** Build a mobile-first Bulma UI with mode selection and grouped rerolls; test both modes and the Franchise warning and lock. After the automatic `main` deployment, smoke-test `/`, `/healthz`, and a draft on the [existing Railway endpoint](https://17-0-production-3fa30efe.up.railway.app/). Record hosted results separately from local UI checks.
+- [x] **M19 – Draft UI.** Same-origin mobile-first Bulma Draft Room with Standard/Pro, grouped rerolls, and upfront Franchise warning. Verified seven-pick flows, keyboard focus, and responsive layout locally. Post-push smoke target: [existing Railway endpoint](https://17-0-production-3fa30efe.up.railway.app/).
 - [ ] **M20 – Results.** Generate 17 played games with home-and-away games against each historical division rival and difficulty based on opponents. Show rating, record, and an injury-aware recap consistent with the simulated game log.
 - [ ] **M21 – X sharing.** Include record and rating in the prefilled composer and copy fallback without automatic posting or persisted results.
 - [ ] **M22 – Release QA and performance.** Test keyboard/mobile/full draft flows and measure startup, response latency and catalog memory against recorded budgets.

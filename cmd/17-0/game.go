@@ -87,9 +87,12 @@ func validGameMode(mode string) bool { return mode == "standard" || mode == "pro
 type gamePair struct {
 	Franchise string `json:"franchise"`
 	Season    int    `json:"season"`
+	Name      string `json:"name"`
 }
 
-func pair(k catalog.TeamKey) gamePair { return gamePair{k.Franchise, k.Season} }
+func (api *gameAPI) pair(k catalog.TeamKey) gamePair {
+	return gamePair{k.Franchise, k.Season, api.index.TeamName(k)}
+}
 
 type gamePlayer struct {
 	ID       string   `json:"id"`
@@ -145,7 +148,7 @@ var gameControls = map[string]draft.RerollControl{
 func (api *gameAPI) view(s gameState) (gameResponse, error) {
 	token, err := api.seal(s)
 	d := s.State
-	v := gameResponse{Mode: s.Mode, Token: token, Franchise: pair(d.Franchise), Complete: d.Complete(), FranchiseLocked: d.FranchiseLocked(), Rerolls: make(map[string]bool, len(gameControls))}
+	v := gameResponse{Mode: s.Mode, Token: token, Franchise: api.pair(d.Franchise), Complete: d.Complete(), FranchiseLocked: d.FranchiseLocked(), Rerolls: make(map[string]bool, len(gameControls))}
 	if err != nil {
 		return v, err
 	}
@@ -153,7 +156,7 @@ func (api *gameAPI) view(s gameState) (gameResponse, error) {
 		v.Rerolls[name] = d.Rerolls.Used(control)
 	}
 	if !v.Complete {
-		p := pair(d.Draw)
+		p := api.pair(d.Draw)
 		v.Draw = &p
 	}
 	taken := map[string]bool{}
@@ -168,7 +171,7 @@ func (api *gameAPI) view(s gameState) (gameResponse, error) {
 		if p := d.Roster[slot.slot]; p.ID != "" {
 			for _, c := range api.index.Candidates(p.Draw, slot.role) {
 				if c.ID == p.ID {
-					entry.Pick = &gamePick{pair(p.Draw), player(c)}
+					entry.Pick = &gamePick{api.pair(p.Draw), player(c)}
 					break
 				}
 			}

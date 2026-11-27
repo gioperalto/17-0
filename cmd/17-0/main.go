@@ -45,6 +45,7 @@ func (app *application) handler() http.Handler {
 		}
 	}
 	registerGame(mux, game)
+	registerUI(mux)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		body := "ok\n"

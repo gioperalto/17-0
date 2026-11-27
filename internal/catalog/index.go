@@ -29,6 +29,9 @@ type Index struct {
 // Keys returns the available franchise-seasons, ordered by season then franchise.
 func (i *Index) Keys() []TeamKey { return slices.Clone(i.keys) }
 
+// TeamName returns the historical name without copying the team's candidates.
+func (i *Index) TeamName(key TeamKey) string { return i.teams[key].Name }
+
 func (i *Index) Team(key TeamKey) (Team, bool) {
 	t, ok := i.teams[key]
 	if ok {
