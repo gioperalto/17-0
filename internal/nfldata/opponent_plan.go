@@ -9,18 +9,25 @@ import (
 // divisional games only; the caller schedules the remaining sites separately.
 type OpponentSlot struct{ Opponent, Venue string }
 
-// ModernOpponentPlan applies the NFL 17-game opponent rule using published
-// preceding-season ranks. It requires the prior two years of rotation context
-// and does not choose a fallback for pre-realignment inputs.
+// ModernOpponentPlan applies the 17-game opponent rule to post-realignment
+// seasons. For 2002 use same-season ranks; for 2002–03 use the equivalent
+// rotation two seasons ahead. These early matchups are fictional.
 func ModernOpponentPlan(year int, franchise string, rotations map[int]map[string]Rotation, standings map[int]map[string]DivisionStanding) ([]OpponentSlot, error) {
 	team, err := ResolveTeam(year, franchise)
 	if err != nil {
 		return nil, err
 	}
 	franchise = team.Franchise
-	season, prior := rotations[year], standings[year-1]
+	if year < 2002 {
+		return nil, fmt.Errorf("%d: opponent plan requires the post-2002 alignment", year)
+	}
+	rankYear, extraYear := max(2002, year-1), year-2
+	if year <= 2003 {
+		extraYear = year + 2
+	}
+	season, prior := rotations[year], standings[rankYear]
 	current, ok := season[franchise]
-	extra, hasExtra := rotations[year-2][franchise]
+	extra, hasExtra := rotations[extraYear][franchise]
 	place, ranked := prior[franchise]
 	if !ok || !hasExtra || !ranked || place.Rank < 1 || place.Rank > 4 {
 		return nil, fmt.Errorf("%d %s: missing rotation or prior rank", year, franchise)
