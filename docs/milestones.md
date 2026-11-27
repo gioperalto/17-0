@@ -1,6 +1,6 @@
 # 17-0 milestone tracker
 
-**Resume here:** M01–M09 complete. Next: M10, availability inputs. See the decisions below and the [research brief](research.md). No Railway resources exist yet.
+**Resume here:** M01–M10 complete. Next: M11, the scoring contract. See the decisions below and the [research brief](research.md). No Railway resources exist yet.
 
 ## Working agreement
 
@@ -17,7 +17,7 @@ One minor milestone per commit on `main`; push each independently to `origin/mai
 - [x] **M07 – Offensive data normalization.** Normalized QB, RB, WR and TE game lines and tested split-team stints.
 - [x] **M08 – Kicker normalization.** Validated made, missed and blocked kicks, distance coverage, and incomplete-input behavior.
 - [x] **M09 – D/ST normalization.** Cross-checked defensive and special-teams attribution; missing weekly/PBP evidence stays unknown.
-- [ ] **M10 – Availability inputs.** Distinguish participation and missing data; audit older seasons and report coverage before labeling any risk.
+- [x] **M10 – Availability inputs.** Joined all 17 injury report seasons (2009–2025); kept stat rows, reports, and conflicting evidence separate without inferring participation.
 - [ ] **M11 – Scoring contract.** After user approval, freeze rules for points, averages, floor/ceiling, samples, availability and positional ranking.
 - [ ] **M12 – Weekly scoring and summaries.** Test offense, K and D/ST scoring, percentiles, and sample counts.
 - [ ] **M13 – Candidate rankings.** Test era normalization, rankings, deterministic ties, and multiple ranked options for fallback.
