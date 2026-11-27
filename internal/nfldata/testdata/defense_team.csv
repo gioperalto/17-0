@@ -1,0 +1,13 @@
+game_id,season,season_type,week,team,opponent_team,def_sacks,def_interceptions,fumble_recovery_opp,def_tds,def_safeties,def_punt_blocks,def_pat_blocks,def_fg_blocks,special_teams_tds
+2000_01_DEN_STL,2000,REG,1,DEN,LA,2,3,0,1,0,0,0,0,0
+2000_01_DEN_STL,2000,REG,1,LA,DEN,4,0,0,0,0,0,0,0,1
+2000_01_SD_OAK,2000,REG,1,LAC,LV,4,0,0,0,0,0,0,0,0
+2000_01_SD_OAK,2000,REG,1,LV,LAC,2,3,1,0,1,0,0,0,0
+2000_16_DEN_KC,2000,REG,16,DEN,KC,0,0,2,0,0,0,0,0,0
+2000_16_DEN_KC,2000,REG,16,KC,DEN,2,0,1,0,0,0,0,0,0
+2025_02_CLE_BAL,2025,REG,2,BAL,CLE,2,1,1,0,0,1,0,0,0
+2025_02_CLE_BAL,2025,REG,2,CLE,BAL,3,0,0,0,0,0,0,0,0
+2025_02_NE_MIA,2025,REG,2,MIA,NE,3,0,0,0,0,0,0,0,1
+2025_02_NE_MIA,2025,REG,2,NE,MIA,5,1,0,0,0,0,0,0,1
+2025_02_SEA_PIT,2025,REG,2,PIT,SEA,2,2,0,0,0,0,0,0,0
+2025_02_SEA_PIT,2025,REG,2,SEA,PIT,3,2,0,0,0,0,0,0,1

@@ -1,6 +1,7 @@
 package nfldata
 
 import (
+	"compress/gzip"
 	"os"
 	"path/filepath"
 	"testing"
@@ -8,11 +9,16 @@ import (
 
 func auditInput(t *testing.T, name string) *os.File {
 	t.Helper()
+	return auditInputNamed(t, name+".csv")
+}
+
+func auditInputNamed(t *testing.T, name string) *os.File {
+	t.Helper()
 	dir := os.Getenv("NFLDATA_AUDIT_DIR")
 	if dir == "" {
 		t.Skip("set NFLDATA_AUDIT_DIR for full local input validation")
 	}
-	f, err := os.Open(filepath.Join(dir, name+".csv"))
+	f, err := os.Open(filepath.Join(dir, name))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,6 +104,41 @@ func TestAuditKickers(t *testing.T) {
 		}
 		if n != x.count {
 			t.Errorf("%s: got %d kicker lines, want %d", x.name, n, x.count)
+		}
+	}
+}
+
+func TestAuditDefense(t *testing.T) {
+	s, err := ReadSchedule(auditInput(t, "schedules"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		year    string
+		missing int
+	}{{"2000", 4}, {"2025", 0}} {
+		f := auditInputNamed(t, "pbp"+tc.year+".csv.gz")
+		z, err := gzip.NewReader(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		lines, err := s.ReadDefense(auditInput(t, "team"+tc.year), z)
+		z.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		missingBox, missingTD := 0, 0
+		for k, g := range lines {
+			if g.Box == nil {
+				missingBox++
+			}
+			if g.Touchdowns == nil {
+				missingTD++
+				t.Logf("PBP absent or final score mismatch: %+v", k)
+			}
+		}
+		if missingBox != tc.missing || missingTD != tc.missing {
+			t.Errorf("%s: missing box %d, missing TD evidence %d, want %d each", tc.year, missingBox, missingTD, tc.missing)
 		}
 	}
 }
