@@ -1,6 +1,6 @@
 # 17-0 milestone tracker
 
-**Resume here:** M01 complete. M02 is waiting on user approval of draft rules, storage interpretation, and scoring direction. See [research](research.md). No application code or Railway resources exist yet.
+**Resume here:** M01–M02 complete. Next: M03, the Go service skeleton. See the decisions below and the [research brief](research.md). No Railway resources exist yet.
 
 ## Working agreement
 
@@ -9,7 +9,7 @@ One minor milestone per commit on `main`; push each independently to `origin/mai
 ## Milestones and acceptance checks
 
 - [x] **M01 – Research and plan.** Review the reference draft loop, sample historical source data, document design risks, and checkpoint the work in Git.
-- [ ] **M02 – Draft and storage decisions.** Record approval of rerolls, eligibility and duplicates, persistence boundaries, and launch feature scope.
+- [x] **M02 – Draft and storage decisions.** Record approval of rerolls, eligibility and duplicates, persistence boundaries, and launch feature scope.
 - [ ] **M03 – Go service skeleton.** Local start/shutdown and HTTP smoke test pass; service reads `PORT`.
 - [ ] **M04 – CI checks.** Go format, vet, race tests, and build run on `main` without real upstream downloads.
 - [ ] **M05 – Source contract and fixtures.** Pin inputs and attribution; test schema drift and representative early/recent fixtures.
@@ -26,17 +26,24 @@ One minor milestone per commit on `main`; push each independently to `origin/mai
 - [ ] **M16 – Draft core.** Test valid franchise-season sampling, auto-selection, duplicate rejection and WR fallback across seven slots.
 - [ ] **M17 – Rerolls.** Test both single-use budgets, axis preservation, exclusion of the current value, and no-op cases.
 - [ ] **M18 – Stateless game interface.** Complete a draft without server-side user data; validate client inputs and reload behavior.
-- [ ] **M19 – Draft UI.** After approving the flow, exercise controls and responsive cards showing team, year, stats and positional rank.
-- [ ] **M20 – Results.** After approving the outcome, calibrate and test the completed-roster screen, and document what any projected record means.
-- [ ] **M21 – X sharing.** Exercise the prefilled composer link and copy fallback without automatic posting or persisted results.
+- [ ] **M19 – Draft UI.** After flow approval, build a mobile-first Bulma UI with controls and cards showing team, year, stats and positional rank.
+- [ ] **M20 – Results.** Show both roster rating and projected 17-game record; calibrate and test the projection and explain the rules.
+- [ ] **M21 – X sharing.** Include record and rating in the prefilled composer and copy fallback without automatic posting or persisted results.
 - [ ] **M22 – Release QA and performance.** Test keyboard/mobile/full draft flows and measure startup, response latency and catalog memory against recorded budgets.
 - [ ] **M23 – Railway packaging.** Build and smoke-test the deployment image/config with a mounted catalog and readiness checks.
 - [ ] **M24 – Railway staging.** After Railway target/cost approval, validate volume retention through redeploy, rollback, and share behavior.
 - [ ] **M25 – Production launch.** After launch approval, deploy, verify the public URL and seven-pick flow, and publish catalog refresh/recovery instructions.
 
-## Decision gates
+## Confirmed decisions
 
-- **M02:** Confirm one team and one year reroll per draft, other axis fixed; best eligible WR regardless of whether WR1 or WR2 is clicked first; no duplicate NFL players. Confirm what the Railway volume may retain.
+- **Draft:** One team reroll and one year reroll for the entire draft; each preserves the other axis. No duplicate NFL players across seasons. Either WR slot takes the best remaining eligible receiver.
+- **Persistence:** Keep the compact derived team/year catalog on the Railway volume. Do not persist raw season files, full rosters, or user draft data in the app.
+- **Results and sharing:** Launch with a roster rating and a projected 17-game record; include both when sharing on X.
+- **Design:** Use [Bulma](https://bulma.io/documentation/start/responsiveness/) for a mobile-first layout. Verify draft and results on phone, tablet, and desktop.
+
+## Remaining decision gates
+
+
 - **M11:** Approve scoring weights and the treatment of limited historical availability evidence after the data audit.
-- **M19–M20:** Approve draft presentation and results treatment before locking the interface or projected-record model.
+- **M19–M20:** Approve draft presentation and projection model; both rating and record are already in scope.
 - **M24–M25:** Confirm Railway workspace, plan/spend, environment, domain, and launch timing before provisioning or public release.
