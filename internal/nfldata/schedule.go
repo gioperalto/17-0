@@ -144,6 +144,18 @@ func scheduleFromRows(rows []row) (*Schedule, error) {
 	return s, nil
 }
 
+// RegularSeasonMargin returns total point differential and the number of
+// completed regular-season games for a canonical franchise key. A zero game
+// count means no evidence, not an average margin of zero. This method does not
+// establish that the season is complete.
+func (s *Schedule) RegularSeasonMargin(season int, franchise string) (total int64, played int) {
+	games := s.byTeam[teamSeason{season, franchise}]
+	for _, game := range games {
+		total += int64(game.PointsFor) - int64(game.PointsAgainst)
+	}
+	return total, len(games)
+}
+
 // TeamGames returns a copy in week order for a canonical franchise key.
 func (s *Schedule) TeamGames(season int, franchise string) []TeamGame {
 	return append([]TeamGame(nil), s.byTeam[teamSeason{season, franchise}]...)
