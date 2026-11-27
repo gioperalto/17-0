@@ -1,23 +1,77 @@
 franchise,role,name,title,first_season,last_season,from,until,source
-CAR,owner,David Tepper,Owner,2018,2020,2018-07-09,,https://www.nfl.com/news/panthers-finalize-sale-to-david-tepper-coo-resigns-0ap3000000939752
+ARI,owner,Bill Bidwill,Sole owner,2002,2019,,2019-10-02,https://azcardinals.com/news/cardinals-mourn-passing-of-owner-bill-bidwill&lang=en
+ARI,owner,Michael Bidwill,Owner,2019,2025,2019-10-02,,https://www.azcardinals.com/team/front-office-roster/michael-j-bidwill
+ATL,owner,Arthur Blank,Owner,2002,2025,,,https://www.atlantafalcons.com/news/we-need-more-rings-arthur-blank-reflects-on-20-years-of-ownership-falcons-future
+BAL,owner,Art Modell,Majority owner,2002,2003,,,https://www.baltimoreravens.com/team/front-office-roster/stephen-bisciotti
+BAL,owner,Steve Bisciotti,Owner,2004,2025,2004-04-09,,https://www.baltimoreravens.com/team/front-office-roster/stephen-bisciotti
+BUF,owner,Ralph Wilson,Sole owner,2002,2013,,,https://www.buffalobills.com/news/owner-ceo-terry-pegula-introductory-press-conference-13970311
+BUF,owner,Ralph Wilson trust,Controlling trust,2014,2014,,2014-10-10,https://buffalonews.com/2014/03/25/whats-next-for-the-bills-for-now-the-team-will-be-controlled-by-a-trust
+BUF,owner,Pegula family,Family ownership,2014,2025,2014-10-10,,https://buffalobills.com/photos/2014-photos-of-the-year-14703963
+CAR,owner,Jerry Richardson,Owner,2002,2017,,,https://www.panthers.com/news/panthers-founder-jerry-richardson-passes-away-at-86
+CAR,owner,David Tepper,Owner,2018,2025,2018-07-09,,https://www.panthers.com/news/sale-of-panthers-to-david-tepper-closes
+CHI,owner,Virginia Halas McCaskey,Principal owner,2002,2024,,,https://www.chicagobears.com/news/bears-mourn-passing-of-owner-virginia-halas-mccaskey
+CHI,owner,Halas-McCaskey family,Controlling owner,2025,2025,,,https://chicago.suntimes.com/bears/2025/08/08/bears-kevin-warren-george-mccaskey-arlington-heights-stadium-board-directors-ryan-poles-gm-nfl
+CIN,owner,Brown family,Controlling interest,2002,2025,,,https://www.bengals.com/news/statement-from-the-bengals-6666169
+CLE,owner,Al Lerner,Owner,2002,2002,,2002-10-23,https://www.clevelandbrowns.com/news/the-day-the-browns-rallied-from-18-points-down-to-beat-the-jets-15840474
+CLE,owner,Randy Lerner,Owner and Chair,2002,2002,2002-10-25,,https://www.sportsbusinessjournal.com/Daily/Issues/2002/10/25/Franchises/Amatter-Of-Trust-Randy-Lerner-Named-Browns-Owner-Chair
+CLE,owner,Randy Lerner,Controlling owner,2003,2012,,2012-10-25,https://www.nfl.com/news/sale-of-cleveland-browns-to-jimmy-haslam-finalized-0ap1000000085361
+CLE,owner,Dee and Jimmy Haslam,Owners,2012,2025,2012-10-25,,https://haslamsports.com/teams/cleveland-browns
+DAL,owner,Jerry Jones,Owner,2002,2025,,,https://www.dallascowboys.com/news/mick-shots-of-anniversary-budgets-contracts
+DEN,owner,Pat Bowlen,Owner,2002,2013,,,https://denverbroncos.com/news/pat-bowlen-s-legacy-will-live-on
+DEN,owner,Pat Bowlen Trust,Ownership trust,2014,2021,,,https://denverbroncos.com/news/pat-bowlen-s-legacy-will-live-on
+DEN,owner,Walton-Penner Family Ownership Group,Ownership group,2022,2025,2022-08-09,,https://www.nfl.com/news/with-denver-broncos-sale-approved-by-nfl-owners-franchise-begins-new-era-amid-so
+DET,owner,William Clay Ford,Sole owner,2002,2013,,,https://www.detroitlions.com/team/front-office-roster/martha-firestone-ford
+DET,owner,Martha Firestone Ford,Owner and Chair,2014,2019,,,https://www.detroitlions.com/team/front-office-roster/martha-firestone-ford
+DET,owner,Sheila Ford Hamp,Principal owner and chairman,2020,2025,2020-06-23,,https://www.detroitlions.com/news/martha-firestone-ford-to-step-down-sheila-ford-hamp-to-succeed-mother
+GB,owner,Green Bay Packers Inc.,Community-owned corporation,2002,2025,,,https://www.packers.com/history/
+HOU,owner,Bob McNair,Owner,2002,2018,,2018-11-23,https://houstontexans.com/news/texans-to-wear-red-ribbon-to-honor-mcnair-s-memory
+HOU,owner,Janice McNair,Principal owner,2018,2023,2018-11-23,,https://houstontexans.com/news/cal-mcnair-approved-as-principal-owner-of-houston-texans
+HOU,owner,Cal McNair,Principal owner,2024,2025,2024-03-26,,https://houstontexans.com/news/cal-mcnair-approved-as-principal-owner-of-houston-texans
+IND,owner,Jim Irsay,Owner & CEO,2002,2024,,,https://colts.com/news/colts-announce-ownership-transition-carlie-irsay-gordon-casey-foyt-kalen-jackson-jim-irsay
+IND,owner,Carlie Irsay-Gordon,Owner & CEO,2025,2025,2025-06-09,,https://colts.com/news/colts-announce-ownership-transition-carlie-irsay-gordon-casey-foyt-kalen-jackson-jim-irsay
+JAX,owner,Wayne and Delores Weaver and their partners,Owners,2002,2011,,,https://www.jaguars.com/news/khan-era-begins-6748337
+JAX,owner,Shad Khan,Owner,2012,2025,2012-01-04,,https://www.jaguars.com/news/jags-20th-shad-khan-takes-ownership-14651191
+KC,owner,Lamar Hunt,Owner,2002,2006,,2006-12-13,https://www.chiefs.com/news/lamar-hunt-tribute
+KC,owner,Hunt family,Owners,2006,2025,2006-12-13,,https://www.chiefs.com/team/ownership/
+LAC,owner,Spanos family,Family ownership,2002,2025,,,https://www.chargers.com/team/front-office-roster/alex-g-spanos
+LAR,owner,Georgia Frontiere,Majority owner,2002,2007,,,https://www.therams.com/news/the-rams-story
+LAR,owner,Chip Rosenbloom and Lucia Rodriguez,Ownership team,2008,2009,,,https://www.nfl.com/news/nfl-unanimously-approves-kroenke-as-rams-majority-owner-09000d5d81a00a70
+LAR,owner,Stan Kroenke,Principal owner,2010,2025,,,https://www.therams.com/news/the-rams-story
+LV,owner,Al Davis,Owner,2002,2011,,2011-10-08,https://www.nfl.com/news/al-davis-hall-of-fame-owner-of-raiders-dies-at-age-82-09000d5d822ed9f9
+LV,owner,Davis family,Controlling interest,2011,2025,2011-10-08,,https://web.archive.org/web/20190331192903/http:/www.nfl.com/news/story/09000d5d822f1af5/article/davis-family-will-keep-ownership-of-raiders-executive-says
+MIA,owner,Wayne Huizenga,Managing partner,2002,2008,,,https://www.nfl.com/news/nfl-owners-unanimously-approve-50-percent-sale-of-dolphins-09000d5d8078021f
+MIA,owner,Stephen Ross,Majority owner,2009,2025,,,https://www.nfl.com/news/majority-owner-ross-says-parcells-will-remain-with-dolphins-in--09000d5d80e3efe4
+MIN,owner,Red McCombs,Owner,2002,2004,,,https://www.vikings.com/history/franchise-timeline
+MIN,owner,Wilf-led ownership group,Ownership group,2005,2025,,,https://www.vikings.com/history/franchise-timeline
+NE,owner,Robert Kraft,Owner,2002,2025,,,https://www.patriots.com/team/front-office-roster/robert-kraft
+NO,owner,Tom Benson,Owner,2002,2017,,,https://neworleanssaints.com/news/tom-benson-s-influence-remains-in-new-orleans-nfl-nba
+NO,owner,Gayle Benson,Owner,2018,2025,,,https://neworleanssaints.com/news/tom-benson-s-influence-remains-in-new-orleans-nfl-nba
+NYG,owner,Mara and Tisch families,Co-owners,2002,2025,,,https://www.giants.com/news/bob-tisch
+NYJ,owner,Woody Johnson,Owner,2002,2025,,,https://www.newyorkjets.com/team/front-office-roster/woody-johnson
+PHI,owner,Jeffrey Lurie,Owner,2002,2025,,,https://www.philadelphiaeagles.com/team/front-office/jeffrey-lurie
+PIT,owner,Rooney family,Family ownership,2002,2025,,,https://www.nfl.com/news/hall-of-famer-stallworth-among-three-new-steelers-partners-09000d5d80f69470
+SEA,owner,Paul Allen,Owner,2002,2018,,2018-10-15,https://www.seahawks.com/news/statement-on-the-death-of-paul-g-allen
+SEA,owner,Paul G. Allen Trust,Ownership trust,2018,2025,2018-10-24,,https://www.seahawks.com/news/seahawks-in-good-hands-under-leadership-of-jody-allen
+SF,owner,York family,Controlling owners,2002,2025,,,https://49ers.com/news/49ers-seek-women-s-fellowship-applicants-7434622
+TB,owner,Malcolm Glazer,Owner/President,2002,2013,,,https://buccaneers.com/news/bucs-owner-malcolm-glazer-passes-away-13069310
+TB,owner,Glazer family,Owners,2014,2025,,,https://buccaneers.com/news/bucs-owner-malcolm-glazer-passes-away-13069310
+TEN,owner,Bud Adams,Founder and owner,2002,2013,,2013-10-21,https://www.tennesseetitans.com/news/titans-owner-k-s-bud-adams-jr-passes-away-11586605
+TEN,owner,Adams family,Family ownership,2013,2014,2013-10-29,,https://www.tennesseetitans.com/news/adams-family-names-son-in-law-titans-president-ceo-11674355
+TEN,owner,Amy Adams Strunk,Controlling owner,2015,2025,,,https://www.tennesseetitans.com/news/update-on-titans-ownership-19149086
+WAS,owner,Dan Snyder-led ownership group,Ownership group,2002,2022,,,https://commanders.com/team/front-office-roster/dan-snyder
+WAS,owner,Josh Harris-led ownership group,Ownership group,2023,2025,2023-07-21,,https://www.commanders.com/news/josh-harris-announces-acquisition-of-washington-commanders
 CAR,personnel,Marty Hurney,Interim General Manager,2017,2017,,,https://www.nfl.com/news/carolina-panthers-fire-general-manager-marty-hurney
 CAR,personnel,Marty Hurney,General Manager,2018,2020,,2020-12-21,https://www.nfl.com/news/carolina-panthers-fire-general-manager-marty-hurney
 CAR,interim_coach,Perry Fewell,Interim Head Coach,2019,2019,2019-12-03,,https://www.panthers.com/news/carolina-panthers-part-ways-with-head-coach-ron-rivera
-CLE,owner,Randy Lerner,Controlling owner,2012,2012,,2012-10-25,https://www.nfl.com/news/sale-of-cleveland-browns-to-jimmy-haslam-finalized-0ap1000000085361
-CLE,owner,Jimmy Haslam,Controlling owner,2012,2012,2012-10-25,,https://www.nfl.com/news/sale-of-cleveland-browns-to-jimmy-haslam-finalized-0ap1000000085361
-CLE,owner,Dee and Jimmy Haslam,Owners,2018,2018,,,https://www.clevelandbrowns.com/news/browns-head-coach-hue-jackson-relieved-of-duties
 CLE,personnel,John Dorsey,General Manager,2017,2019,2017-12-07,2019-12-31,https://www.clevelandbrowns.com/news/browns-and-john-dorsey-mutually-part-ways
 CLE,interim_coach,Gregg Williams,Interim Head Coach,2018,2018,2018-10-29,,https://www.clevelandbrowns.com/news/browns-head-coach-hue-jackson-relieved-of-duties
-DEN,owner,Walton-Penner Family Ownership Group,Ownership group,2022,2022,2022-08-09,,https://www.denverbroncos.com/news/putting-a-winning-team-on-the-field-is-our-no-1-priority-walton-penner-family-ow
 DEN,personnel,George Paton,General Manager,2022,2022,,,https://www.denverbroncos.com/news/broncos-part-ways-with-head-coach-nathaniel-hackett
 DEN,interim_coach,Jerry Rosburg,Interim Head Coach,2022,2022,2022-12-26,,https://www.denverbroncos.com/news/broncos-name-jerry-rosburg-as-interim-head-coach
-GB,owner,Green Bay Packers Inc.,Community-owned corporation,2002,2025,,,https://www.packers.com/history/
 GB,personnel,Brian Gutekunst,General Manager,2018,2025,2018-01-08,,https://www.packers.com/news/packers-sign-gutekunst-lafleur-and-ball-to-contract-extensions-jan-30-2026
 GB,interim_coach,Joe Philbin,Interim Head Coach,2018,2018,2018-12-03,,https://packers.com/news/packers-announce-head-coaching-change
 NE,personnel,Bill Belichick,Head Coach (final say on roster),2023,2023,,,https://www.patriots.com/news/patriots-mailbag-setting-the-table-for-the-patriots-offseason
 NE,personnel,Eliot Wolf,Executive Vice President of Player Personnel,2024,2024,2024-05-11,,https://www.patriots.com/news/eliot-wolf-named-executive-vice-president-of-player-personnel
 NYG,interim_coach,Mike Kafka,Interim Head Coach,2025,2025,2025-11-10,,https://www.giants.com/news/week-11-green-bay-packers-mike-kafka-jameis-winston-jaxson-dart-russell-wilson-graham-gano-micah-parsons
 TEN,interim_coach,Mike McCoy,Interim Head Coach,2025,2025,2025-10-13,,https://www.tennesseetitans.com/news/interim-coach-mike-mccoy-extends-plenty-of-thank-yous-after-titans-wrap-up-2025-season
-WAS,owner,Josh Harris-led ownership group,Ownership group,2023,2023,2023-07-21,,https://www.commanders.com/news/josh-harris-announces-acquisition-of-washington-commanders
 WAS,personnel,Martin Mayhew,General Manager,2021,2023,,,https://www.commanders.com/news/martin-mayhew-retires-after-26-nfl-seasons
 WAS,personnel,Adam Peters,General Manager,2024,2024,2024-01-15,,https://www.commanders.com/news/washington-commanders-name-adam-peters-general-manager
