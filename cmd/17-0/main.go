@@ -14,14 +14,25 @@ import (
 	"time"
 
 	"github.com/gioperalto/17-0/internal/catalog"
+	"github.com/gioperalto/17-0/internal/draft"
+	"github.com/gioperalto/17-0/internal/simulation"
 )
 
 type application struct {
 	catalog         *catalog.Index
 	catalogRequired bool
+	runSeason       seasonRunner
 }
 
+type seasonRunner func(draft.State, [32]byte) (simulation.Season, error)
+type seasonRunnerFactory func(*catalog.Index, *catalog.SeasonContextIndex) seasonRunner
+
 func startupHandler() http.Handler {
+	return startupHandlerWithSeason(nil)
+}
+
+// A release must provide a model before startup opts into season results.
+func startupHandlerWithSeason(factory seasonRunnerFactory) http.Handler {
 	mount := os.Getenv("RAILWAY_VOLUME_MOUNT_PATH")
 	seed := os.Getenv("CATALOG_SEED_PATH")
 	pin := os.Getenv("CATALOG_SEED_SHA256")
@@ -31,7 +42,25 @@ func startupHandler() http.Handler {
 	} else if idx == nil {
 		slog.Info("serving in catalog-free development mode")
 	}
-	return (&application{catalog: idx, catalogRequired: mount != "" || seed != "" || pin != ""}).handler()
+	app := &application{catalog: idx, catalogRequired: mount != "" || seed != "" || pin != ""}
+	if idx != nil && factory != nil {
+		path, contextPin := os.Getenv("SEASON_CONTEXT_PATH"), os.Getenv("SEASON_CONTEXT_SHA256")
+		if path != "" || contextPin != "" {
+			var keys []catalog.TeamKey
+			for _, key := range idx.Keys() {
+				if key.Season >= draft.FirstSeason {
+					keys = append(keys, key)
+				}
+			}
+			contexts, err := catalog.LoadSeasonContext(path, contextPin, keys)
+			if err != nil {
+				slog.Error("season results disabled", "error", err)
+			} else {
+				app.runSeason = factory(idx, contexts)
+			}
+		}
+	}
+	return app.handler()
 }
 
 func (app *application) handler() http.Handler {
@@ -42,6 +71,8 @@ func (app *application) handler() http.Handler {
 		game, err = newGameAPI(app.catalog)
 		if err != nil {
 			slog.Error("draft unavailable", "error", err)
+		} else {
+			game.runSeason = app.runSeason
 		}
 	}
 	registerGame(mux, game)
