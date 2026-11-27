@@ -79,10 +79,26 @@
       <p id="complete" class="completion mb-4" hidden>Draft complete. All seven roster slots are filled.</p>
       <ol id="roster" class="draft-board" aria-labelledby="roster-title"></ol>
       <footer class="draft-footer">
+        <button type="button" class="button primary" id="view-results" hidden>View results</button>
         <button type="button" class="button secondary" id="new-draft" aria-describedby="reset-note">New draft</button>
         <p id="reset-note">Drafts are not saved. Starting over or reloading clears this draft.</p>
       </footer>
     </section>
   </main>
+  <dialog id="results-dialog" aria-labelledby="results-title" aria-describedby="results-record">
+    <div class="results-heading">
+      <h2 id="results-title" class="eyebrow" tabindex="-1" autofocus>Projected record</h2>
+      <button type="button" class="button secondary results-close" id="close-results" aria-label="Close results">×</button>
+    </div>
+    <p id="results-record" class="results-record"></p>
+    <section id="results-recap" hidden aria-labelledby="results-recap-title">
+      <h3 id="results-recap-title" tabindex="-1">Season recap</h3>
+      <p id="results-recap-text"></p>
+    </section>
+    <div class="results-actions">
+      <button type="button" class="button primary" id="see-results" aria-controls="results-recap">See results</button>
+      <button type="button" class="button secondary" id="restart-results">Start over</button>
+    </div>
+  </dialog>
 </body>
 </html>

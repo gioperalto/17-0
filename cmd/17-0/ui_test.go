@@ -77,6 +77,20 @@ func TestDraftUIReferencesContentVersionedAssets(t *testing.T) {
 	}
 }
 
+func TestDraftResultsAreOptInOnTheBoard(t *testing.T) {
+	res := httptest.NewRecorder()
+	(&application{}).handler().ServeHTTP(res, httptest.NewRequest("GET", "/", nil))
+	for _, marker := range []string{
+		`<dialog id="results-dialog" aria-labelledby="results-title"`,
+		`id="view-results" hidden`,
+		`id="results-recap" hidden`,
+	} {
+		if !strings.Contains(res.Body.String(), marker) {
+			t.Errorf("missing results UI entry: %s", marker)
+		}
+	}
+}
+
 func TestGamePairsIncludeCatalogNames(t *testing.T) {
 	srv := httptest.NewServer(gameFixture(t))
 	defer srv.Close()

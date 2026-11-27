@@ -70,6 +70,31 @@ main.shell { padding-block: 1.5rem 3rem; }
 .draft-footer { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem 1rem; margin-top: 1rem; }
 .completion { padding: .8rem; background: var(--signal); border-radius: .35rem; font-weight: 700; }
 
+#results-dialog {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  margin: auto;
+  width: min(38rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  padding: clamp(1rem, 4vw, 1.75rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  border-radius: .4rem;
+  background: var(--card);
+  color: var(--ink);
+}
+#results-dialog::backdrop { background: rgb(16 36 21 / 68%); }
+.results-heading, .results-actions { display: flex; align-items: center; justify-content: space-between; gap: .65rem; }
+.results-heading .eyebrow { color: var(--accent); }
+.results-close { min-width: 44px; font-size: 1.3rem; }
+.results-record { font: 800 clamp(2.5rem, 12vw, 4.5rem)/1.1 var(--mono); }
+.results-actions { justify-content: flex-start; flex-wrap: wrap; margin-top: 1rem; }
+#results-recap { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+#results-recap-title { font-weight: 700; margin-bottom: .35rem; }
+#results-recap-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+
 @media (max-width: 30rem) {
   .wide-break { display: none; }
   .masthead .eyebrow { font-size: .68rem; }

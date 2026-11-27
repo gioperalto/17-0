@@ -7,6 +7,10 @@ const status = byID("status");
 const error = byID("error");
 const roster = byID("roster");
 const newDraft = byID("new-draft");
+const viewResults = byID("view-results");
+const resultsDialog = byID("results-dialog");
+const resultsRecap = byID("results-recap");
+const seeResults = byID("see-results");
 const starts = [byID("start-standard"), byID("start-pro")];
 const warning = byID("franchise-rule").textContent;
 const drawRule = byID("draw-rule").textContent;
@@ -132,10 +136,34 @@ function replacementFocus(id, region, pickID) {
   return pick && !pick.disabled ? pick : firstPick();
 }
 
+function completedResults(draft) {
+  const results = draft?.complete && draft.results;
+  if (!results) return null;
+  const {wins, losses, recap} = results;
+  return Number.isInteger(wins) && Number.isInteger(losses) && wins >= 0 && losses >= 0 &&
+    wins + losses === 17 && typeof recap === "string" && recap.trim() ? results : null;
+}
+
+function clearResultsRecap() {
+  resultsRecap.hidden = true;
+  byID("results-recap-text").textContent = "";
+  seeResults.hidden = false;
+}
+
+function openResults() {
+  const results = completedResults(view);
+  if (!results || resultsDialog.open) return;
+  clearResultsRecap();
+  byID("results-record").textContent = `${results.wins}–${results.losses}`;
+  resultsDialog.showModal();
+  resultsDialog.scrollTop = 0;
+}
+
 function render() {
   setup.hidden = view !== null;
   byID("welcome").hidden = setup.hidden;
   board.hidden = view === null;
+  viewResults.hidden = !completedResults(view);
   if (!view) {
     roster.replaceChildren();
     return;
@@ -190,6 +218,7 @@ async function command(action, payload, source, pending, success, nextFocus) {
     } else if (rebuilt && !focused.isConnected) {
       replacementFocus(focused.id, rebuilt, slotPick).focus();
     }
+    if (action === "pick" && view.complete) openResults();
   } catch {
     status.textContent = "";
     error.textContent = "Couldn’t complete that request. Check your connection and try again.";
@@ -204,12 +233,39 @@ for (const start of starts) {
   start.disabled = false;
   start.addEventListener("click", () => command("start", {mode: start === starts[0] ? "standard" : "pro"}, start, "Starting draft…", () => "Draft started.", () => byID("draft-title")));
 }
-newDraft.addEventListener("click", () => {
-  if (busy) return;
-  if (!view.complete && !window.confirm("Discard this draft and choose a mode again?")) return;
+function resetDraft() {
   view = null;
+  resultsDialog.close();
+  byID("results-record").textContent = "";
+  clearResultsRecap();
   status.textContent = "";
   error.textContent = "";
   render();
   byID("setup-title").focus();
+}
+
+newDraft.addEventListener("click", () => {
+  if (busy) return;
+  if (!view.complete && !window.confirm("Discard this draft and choose a mode again?")) return;
+  resetDraft();
 });
+viewResults.addEventListener("click", openResults);
+function dismissResults() {
+  resultsDialog.close();
+  clearResultsRecap();
+  viewResults.focus();
+}
+byID("close-results").addEventListener("click", dismissResults);
+resultsDialog.addEventListener("cancel", (event) => {
+  event.preventDefault();
+  dismissResults();
+});
+seeResults.addEventListener("click", () => {
+  const results = completedResults(view);
+  if (!resultsDialog.open || !results) return;
+  byID("results-recap-text").textContent = results.recap;
+  resultsRecap.hidden = false;
+  byID("results-recap-title").focus();
+  seeResults.hidden = true;
+});
+byID("restart-results").addEventListener("click", resetDraft);
