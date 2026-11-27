@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"fmt"
 	"net/http"
@@ -50,6 +51,29 @@ func TestDraftUIRoutes(t *testing.T) {
 		if res.Code != tc.status {
 			t.Errorf("%s %s: got %d, want %d", tc.method, tc.path, res.Code, tc.status)
 		}
+	}
+}
+
+func TestDraftUIReferencesContentVersionedAssets(t *testing.T) {
+	app := (&application{}).handler()
+	home := httptest.NewRecorder()
+	app.ServeHTTP(home, httptest.NewRequest("GET", "/", nil))
+	for _, path := range []string{"/assets/field.svg", "/assets/bulma.min.css", "/assets/draft.css", "/assets/draft.js"} {
+		asset := httptest.NewRecorder()
+		app.ServeHTTP(asset, httptest.NewRequest("GET", path, nil))
+		sum := sha256.Sum256(asset.Body.Bytes())
+		versioned := fmt.Sprintf("%s?v=%x", path, sum[:8])
+		if !strings.Contains(home.Body.String(), `"`+versioned+`"`) || strings.Contains(home.Body.String(), `"`+path+`"`) {
+			t.Errorf("home does not reference the current version of %s", path)
+		}
+		response := httptest.NewRecorder()
+		app.ServeHTTP(response, httptest.NewRequest("GET", versioned, nil))
+		if response.Code != http.StatusOK || !bytes.Equal(response.Body.Bytes(), asset.Body.Bytes()) {
+			t.Errorf("versioned asset %s differs from the embedded asset", versioned)
+		}
+	}
+	if home.Header().Get("Cache-Control") != "no-cache" {
+		t.Error("home document must be revalidated")
 	}
 }
 

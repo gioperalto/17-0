@@ -2,7 +2,9 @@ package main
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"embed"
+	"fmt"
 	"net/http"
 	"time"
 )
@@ -11,24 +13,40 @@ import (
 var draftUI embed.FS
 
 func registerUI(mux *http.ServeMux) {
-	for _, asset := range []struct{ path, name, mime string }{
-		{"/{$}", "index.html", "text/html; charset=utf-8"},
-		{"/assets/draft.css", "draft.css", "text/css; charset=utf-8"},
-		{"/assets/draft.js", "draft.js", "text/javascript; charset=utf-8"},
-		{"/assets/bulma.min.css", "bulma.min.css", "text/css; charset=utf-8"},
-		{"/assets/field.svg", "field.svg", "image/svg+xml"},
-	} {
+	type uiAsset struct {
+		path, name, mime string
+		body             []byte
+	}
+	assets := []uiAsset{
+		{path: "/{$}", name: "index.html", mime: "text/html; charset=utf-8"},
+		{path: "/assets/draft.css", name: "draft.css", mime: "text/css; charset=utf-8"},
+		{path: "/assets/draft.js", name: "draft.js", mime: "text/javascript; charset=utf-8"},
+		{path: "/assets/bulma.min.css", name: "bulma.min.css", mime: "text/css; charset=utf-8"},
+		{path: "/assets/field.svg", name: "field.svg", mime: "image/svg+xml"},
+	}
+	for i := range assets {
+		asset := &assets[i]
 		body, err := draftUI.ReadFile("web/" + asset.name)
 		if err != nil {
 			panic(err) // Every registered file must be embedded at build time.
 		}
+		asset.body = body
+	}
+	// A browser may reuse a prior release's assets even after fetching new HTML.
+	for _, asset := range assets[1:] {
+		sum := sha256.Sum256(asset.body)
+		path := fmt.Sprintf(`"%s?v=%x"`, asset.path, sum[:8])
+		assets[0].body = bytes.ReplaceAll(assets[0].body, []byte(`"`+asset.path+`"`), []byte(path))
+	}
+	for _, asset := range assets {
 		mux.HandleFunc("GET "+asset.path, func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", asset.mime)
 			w.Header().Set("X-Content-Type-Options", "nosniff")
 			if asset.name == "index.html" {
+				w.Header().Set("Cache-Control", "no-cache")
 				w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 			}
-			http.ServeContent(w, r, asset.name, time.Time{}, bytes.NewReader(body))
+			http.ServeContent(w, r, asset.name, time.Time{}, bytes.NewReader(asset.body))
 		})
 	}
 }

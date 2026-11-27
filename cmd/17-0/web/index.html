@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#122622">
+  <meta name="theme-color" content="#208500">
   <title>17–0 | Draft Room</title>
   <link rel="icon" href="/assets/field.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/assets/bulma.min.css">
@@ -16,9 +16,24 @@
       <span class="wordmark">17–0</span>
       <span class="eyebrow">Historical football draft</span>
     </div>
+    <div id="welcome" class="welcome shell">
+      <h1>Build a 17–0 roster</h1>
+      <p>Seven picks. Players from across football history.<br class="wide-break"> Can your roster go unbeaten?</p>
+      <svg class="welcome-field" viewBox="0 0 340 166" aria-hidden="true" focusable="false">
+        <path d="M17 115 211 154 328 57 134 16Z" fill="#153725" opacity=".12"/>
+        <path d="M18 104v10l193 38 113-91V51L211 142Z" fill="#113423"/>
+        <path d="M18 104 211 142 324 51 131 13Z" fill="#176900" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>
+        <path d="M38 100 206 133 304 55 136 22Z M122 116 221 39 M80 108l98-78m-13 95 98-78" fill="none" stroke="#fff" stroke-opacity=".64" stroke-width="1.5"/>
+        <path d="m117 91 45-23 41 9 36-24" fill="none" stroke="#ffdb63" stroke-width="2" stroke-dasharray="4 4" stroke-linecap="round"/>
+        <g fill="#fff" stroke="#176900" stroke-width="2">
+          <circle cx="91" cy="84" r="7"/><circle cx="117" cy="91" r="7"/><circle cx="142" cy="98" r="7"/>
+          <circle cx="162" cy="68" r="7"/><circle cx="183" cy="94" r="7"/><circle cx="203" cy="77" r="7"/>
+        </g>
+        <circle cx="239" cy="53" r="8" fill="#ffdb63" stroke="#176900" stroke-width="2"/>
+      </svg>
+    </div>
   </header>
   <main class="shell">
-    <h1 class="title page-title">Draft Room</h1>
     <div id="announcements">
       <p id="status" class="notice" role="status"></p>
       <p id="error" class="notice error" role="alert"></p>
@@ -40,25 +55,25 @@
     </section>
     <section id="draft" aria-labelledby="draft-title" hidden>
       <div class="section-heading">
-        <h2 id="draft-title" class="title is-4" tabindex="-1">Current draft</h2>
+        <h1 id="draft-title" class="title is-4" tabindex="-1">Draft Room</h1>
         <span id="mode" class="tag mode-tag"></span>
       </div>
       <div class="draws">
         <section class="box draw-panel" aria-labelledby="franchise-title">
-          <h3 id="franchise-title" class="eyebrow">Franchise</h3>
+          <h2 id="franchise-title" class="eyebrow">Franchise</h2>
           <p id="franchise-pair" class="pair"></p>
           <p id="franchise-rule" class="rule">Want a different franchise? Reroll before your first pick. Your franchise locks when you fill your first roster slot.</p>
           <div id="franchise-controls" class="controls"></div>
         </section>
         <section class="box draw-panel" aria-labelledby="draw-title">
-          <h3 id="draw-title" class="eyebrow">Player Draw</h3>
+          <h2 id="draw-title" class="eyebrow">Player Draw</h2>
           <p id="draw-pair" class="pair"></p>
           <p id="draw-rule" class="rule">Changes the players available for this pick. Each reroll can be used once.</p>
           <div id="player-controls" class="controls"></div>
         </section>
       </div>
       <div class="section-heading roster-heading">
-        <h3 id="roster-title" class="title is-4" tabindex="-1">Roster</h3>
+        <h2 id="roster-title" class="title is-4" tabindex="-1">Roster</h2>
         <span id="progress" class="eyebrow"></span>
       </div>
       <p id="complete" class="completion mb-4" hidden>Draft complete. All seven roster slots are filled.</p>

@@ -134,6 +134,7 @@ function replacementFocus(id, region, pickID) {
 
 function render() {
   setup.hidden = view !== null;
+  byID("welcome").hidden = setup.hidden;
   board.hidden = view === null;
   if (!view) {
     roster.replaceChildren();
