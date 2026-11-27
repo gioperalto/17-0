@@ -16,6 +16,7 @@ import (
 
 	"github.com/gioperalto/17-0/internal/catalog"
 	"github.com/gioperalto/17-0/internal/draft"
+	"github.com/gioperalto/17-0/internal/simulation"
 )
 
 const (
@@ -29,6 +30,8 @@ type gameAPI struct {
 	index  *catalog.Index
 	engine *draft.Engine
 	key    [32]byte
+	// Configured only when the release has validated context and a win model.
+	runSeason func(draft.State, [32]byte) (simulation.Season, error)
 }
 
 func newGameAPI(index *catalog.Index) (*gameAPI, error) {
@@ -140,6 +143,13 @@ type gameResponse struct {
 	FranchiseLocked bool                    `json:"franchise_locked"`
 	Rerolls         map[string]bool         `json:"rerolls_used"`
 	Previews        map[string][]gamePlayer `json:"previews,omitempty"`
+	Results         *gameResults            `json:"results,omitempty"`
+}
+
+type gameResults struct {
+	Wins   int    `json:"wins"`
+	Losses int    `json:"losses"`
+	Recap  string `json:"recap"`
 }
 
 var gameSlots = [...]struct {
@@ -198,6 +208,21 @@ func (api *gameAPI) view(s gameState) (gameResponse, error) {
 			v.Previews[slot.name] = options
 		}
 		v.Roster = append(v.Roster, entry)
+	}
+	if v.Complete && api.runSeason != nil {
+		season, err := api.runSeason(d, api.seasonSeed(s))
+		if err != nil {
+			return v, err
+		}
+		if season.Wins < 0 || season.Wins > simulation.Games || season.Losses != simulation.Games-season.Wins ||
+			season.FirstLoss < 0 || season.FirstLoss > simulation.Games || (season.FirstLoss == 0) != (season.Losses == 0) {
+			return v, errors.New("invalid simulated season")
+		}
+		names := make(map[string]string, len(v.Roster))
+		for _, slot := range v.Roster {
+			names[slot.Pick.Player.ID] = slot.Pick.Player.Name
+		}
+		v.Results = &gameResults{Wins: season.Wins, Losses: season.Losses, Recap: simulation.Recap(season, names)}
 	}
 	return v, nil
 }
