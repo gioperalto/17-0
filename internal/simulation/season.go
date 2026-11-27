@@ -6,8 +6,10 @@ import (
 )
 
 // WinModel returns a win probability for a one-based game and its unavailable
-// players. For reproducible replays it must be deterministic and free of RNG or
-// state changes. An individual recovery is evaluated with all other absences kept.
+// players. It must return a finite probability in [0, 1] and restoring one
+// player must not lower that probability. For reproducible replays the model
+// must be deterministic and free of RNG or state changes. Individual recoveries
+// are evaluated with all other absences kept.
 type WinModel func(game int, absent []string) float64
 
 // Simulate connects the absence timeline to outcome replay. It chooses no
