@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -11,7 +12,8 @@ import (
 	"github.com/gioperalto/17-0/internal/simulation"
 )
 
-func TestGameResultsOnlyAfterFinalPick(t *testing.T) {
+func resultsGameFixture(t *testing.T, run func(draft.State, [32]byte) (simulation.Season, error)) string {
+	t.Helper()
 	gameFixture(t) // sets up the fixture seed
 	index, err := catalog.Load("", os.Getenv("CATALOG_SEED_PATH"), os.Getenv("CATALOG_SEED_SHA256"))
 	if err != nil {
@@ -21,7 +23,16 @@ func TestGameResultsOnlyAfterFinalPick(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	api.runSeason = func(state draft.State, seed [32]byte) (simulation.Season, error) {
+	api.runSeason = run
+	mux := http.NewServeMux()
+	registerGame(mux, api)
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	return srv.URL
+}
+
+func TestGameResultsOnlyAfterFinalPick(t *testing.T) {
+	host := resultsGameFixture(t, func(state draft.State, seed [32]byte) (simulation.Season, error) {
 		if !state.Complete() || seed == ([32]byte{}) {
 			t.Error("runner did not receive completed draft and season seed")
 		}
@@ -31,31 +42,51 @@ func TestGameResultsOnlyAfterFinalPick(t *testing.T) {
 			}
 			return 1
 		})
-	}
-	mux := http.NewServeMux()
-	registerGame(mux, api)
-	srv := httptest.NewServer(mux)
-	defer srv.Close()
+	})
 	for _, mode := range []string{"standard", "pro"} {
 		t.Run(mode, func(t *testing.T) {
-			v, _ := postGame(t, srv.URL, "start", map[string]string{"mode": mode}, 200)
+			v, _ := postGame(t, host, "start", map[string]string{"mode": mode}, 200)
 			for i, slot := range []string{"QB", "RB", "WR1", "WR2", "TE", "D/ST", "K"} {
 				if v["results"] != nil {
 					t.Fatal("results before roster completion")
 				}
 				req := action(v, "slot", slot)
-				v, _ = postGame(t, srv.URL, "pick", req, 200)
+				v, _ = postGame(t, host, "pick", req, 200)
 				if i == 6 {
 					const want = `{"wins":16,"losses":1,"recap":"Fictional simulation: finished 16–1. The first loss came in Game 5 after entering 4–0."}`
 					if string(v["results"]) != want {
 						t.Fatalf("unexpected results: %s", v["results"])
 					}
-					repeat, _ := postGame(t, srv.URL, "pick", req, 200)
+					repeat, _ := postGame(t, host, "pick", req, 200)
 					if string(repeat["results"]) != want {
 						t.Fatal("retry changed season results")
 					}
 				}
 			}
+		})
+	}
+}
+
+func TestGameResultsFailureKeepsFinalPick(t *testing.T) {
+	for _, failure := range []struct {
+		name string
+		err  error
+	}{
+		{"runner error", errors.New("missing model context")},
+		{"invalid season", nil},
+	} {
+		t.Run(failure.name, func(t *testing.T) {
+			host := resultsGameFixture(t, func(draft.State, [32]byte) (simulation.Season, error) {
+				return simulation.Season{}, failure.err
+			})
+			v, _ := postGame(t, host, "start", map[string]string{"mode": "standard"}, 200)
+			for _, slot := range []string{"QB", "RB", "WR1", "WR2", "TE", "D/ST", "K"} {
+				v, _ = postGame(t, host, "pick", action(v, "slot", slot), 200)
+			}
+			if string(v["complete"]) != "true" || string(v["draw"]) != "null" || v["results"] != nil {
+				t.Fatal("expected completed draft without results")
+			}
+			assertGameError(t, host, "pick", action(v, "slot", "K"), 409, "draft_complete")
 		})
 	}
 }

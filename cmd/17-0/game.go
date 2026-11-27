@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log"
 	"mime"
 	"net/http"
 	"strings"
@@ -212,11 +213,13 @@ func (api *gameAPI) view(s gameState) (gameResponse, error) {
 	if v.Complete && api.runSeason != nil {
 		season, err := api.runSeason(d, api.seasonSeed(s))
 		if err != nil {
-			return v, err
+			log.Print("season results unavailable: simulator failed")
+			return v, nil
 		}
 		if season.Wins < 0 || season.Wins > simulation.Games || season.Losses != simulation.Games-season.Wins ||
 			season.FirstLoss < 0 || season.FirstLoss > simulation.Games || (season.FirstLoss == 0) != (season.Losses == 0) {
-			return v, errors.New("invalid simulated season")
+			log.Print("season results unavailable: invalid simulated season")
+			return v, nil
 		}
 		names := make(map[string]string, len(v.Roster))
 		for _, slot := range v.Roster {
