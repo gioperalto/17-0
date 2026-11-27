@@ -156,8 +156,8 @@ async function command(action, payload, source, pending, success, nextFocus) {
   if (busy) return;
   busy = true;
   const actions = [...(view ? board : setup).querySelectorAll("button:enabled")];
-  // Keep controls tabbable during I/O; the busy guard blocks activation.
-  for (const control of actions) control.setAttribute("aria-disabled", "true");
+  const focusedBefore = actions.includes(document.activeElement) ? document.activeElement : null;
+  for (const control of actions) control.disabled = true;
   status.textContent = pending;
   error.textContent = "";
   try {
@@ -175,8 +175,10 @@ async function command(action, payload, source, pending, success, nextFocus) {
       error.textContent = Object.hasOwn(errors, body.error) ? errors[body.error] : "The draft command failed. Try again.";
       return;
     }
-    // Focus can move during I/O. Read it just before replacing the controls.
-    const focused = document.activeElement;
+    // A disabled button can lose focus to the body. Respect focus moves
+    // to any other element during the request.
+    const active = document.activeElement;
+    const focused = active === document.body && focusedBefore ? focusedBefore : active;
     const rebuilt = focused.closest("#franchise-controls, #player-controls, #roster");
     const hidingSetup = !view && setup.contains(focused);
     const slotPick = focused.closest(".slot")?.querySelector(".pick")?.id;
@@ -192,8 +194,9 @@ async function command(action, payload, source, pending, success, nextFocus) {
     status.textContent = "";
     error.textContent = "Couldn’t complete that request. Check your connection and try again.";
   } finally {
-    for (const control of actions) control.removeAttribute("aria-disabled");
+    for (const control of actions) control.disabled = false;
     busy = false;
+    if (focusedBefore?.isConnected && document.activeElement === document.body) focusedBefore.focus();
   }
 }
 
