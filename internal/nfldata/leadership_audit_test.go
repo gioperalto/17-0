@@ -55,6 +55,9 @@ func TestHistoricalLeadershipAudit(t *testing.T) {
 					names[g.Coach] = true
 				}
 				if g.Owner.Name != "" {
+					if g.Owner.Source == "" || g.Owner.Title == "" {
+						t.Errorf("%s %s: owner missing title or source: %+v", franchise, g.GameID, g.Owner)
+					}
 					o++
 				}
 				if g.Personnel.Name != "" {
@@ -99,6 +102,9 @@ func TestHistoricalLeadershipAudit(t *testing.T) {
 	if len(idx.teams) != 768 || sides != 12446 || rawMulti != 38 {
 		t.Fatal("unexpected pinned schedule totals")
 	}
+	if owner != (coverage{seasonAny: 768, seasonAll: 768, games: 12446}) {
+		t.Errorf("controlling ownership coverage regressed: %+v", owner)
+	}
 	cle, _ := idx.Lookup(2018, "CLE")
 	if len(cle.Coaches) != 2 || cle.Coaches[0].Name != "Hue Jackson" || cle.Coaches[0].Games != 8 || cle.Coaches[1].Name != "Gregg Williams" || cle.Coaches[1].Games != 8 || cle.Coaches[1].InterimSource == "" {
 		t.Fatalf("bad Cleveland 2018 coach split: %+v", cle.Coaches)
@@ -109,6 +115,66 @@ func TestHistoricalLeadershipAudit(t *testing.T) {
 	sale, _ := idx.Lookup(2012, "CLE")
 	if len(sale.Owners) != 2 || sale.Played[6].Owner.Name != "Randy Lerner" || sale.Played[7].Owner.Name != "Jimmy Haslam" {
 		t.Fatal("bad Cleveland 2012 ownership split")
+	}
+	for _, tc := range []struct {
+		season                   int
+		team, outgoing, incoming string
+		firstGames               int
+	}{
+		{2002, "CLE", "Al Lerner", "Randy Lerner", 7},
+		{2006, "KC", "Lamar Hunt", "Hunt family", 13},
+		{2011, "OAK", "Al Davis", "Mark Davis", 4},
+		{2013, "TEN", "Bud Adams", "Adams family", 7},
+		{2014, "BUF", "Ralph Wilson trust", "Pegula family", 5},
+		{2018, "HOU", "Bob McNair", "Janice McNair", 10},
+		{2018, "SEA", "Paul Allen", "Paul G. Allen Trust", 6},
+		{2019, "ARI", "Bill Bidwill", "Michael Bidwill", 4},
+	} {
+		t.Run(fmt.Sprintf("owner/%s/%d", tc.team, tc.season), func(t *testing.T) {
+			l, ok := idx.Lookup(tc.season, tc.team)
+			if !ok || len(l.Owners) != 2 {
+				t.Fatalf("expected two controlling terms, got %+v", l.Owners)
+			}
+			for i, g := range l.Played {
+				want := tc.incoming
+				if i < tc.firstGames {
+					want = tc.outgoing
+				}
+				if g.Owner.Name != want || g.Owner.Source == "" {
+					t.Errorf("%s: got owner %+v, want %s with source", g.GameID, g.Owner, want)
+				}
+			}
+		})
+	}
+	for _, tc := range []struct {
+		season      int
+		team, owner string
+	}{
+		{2003, "BAL", "Art Modell"},
+		{2004, "BAL", "Steve Bisciotti"},
+		{2008, "MIA", "Wayne Huizenga"},
+		{2009, "MIA", "Stephen Ross"},
+		{2011, "JAX", "Wayne and Delores Weaver and their partners"},
+		{2012, "JAX", "Shad Khan"},
+		{2021, "DEN", "Pat Bowlen Trust"},
+		{2022, "DEN", "Walton-Penner Family Ownership Group"},
+		{2022, "WAS", "Dan Snyder-led ownership group"},
+		{2023, "WAS", "Josh Harris-led ownership group"},
+		{2024, "HOU", "Cal McNair"},
+		{2025, "IND", "Carlie Irsay-Gordon"},
+		{2025, "SF", "York family"},
+	} {
+		t.Run(fmt.Sprintf("full-season-owner/%s/%d", tc.team, tc.season), func(t *testing.T) {
+			l, ok := idx.Lookup(tc.season, tc.team)
+			if !ok || len(l.Owners) != 1 || l.Owners[0].Name != tc.owner {
+				t.Fatalf("expected %s as sole controlling term, got %+v", tc.owner, l.Owners)
+			}
+			for _, g := range l.Played {
+				if g.Owner.Name != tc.owner {
+					t.Errorf("%s: got owner %+v, want %s", g.GameID, g.Owner, tc.owner)
+				}
+			}
+		})
 	}
 	den, _ := idx.Lookup(2022, "DEN")
 	if len(den.Coaches) != 2 || den.Coaches[1].Name != "Jerry Rosburg" || den.Coaches[1].Games != 2 || den.Played[16].Date.Year() != 2023 {
