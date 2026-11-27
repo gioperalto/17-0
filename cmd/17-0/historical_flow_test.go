@@ -56,21 +56,31 @@ func TestHistoricalPlanReachesFinalPick(t *testing.T) {
 	gameFixture(t)
 	t.Setenv("SEASON_CONTEXT_PATH", path)
 	t.Setenv("SEASON_CONTEXT_SHA256", contextPin)
-	srv := httptest.NewServer(startupHandlerWithSeason(func(_ *catalog.Index, contexts *catalog.SeasonContextIndex) seasonRunner {
+	srv := httptest.NewServer(startupHandlerWithSeason(func(index *catalog.Index, contexts *catalog.SeasonContextIndex) seasonRunner {
 		return func(state draft.State, seed [32]byte) (simulation.Season, error) {
-			row, ok := contexts.Lookup(state.Franchise)
-			if !ok || len(row.Opponents) != simulation.Games {
-				t.Errorf("missing full context for %v", state.Franchise)
-				return simulation.Season{}, nil
+			inputs, err := resolveSeasonInputs(index, contexts, state, seed)
+			if err != nil {
+				return simulation.Season{}, err
 			}
-			order := simulation.ScheduleOrder(seed)
+			if inputs.Franchise != state.Franchise {
+				t.Errorf("resolved the wrong franchise: %+v", inputs.Franchise)
+			}
+			for _, slot := range gameSlots {
+				pick, resolved := state.Roster[slot.slot], inputs.Roster[slot.slot]
+				if resolved.Draw != pick.Draw || resolved.Player.ID != pick.ID || resolved.Player.Rating == nil {
+					t.Errorf("did not resolve the locked %s from its original draw", slot.name)
+				}
+			}
+			if len(inputs.Leadership.Owners) == 0 {
+				t.Error("missing historical ownership evidence")
+			}
 			last := 0
 			season, err := simulation.Simulate(simulation.OutcomeDraws(seed), nil, func(game int, _ []string) float64 {
 				if game != last+1 {
 					t.Errorf("games out of order: %d then %d", last, game)
 				}
 				last = game
-				slot := row.Opponents[order[game-1]]
+				slot := inputs.Games[game-1]
 				if slot.Opponent == "" || slot.CompletedGames <= 0 {
 					t.Errorf("missing opponent evidence: %+v", slot)
 				}
