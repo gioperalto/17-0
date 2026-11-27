@@ -4,7 +4,7 @@
 
 - **Franchise** is the club the roster represents in the season simulation. It is a separate franchise/year pair from the **Player Draw**, whose team/year supplies the draft candidates each round. The franchise pair determines the season-era division and schedule; changing it never changes the active player draw or auto-pick rules.
 - Group the four reroll controls under **Franchise** (team, year) and **Player Draw** (team, year). Each button can be used once per draft and changes only its labeled axis. If there is no eligible alternative, keep the current draw and do not spend the reroll. Player Draw rerolls that haven't been used remain available in later rounds.
-- **Standard:** Before locking a slot, show team-year candidate previews such as notable players, historical averages, and ratings. **Pro:** Before locking a slot, show only the player draw's team and year; do not include player previews in the Pro response. Both modes still auto-select the highest-ranked eligible player for the chosen slot and disallow duplicate players across eras.
+- **Standard:** Before locking a slot, show team-year candidate previews such as notable players, historical averages, and ratings. **Pro:** Before locking a slot, show only the current player draw's team and year. As soon as a pick succeeds and the slot locks, reveal that selected player and their stats. Keep all unpicked candidates out of the Pro response. Both modes auto-select the highest-ranked eligible player for the chosen slot and disallow duplicate players across eras.
 - Generate 17 played games, excluding the bye. Three divisional rivals play the user's team twice apiece, once home and once away; same-year opponent strength must affect game difficulty and the simulated record. Neither the draft draw nor the owner by themselves determine opponent strength.
 - Key historical identity by stable franchise and season; attach season-specific name, conference, division and sourced ownership context. Ownership is not assumed to be a gameplay modifier. Do not invent an owner when the record is incomplete.
 
@@ -16,7 +16,7 @@ The four-team division alignment started in 2002.[2] Both independent draws use 
 
 Both Franchise rerolls lock as soon as the first roster pick succeeds. In M19, show **“Want a different franchise? Reroll before your first pick. Your franchise locks when you fill your first roster slot.”** next to the Franchise controls before any pick. Afterward, keep those controls visible but disabled and label the franchise **“Locked after your first pick.”** Distinguish used Player Draw rerolls from unused ones.
 
-Suggested Pro reveal: reveal the selected player after locking the slot but never expose the unpicked pool. Confirm Pro reveal timing and whether ownership is context only before downstream implementation.
+Confirm whether ownership is context only before implementing ownership behavior.
 
 ## Sources
 

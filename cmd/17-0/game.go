@@ -1,0 +1,373 @@
+package main
+
+import (
+	"bytes"
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"io"
+	"mime"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/gioperalto/17-0/internal/catalog"
+	"github.com/gioperalto/17-0/internal/draft"
+)
+
+const (
+	gameBodyLimit    = 8192
+	gameTokenVersion = 1
+	gameLifetime     = 24 * time.Hour
+)
+
+type gameAPI struct {
+	index  *catalog.Index
+	engine *draft.Engine
+	key    [32]byte
+}
+
+func newGameAPI(index *catalog.Index) (*gameAPI, error) {
+	engine, err := draft.New(index, nil)
+	if err != nil {
+		return nil, err
+	}
+	api := &gameAPI{index: index, engine: engine}
+	rand.Read(api.key[:])
+	return api, nil
+}
+
+type gameState struct {
+	Version int         `json:"v"`
+	Expires int64       `json:"exp"`
+	Mode    string      `json:"mode"`
+	State   draft.State `json:"state"`
+}
+
+func (api *gameAPI) sign(payload string) []byte {
+	mac := hmac.New(sha256.New, api.key[:])
+	mac.Write([]byte(payload))
+	return mac.Sum(nil)
+}
+
+var tokenEncoding = base64.RawURLEncoding.Strict()
+
+func (api *gameAPI) seal(s gameState) (string, error) {
+	raw, err := json.Marshal(s)
+	if err != nil {
+		return "", err
+	}
+	payload := tokenEncoding.EncodeToString(raw)
+	return payload + "." + tokenEncoding.EncodeToString(api.sign(payload)), nil
+}
+
+// Only state issued by this process reaches the engine on continuation.
+func (api *gameAPI) open(token string) (gameState, bool) {
+	var s gameState
+	payload, tag, found := strings.Cut(token, ".")
+	if !found || len(tag) != tokenEncoding.EncodedLen(sha256.Size) {
+		return s, false
+	}
+	sig, err := tokenEncoding.DecodeString(tag)
+	if err != nil || !hmac.Equal(sig, api.sign(payload)) {
+		return s, false
+	}
+	raw, err := tokenEncoding.DecodeString(payload)
+	if err != nil || json.Unmarshal(raw, &s) != nil {
+		return s, false
+	}
+	return s, s.Version == gameTokenVersion && s.Expires > time.Now().Unix() && validGameMode(s.Mode)
+}
+
+func validGameMode(mode string) bool { return mode == "standard" || mode == "pro" }
+
+type gamePair struct {
+	Franchise string `json:"franchise"`
+	Season    int    `json:"season"`
+}
+
+func pair(k catalog.TeamKey) gamePair { return gamePair{k.Franchise, k.Season} }
+
+type gamePlayer struct {
+	ID       string   `json:"id"`
+	Name     string   `json:"name"`
+	Games    int      `json:"games"`
+	Average  float64  `json:"average"`
+	Floor    float64  `json:"floor"`
+	Ceiling  float64  `json:"ceiling"`
+	Rating   *float64 `json:"rating,omitempty"`
+	Rank     int      `json:"rank,omitempty"`
+	Fallback bool     `json:"fallback,omitempty"`
+}
+
+func player(c catalog.Candidate) gamePlayer {
+	return gamePlayer{c.ID, c.Name, c.Games, c.Average, c.Floor, c.Ceiling, c.Rating, c.OverallRank, c.Fallback}
+}
+
+type gamePick struct {
+	Draw   gamePair   `json:"draw"`
+	Player gamePlayer `json:"player"`
+}
+
+type gameSlot struct {
+	Slot string    `json:"slot"`
+	Pick *gamePick `json:"pick"`
+}
+
+type gameResponse struct {
+	Mode            string                  `json:"mode"`
+	Token           string                  `json:"token"`
+	Franchise       gamePair                `json:"franchise"`
+	Draw            *gamePair               `json:"draw"`
+	Roster          []gameSlot              `json:"roster"`
+	Complete        bool                    `json:"complete"`
+	FranchiseLocked bool                    `json:"franchise_locked"`
+	Rerolls         map[string]bool         `json:"rerolls_used"`
+	Previews        map[string][]gamePlayer `json:"previews,omitempty"`
+}
+
+var gameSlots = [...]struct {
+	slot       draft.Slot
+	name, role string
+}{
+	{draft.QB, "QB", "QB"}, {draft.RB, "RB", "RB"}, {draft.WR1, "WR1", "WR"}, {draft.WR2, "WR2", "WR"},
+	{draft.TE, "TE", "TE"}, {draft.DST, "D/ST", "D/ST"}, {draft.K, "K", "K"},
+}
+
+var gameControls = map[string]draft.RerollControl{
+	"franchise_team": draft.FranchiseTeam, "franchise_year": draft.FranchiseYear,
+	"player_team": draft.PlayerTeam, "player_year": draft.PlayerYear,
+}
+
+func (api *gameAPI) view(s gameState) (gameResponse, error) {
+	token, err := api.seal(s)
+	d := s.State
+	v := gameResponse{Mode: s.Mode, Token: token, Franchise: pair(d.Franchise), Complete: d.Complete(), FranchiseLocked: d.FranchiseLocked(), Rerolls: make(map[string]bool, len(gameControls))}
+	if err != nil {
+		return v, err
+	}
+	for name, control := range gameControls {
+		v.Rerolls[name] = d.Rerolls.Used(control)
+	}
+	if !v.Complete {
+		p := pair(d.Draw)
+		v.Draw = &p
+	}
+	taken := map[string]bool{}
+	for _, p := range d.Roster {
+		taken[p.ID] = true
+	}
+	if s.Mode == "standard" && !v.Complete {
+		v.Previews = make(map[string][]gamePlayer)
+	}
+	for _, slot := range gameSlots {
+		entry := gameSlot{Slot: slot.name}
+		if p := d.Roster[slot.slot]; p.ID != "" {
+			for _, c := range api.index.Candidates(p.Draw, slot.role) {
+				if c.ID == p.ID {
+					entry.Pick = &gamePick{pair(p.Draw), player(c)}
+					break
+				}
+			}
+			if entry.Pick == nil {
+				return v, errors.New("missing selected candidate")
+			}
+		} else if v.Previews != nil {
+			options := []gamePlayer{}
+			for _, c := range api.index.Candidates(d.Draw, slot.role) {
+				if !taken[c.ID] {
+					options = append(options, player(c))
+				}
+			}
+			v.Previews[slot.name] = options
+		}
+		v.Roster = append(v.Roster, entry)
+	}
+	return v, nil
+}
+
+func writeGameJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func gameError(w http.ResponseWriter, status int, code string) {
+	writeGameJSON(w, status, struct {
+		Error string `json:"error"`
+	}{code})
+}
+
+func readGameJSON(w http.ResponseWriter, r *http.Request, v any) bool {
+	media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || media != "application/json" {
+		gameError(w, http.StatusUnsupportedMediaType, "json_required")
+		return false
+	}
+	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, gameBodyLimit))
+	if err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			gameError(w, http.StatusRequestEntityTooLarge, "body_too_large")
+		} else {
+			gameError(w, http.StatusBadRequest, "invalid_json")
+		}
+		return false
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if dec.Decode(v) != nil || dec.Decode(new(any)) != io.EOF {
+		gameError(w, http.StatusBadRequest, "invalid_json")
+		return false
+	}
+	return true
+}
+
+func (api *gameAPI) respond(w http.ResponseWriter, s gameState) {
+	v, err := api.view(s)
+	if err != nil {
+		gameError(w, http.StatusInternalServerError, "draft_error")
+		return
+	}
+	writeGameJSON(w, http.StatusOK, v)
+}
+
+func (api *gameAPI) start(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Mode string `json:"mode"`
+	}
+	if !readGameJSON(w, r, &req) {
+		return
+	}
+	if !validGameMode(req.Mode) {
+		gameError(w, http.StatusBadRequest, "invalid_mode")
+		return
+	}
+	d, err := api.engine.Start()
+	if err != nil {
+		gameError(w, http.StatusServiceUnavailable, "draft_unavailable")
+		return
+	}
+	api.respond(w, gameState{gameTokenVersion, time.Now().Add(gameLifetime).Unix(), req.Mode, d})
+}
+
+func (api *gameAPI) advance(w http.ResponseWriter, token string, apply func(draft.State) (draft.State, string, int)) {
+	s, ok := api.open(token)
+	if !ok {
+		gameError(w, http.StatusBadRequest, "invalid_token")
+		return
+	}
+	if s.State.Complete() {
+		gameError(w, http.StatusConflict, "draft_complete")
+		return
+	}
+	next, code, status := apply(s.State)
+	if code != "" {
+		gameError(w, status, code)
+		return
+	}
+	s.State = next
+	api.respond(w, s)
+}
+
+func (api *gameAPI) pick(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Token string `json:"token"`
+		Slot  string `json:"slot"`
+	}
+	if !readGameJSON(w, r, &req) {
+		return
+	}
+	api.advance(w, req.Token, func(s draft.State) (draft.State, string, int) {
+		for _, slot := range gameSlots {
+			if slot.name == req.Slot {
+				next, err := api.engine.Pick(s, slot.slot)
+				if err != nil {
+					return s, "pick_unavailable", http.StatusConflict
+				}
+				return next, "", http.StatusOK
+			}
+		}
+		return s, "invalid_slot", http.StatusBadRequest
+	})
+}
+
+func (api *gameAPI) reroll(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Token   string `json:"token"`
+		Control string `json:"control"`
+	}
+	if !readGameJSON(w, r, &req) {
+		return
+	}
+	api.advance(w, req.Token, func(s draft.State) (draft.State, string, int) {
+		control, ok := gameControls[req.Control]
+		if !ok {
+			return s, "invalid_control", http.StatusBadRequest
+		}
+		next, err := api.engine.Reroll(s, control)
+		switch {
+		case err == nil:
+			return next, "", http.StatusOK
+		case errors.Is(err, draft.ErrRerollUsed):
+			return s, "reroll_used", http.StatusConflict
+		case errors.Is(err, draft.ErrFranchiseLocked):
+			return s, "franchise_locked", http.StatusConflict
+		case errors.Is(err, draft.ErrNoRerollAlternative):
+			return s, "no_reroll_alternative", http.StatusConflict
+		default:
+			return s, "draft_error", http.StatusInternalServerError
+		}
+	})
+}
+
+func sameGameOrigin(r *http.Request) bool {
+	site := r.Header.Get("Sec-Fetch-Site")
+	if site != "" && site != "same-origin" && site != "none" {
+		return false
+	}
+	origins := r.Header.Values("Origin")
+	if len(origins) == 0 {
+		return true // CLI clients need not send browser metadata.
+	}
+	if len(origins) != 1 {
+		return false
+	}
+	if r.TLS != nil {
+		return origins[0] == "https://"+r.Host
+	}
+	// A TLS-terminating proxy preserves Host. For an HTTPS origin on a
+	// plaintext upstream, require the browser's same-origin assertion;
+	// don't infer scheme from client-supplied forwarding headers.
+	return origins[0] == "http://"+r.Host || (site == "same-origin" && origins[0] == "https://"+r.Host)
+}
+
+func registerGame(mux *http.ServeMux, api *gameAPI) {
+	for path, handler := range map[string]http.HandlerFunc{
+		"/api/draft/start":  api.start,
+		"/api/draft/pick":   api.pick,
+		"/api/draft/reroll": api.reroll,
+	} {
+		mux.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != http.MethodPost {
+				w.Header().Set("Allow", http.MethodPost)
+				gameError(w, http.StatusMethodNotAllowed, "method_not_allowed")
+				return
+			}
+			if !sameGameOrigin(r) {
+				gameError(w, http.StatusForbidden, "cross_origin")
+				return
+			}
+			if api == nil {
+				gameError(w, http.StatusServiceUnavailable, "draft_unavailable")
+				return
+			}
+			handler(w, r)
+		})
+	}
+}

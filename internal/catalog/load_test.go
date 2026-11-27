@@ -79,6 +79,30 @@ func TestLoadSeedIndexesOrderedCandidatesAndProtectsCopies(t *testing.T) {
 	}
 }
 
+func TestLoadCandidateIDSize(t *testing.T) {
+	for _, tc := range []struct {
+		name, id string
+		valid    bool
+	}{
+		{"at_limit", strings.Repeat("é", 64), true},
+		{"over_limit", strings.Repeat("é", 64) + "x", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := draftFixture()
+			c.Teams[0].Roles["QB"][0].ID = tc.id
+			seed, pin := seedFixture(t, c)
+			idx, err := Load("", seed, pin)
+			if tc.valid {
+				if err != nil || idx.Candidates(TeamKey{Season: 2000, Franchise: "BUF"}, "QB")[0].ID != tc.id {
+					t.Fatalf("ID at size limit did not round-trip: %v", err)
+				}
+			} else if idx != nil || err == nil || !strings.Contains(err.Error(), "candidate ID exceeds") {
+				t.Fatalf("Load returned index=%t, error=%v; want candidate ID size error", idx != nil, err)
+			}
+		})
+	}
+}
+
 func TestLoadRejectsInvalidSeed(t *testing.T) {
 	for _, tc := range []struct {
 		name, want string

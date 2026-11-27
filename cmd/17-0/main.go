@@ -36,10 +36,19 @@ func startupHandler() http.Handler {
 
 func (app *application) handler() http.Handler {
 	mux := http.NewServeMux()
+	var game *gameAPI
+	if app.catalog != nil {
+		var err error
+		game, err = newGameAPI(app.catalog)
+		if err != nil {
+			slog.Error("draft unavailable", "error", err)
+		}
+	}
+	registerGame(mux, game)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		body := "ok\n"
-		if app.catalogRequired && app.catalog == nil {
+		if app.catalogRequired && game == nil {
 			w.WriteHeader(http.StatusServiceUnavailable)
 			body = "catalog unavailable\n"
 		}

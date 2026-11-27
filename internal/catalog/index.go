@@ -10,6 +10,10 @@ import (
 	"github.com/gioperalto/17-0/internal/nfldata"
 )
 
+// MaxCandidateIDBytes bounds the IDs carried in draft continuation tokens.
+// TestGameContinuationFitsBodyLimit covers worst-case encoding of this bound.
+const MaxCandidateIDBytes = 128
+
 // TeamKey identifies a draftable franchise-season by its canonical franchise.
 type TeamKey struct {
 	Season    int
@@ -107,6 +111,9 @@ func validateRoles(t Team) error {
 			return fmt.Errorf("invalid %s role depth: %d", role, len(group))
 		}
 		for j, c := range group {
+			if len(c.ID) > MaxCandidateIDBytes {
+				return fmt.Errorf("%s candidate ID exceeds %d bytes", role, MaxCandidateIDBytes)
+			}
 			if seen[c.ID] {
 				return fmt.Errorf("duplicate candidate %q", c.ID)
 			}

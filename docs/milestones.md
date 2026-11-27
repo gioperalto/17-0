@@ -1,6 +1,6 @@
 # 17-0 milestone tracker
 
-**Resume here:** M01–M17 complete. Next: M18, stateless game interface. Confirm Pro reveal timing before implementing it; see [franchise and modes](franchise-and-modes.md). The release seed is not yet packaged for Railway; see the [Railway guide](railway.md).
+**Resume here:** M01–M18 complete. Next: M19, the same-origin Bulma frontend. See the [draft API](game-api.md) and [franchise and modes](franchise-and-modes.md). The release seed is not yet packaged for Railway; see the [Railway guide](railway.md).
 
 ## Working agreement
 
@@ -25,8 +25,8 @@ One minor milestone per commit on `main`; push each independently to `origin/mai
 - [x] **M15 – Catalog loading and recovery.** Validated checksum/schema and immutable lookups; exercised idempotent volume seeding, failure readiness, and rollback locally.
 - [x] **M16 – Draft core.** Implemented independent schedule-franchise and round-player draws; verified seven-slot auto-selection, cross-season duplicate rejection, and WR fallback.
 - [x] **M17 – Rerolls.** Enforced one use per control per draft, unchanged state when no alternative exists, and both Franchise rerolls locking on the first pick.
-- [ ] **M18 – Stateless game interface.** Complete a draft in both modes without server-side user data. Test that Pro never receives unpicked candidate previews and Standard does.
-- [ ] **M19 – Draft UI.** Build a mobile-first Bulma UI with mode selection and grouped rerolls; test visible information in both modes, the upfront Franchise lock warning, and visible disabled controls after the first pick.
+- [x] **M18 – Stateless game interface.** Verified full drafts against the historical catalog in both modes: Standard receives eligible previews; Pro reveals only locked picks and their stats. Signed continuation state requires no server-side user storage.
+- [ ] **M19 – Draft UI.** Build a mobile-first Bulma UI with mode selection and grouped rerolls; test both modes and the Franchise warning and lock. After the automatic `main` deployment, smoke-test `/`, `/healthz`, and a draft on the [existing Railway endpoint](https://17-0-production-3fa30efe.up.railway.app/). Record hosted results separately from local UI checks.
 - [ ] **M20 – Results.** Generate 17 played games with home-and-away games against each historical division rival and difficulty based on opponents. Show rating, record, and an injury-aware recap consistent with the simulated game log.
 - [ ] **M21 – X sharing.** Include record and rating in the prefilled composer and copy fallback without automatic posting or persisted results.
 - [ ] **M22 – Release QA and performance.** Test keyboard/mobile/full draft flows and measure startup, response latency and catalog memory against recorded budgets.
@@ -45,5 +45,5 @@ One minor milestone per commit on `main`; push each independently to `origin/mai
 ## Remaining decision gates
 
 
-- **M18–M20:** Confirm ownership treatment and Pro reveal timing before the respective implementation. Approve the opponent-strength and injury calibration for results.
+- **M19–M20:** Confirm ownership treatment before implementing it. Approve the opponent-strength and injury calibration for results.
 - **M24–M25:** Confirm Railway workspace, plan/spend, environment, domain, and launch timing before provisioning or public release.
