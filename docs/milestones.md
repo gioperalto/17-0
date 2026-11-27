@@ -1,6 +1,6 @@
 # 17-0 milestone tracker
 
-**Resume here:** M01–M14 complete. Next: M15, catalog loading, startup seeding, and recovery. See the [catalog audit](catalog.md), [Railway guide](railway.md), and [season simulation brief](season-simulation.md). The Railway endpoint serves the Go skeleton; the user reports the volume is attached.
+**Resume here:** M01–M15 complete. Next: M16, draft state and auto-selection. See [franchise and modes](franchise-and-modes.md) and the [Railway guide](railway.md). The loader has been tested locally; the release seed is not yet packaged for Railway.
 
 ## Working agreement
 
@@ -22,7 +22,7 @@ One minor milestone per commit on `main`; push each independently to `origin/mai
 - [x] **M12 – Weekly scoring and summaries.** Tested offense, kicker and D/ST scoring, distance and points-against boundaries, missing evidence, and interpolated seasonal summaries.
 - [x] **M13 – Candidate rankings.** Verified 70/20/10 same-season position normalization, exact tie-breaking from weekly scores, and ranked team-role fallbacks.
 - [x] **M14 – Catalog builder and historical audit.** Reproduced the catalog for all 830 franchise-seasons from 2000–2025, flagged source gaps separately, and included derived injury-report evidence.
-- [ ] **M15 – Catalog loading and recovery.** Validate version/checksum, index in memory, fail readiness safely, and rehearse rollback.
+- [x] **M15 – Catalog loading and recovery.** Validated checksum/schema and immutable lookups; exercised idempotent volume seeding, failure readiness, and rollback locally.
 - [ ] **M16 – Draft core.** Model independent schedule-franchise and round-player draws; test auto-selection, duplicate rejection, and WR fallback.
 - [ ] **M17 – Rerolls.** Test separate franchise team/year and player team/year controls, independent budgets, axis preservation, and no-op cases.
 - [ ] **M18 – Stateless game interface.** Complete a draft in both modes without server-side user data. Test that Pro never receives unpicked candidate previews and Standard does.

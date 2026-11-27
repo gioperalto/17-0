@@ -11,7 +11,7 @@ go run ./cmd/17-0
 curl http://localhost:8080/healthz
 ```
 
-Set `PORT` to override `8080`. At this milestone the health endpoint only checks that the process is serving HTTP; gameplay and catalog readiness are not implemented yet.
+Set `PORT` to override `8080`. Without catalog settings, the service runs in catalog-free development mode. See [catalog startup and recovery](docs/catalog.md#startup-and-recovery) to run with a validated catalog and exercise readiness. Gameplay is not implemented yet.
 
 - [Research and MVP recommendations](docs/research.md)
 - [Milestone tracker and decisions](docs/milestones.md)

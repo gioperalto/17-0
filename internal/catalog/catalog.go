@@ -1,4 +1,4 @@
-// Package catalog builds derived draft data and its separate coverage audit.
+// Package catalog builds, validates and indexes derived draft data.
 package catalog
 
 import (
@@ -284,5 +284,5 @@ func (b *builder) finish() (Catalog, []SeasonAudit, error) {
 			}
 		}
 	}
-	return Catalog{Version: 1, Teams: b.teams}, b.audits, nil
+	return Catalog{Version: schemaVersion, Teams: b.teams}, b.audits, nil
 }

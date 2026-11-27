@@ -12,14 +12,39 @@ import (
 	"strconv"
 	"syscall"
 	"time"
+
+	"github.com/gioperalto/17-0/internal/catalog"
 )
 
-func newHandler() http.Handler {
+type application struct {
+	catalog         *catalog.Index
+	catalogRequired bool
+}
+
+func startupHandler() http.Handler {
+	mount := os.Getenv("RAILWAY_VOLUME_MOUNT_PATH")
+	seed := os.Getenv("CATALOG_SEED_PATH")
+	pin := os.Getenv("CATALOG_SEED_SHA256")
+	idx, err := catalog.Load(mount, seed, pin)
+	if err != nil {
+		slog.Error("catalog unavailable; restart after correcting configuration or storage", "error", err)
+	} else if idx == nil {
+		slog.Info("serving in catalog-free development mode")
+	}
+	return (&application{catalog: idx, catalogRequired: mount != "" || seed != "" || pin != ""}).handler()
+}
+
+func (app *application) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		body := "ok\n"
+		if app.catalogRequired && app.catalog == nil {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			body = "catalog unavailable\n"
+		}
 		if r.Method != http.MethodHead {
-			_, _ = io.WriteString(w, "ok\n")
+			_, _ = io.WriteString(w, body)
 		}
 	})
 	return mux
@@ -43,7 +68,7 @@ func run(ctx context.Context, port string) error {
 	}
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           newHandler(),
+		Handler:           startupHandler(),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      15 * time.Second,

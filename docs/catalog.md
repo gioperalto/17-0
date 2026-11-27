@@ -37,3 +37,23 @@ The builder loads one season's source data at a time, then ranks all derived sti
 - Injury reports: 2000–2008 unavailable; 2009–2025 included all 32 franchises per season. There were 87,189 distinct joinable player/franchise/game reports, including two conflicts. Of those, 26,768 joined to scored candidate stints. A report without a game status or with conflicting statuses is not a known status.
 
 Two full runs on these inputs produced byte-identical output. The catalog was 3,005,388 bytes (SHA-256 `22f963da8044478d25789a8a389a83788f023130e8302a51d33a0837b1eaa0eb`); the per-season audit was 50,737 bytes (SHA-256 `4f2a38445973b48a54dc243ade7c09a5ebb0f70d3b52ae952eab3757d8708d5d`).
+
+## Startup and recovery
+
+The app does not download NFL data at runtime. A release can provide the builder's raw `catalog.json` at `CATALOG_SEED_PATH`, outside the mounted volume, and pin the exact release bytes (including whitespace) with `CATALOG_SEED_SHA256`. Set the digest from a trusted build, not from whatever file is present at startup. To test automatic seeding locally:
+
+```sh
+mkdir -p ./test-volume
+RAILWAY_VOLUME_MOUNT_PATH="$PWD/test-volume" \
+  CATALOG_SEED_PATH=/absolute/path/to/catalog.json \
+  CATALOG_SEED_SHA256=22f963da8044478d25789a8a389a83788f023130e8302a51d33a0837b1eaa0eb \
+  go run ./cmd/17-0
+```
+
+The digest in this example is for the audited build above. With no mount, a configured seed is validated and loaded only into memory. With no catalog settings, `/healthz` returns 200 in development mode. With any catalog setting, readiness returns 200 only after startup has loaded usable data; otherwise `/healthz` serves 503 and the startup log explains the failure. Correct the configuration or storage and restart; the running process does not reload files.
+
+On a mount, startup first validates `catalog.json`. The app's snapshot format is envelope version 1: JSON containing `envelope_version`, `sha256`, and the base64 `payload` of the original builder bytes. The stored digest detects corruption, not tampering by someone with volume write access. The builder format remains version 1 and is unchanged. A legacy raw mounted file is accepted only if its bytes match the configured digest. The loader also checks usable role depth and candidate structure before indexing. Builder payloads are limited to 16 MiB.
+
+A valid mounted catalog wins regardless of the release seed and isn't rewritten. If the file is absent or corrupt, startup validates the release seed, writes and syncs a temporary snapshot on the same filesystem, and atomically renames it over the active file. An invalid seed never replaces the mounted file. The service must be the sole writer during startup; stop it before modifying the volume.
+
+**Refresh or rollback:** Save a known-good envelope outside the active path. To select a different pinned release seed, stop the service, move the previous catalog aside, and start with the desired release seed and digest so it seeds the now-empty path. A deploy by itself doesn't replace a valid mounted catalog. To roll back, stop the service, put a known-good snapshot in a temporary file on the volume, and rename it over `catalog.json`. Restart and check `/healthz`; the restored envelope is independent of the newer release seed. Keep the snapshot and release configuration paired if using legacy raw files. Railway image packaging and staging verification are separate milestones.
