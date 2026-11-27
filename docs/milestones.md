@@ -23,11 +23,11 @@ One minor milestone per commit on `main`; push each independently to `origin/mai
 - [x] **M13 – Candidate rankings.** Verified 70/20/10 same-season position normalization, exact tie-breaking from weekly scores, and ranked team-role fallbacks.
 - [x] **M14 – Catalog builder and historical audit.** Reproduced the catalog for all 830 franchise-seasons from 2000–2025, flagged source gaps separately, and included derived injury-report evidence.
 - [ ] **M15 – Catalog loading and recovery.** Validate version/checksum, index in memory, fail readiness safely, and rehearse rollback.
-- [ ] **M16 – Draft core.** Test valid franchise-season sampling, auto-selection, duplicate rejection and WR fallback across seven slots.
-- [ ] **M17 – Rerolls.** Test both single-use budgets, axis preservation, exclusion of the current value, and no-op cases.
-- [ ] **M18 – Stateless game interface.** Complete a draft without server-side user data; validate client inputs and reload behavior.
-- [ ] **M19 – Draft UI.** After flow approval, build a mobile-first Bulma UI with controls and cards showing team, year, stats and positional rank.
-- [ ] **M20 – Results.** Show the roster rating, projected 17-game record, and a recap based on simulated events. Test that calibrated injuries can change game outcomes and that the recap matches the game log.
+- [ ] **M16 – Draft core.** Model independent schedule-franchise and round-player draws; test auto-selection, duplicate rejection, and WR fallback.
+- [ ] **M17 – Rerolls.** Test separate franchise team/year and player team/year controls, independent budgets, axis preservation, and no-op cases.
+- [ ] **M18 – Stateless game interface.** Complete a draft in both modes without server-side user data. Test that Pro never receives unpicked candidate previews and Standard does.
+- [ ] **M19 – Draft UI.** Build a mobile-first Bulma UI with mode selection and grouped Franchise and Player Draw controls; test visible information in both modes.
+- [ ] **M20 – Results.** Generate 17 played games with home-and-away games against each historical division rival and difficulty based on opponents. Show rating, record, and an injury-aware recap consistent with the simulated game log.
 - [ ] **M21 – X sharing.** Include record and rating in the prefilled composer and copy fallback without automatic posting or persisted results.
 - [ ] **M22 – Release QA and performance.** Test keyboard/mobile/full draft flows and measure startup, response latency and catalog memory against recorded budgets.
 - [ ] **M23 – Railway packaging.** Build and smoke-test the deployment image/config with a mounted catalog and readiness checks.
@@ -36,7 +36,7 @@ One minor milestone per commit on `main`; push each independently to `origin/mai
 
 ## Confirmed decisions
 
-- **Draft:** One team reroll and one year reroll for the entire draft; each preserves the other axis. No duplicate NFL players across seasons. Either WR slot takes the best remaining eligible receiver.
+- **Draft:** Independent Franchise and Player Draw pairs, with a team and year reroll for each. Standard previews candidates; Pro hides the pool before selection. Both auto-select the highest-ranked eligible player, prohibit duplicate NFL players across seasons, and use the same WR pool. See [Franchise, schedule, and modes](franchise-and-modes.md).
 - **Persistence:** Keep the compact derived team/year catalog on the Railway volume. Do not persist raw season files, full rosters, or user draft data in the app.
 - **Results and sharing:** Launch with a roster rating and a projected 17-game record; include both when sharing on X.
 - **Injury history:** Use it to calibrate fictional in-season injuries and availability, not to check active injury status or change player ranking. See the [season simulation brief](season-simulation.md).
@@ -45,5 +45,5 @@ One minor milestone per commit on `main`; push each independently to `origin/mai
 ## Remaining decision gates
 
 
-- **M19–M20:** Approve draft presentation and the projection's injury and outcome calibration. Rating, record, and a simulation-derived recap are already in scope.
+- **M16–M20:** Confirm the franchise-year cutoff and reroll timing, ownership treatment, and Pro reveal timing before the respective implementation. Approve the opponent-strength and injury calibration for results.
 - **M24–M25:** Confirm Railway workspace, plan/spend, environment, domain, and launch timing before provisioning or public release.
