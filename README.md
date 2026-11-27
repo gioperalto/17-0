@@ -1,6 +1,6 @@
 # 17-0
 
-An NFL historical draft game. Fill seven roster slots from randomly drawn teams and seasons, starting in 2000.
+An NFL historical draft game. Fill seven roster slots from randomly drawn teams and seasons, starting in 2002.
 
 ## Run locally
 

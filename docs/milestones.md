@@ -45,5 +45,5 @@ One minor milestone per commit on `main`; push each independently to `origin/mai
 ## Remaining decision gates
 
 
-- **M16–M20:** Franchise draws start in 2002; player draws start in 2000. Confirm reroll timing, ownership treatment, and Pro reveal timing before the respective implementation. Approve the opponent-strength and injury calibration for results.
+- **M16–M20:** Both independent draws start in 2002 and use the same cataloged franchise-seasons. Confirm reroll timing, ownership treatment, and Pro reveal timing before the respective implementation. Approve the opponent-strength and injury calibration for results.
 - **M24–M25:** Confirm Railway workspace, plan/spend, environment, domain, and launch timing before provisioning or public release.

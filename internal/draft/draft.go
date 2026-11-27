@@ -9,8 +9,8 @@ import (
 	"github.com/gioperalto/17-0/internal/catalog"
 )
 
-const FirstFranchiseSeason = 2002
-const FirstPlayerSeason = 2000
+// FirstSeason is the first playable season for both independent draws.
+const FirstSeason = 2002
 
 type Slot uint8
 
@@ -54,9 +54,9 @@ func (s State) Complete() bool {
 }
 
 type Engine struct {
-	source                    Source
-	choose                    func(int) int
-	playerKeys, franchiseKeys []catalog.TeamKey
+	source Source
+	choose func(int) int
+	keys   []catalog.TeamKey
 }
 
 // New accepts a bounded index chooser (nil uses rand/v2's concurrent-safe chooser).
@@ -70,23 +70,20 @@ func New(source Source, choose func(int) int) (*Engine, error) {
 	e := &Engine{source: source, choose: choose}
 	seen := map[catalog.TeamKey]bool{}
 	for _, key := range source.Keys() {
-		if seen[key] || key.Franchise == "" || key.Season < FirstPlayerSeason {
+		if seen[key] || key.Franchise == "" || key.Season < FirstSeason {
 			continue
 		}
 		seen[key] = true
-		e.playerKeys = append(e.playerKeys, key)
-		if key.Season >= FirstFranchiseSeason {
-			e.franchiseKeys = append(e.franchiseKeys, key)
-		}
+		e.keys = append(e.keys, key)
 	}
-	if len(e.franchiseKeys) == 0 {
+	if len(e.keys) == 0 {
 		return nil, fmt.Errorf("draft has no eligible franchise seasons")
 	}
 	return e, nil
 }
 
 func (e *Engine) Start() (State, error) {
-	franchise, err := e.sample(e.franchiseKeys)
+	franchise, err := e.sample(e.keys)
 	if err != nil {
 		return State{}, err
 	}
@@ -125,7 +122,7 @@ func (e *Engine) nextDraw(s State) (catalog.TeamKey, error) {
 	// Most catalog draws are playable. Sample fast first, then fall back to a
 	// uniformly sampled filtered pool; never offer a draw with no legal slots.
 	for range 3 {
-		k, err := e.sample(e.playerKeys)
+		k, err := e.sample(e.keys)
 		if err != nil {
 			return k, err
 		}
@@ -134,7 +131,7 @@ func (e *Engine) nextDraw(s State) (catalog.TeamKey, error) {
 		}
 	}
 	var allowed []catalog.TeamKey
-	for _, k := range e.playerKeys {
+	for _, k := range e.keys {
 		if e.hasOpenCandidate(s, k) {
 			allowed = append(allowed, k)
 		}
@@ -154,7 +151,7 @@ func (e *Engine) hasOpenCandidate(s State, k catalog.TeamKey) bool {
 // Pick selects by role using the catalog's order and stable player IDs. On an
 // error the previous state is returned unchanged for an explicit retry.
 func (e *Engine) Pick(s State, slot Slot) (State, error) {
-	if slot >= slotCount || s.Roster[slot].ID != "" || !slices.Contains(e.franchiseKeys, s.Franchise) || !slices.Contains(e.playerKeys, s.Draw) {
+	if slot >= slotCount || s.Roster[slot].ID != "" || !slices.Contains(e.keys, s.Franchise) || !slices.Contains(e.keys, s.Draw) {
 		return s, fmt.Errorf("slot or draft state is not eligible")
 	}
 	id := eligible(e.source.Candidates(s.Draw, roles[slot]), s.Roster)

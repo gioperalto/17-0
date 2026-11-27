@@ -12,7 +12,7 @@
 
 Use the modern NFL opponent formula as the game rule, not a claim of replaying the historical calendar: 6 divisional games, 4 against a rotating same-conference division, 4 against a rotating opposite-conference division, 2 same-conference same-place games, and 1 opposite-conference same-place game.[1] Generate the game order separately; keep schedules reproducible and use prior-season standings for same-place matchups or document a deterministic fallback when historical divisions or prior standings do not line up.
 
-The four-team division alignment started in 2002.[2] Confirmed: draw franchise years from 2002 onward to keep exactly three rivals per draw. Player draws remain available from 2000 onward.
+The four-team division alignment started in 2002.[2] Both independent draws use the same pool of cataloged franchise-seasons starting in 2002. The earlier catalog seasons remain available for offline historical audits, not gameplay.
 
 Suggested lock and reveal: franchise controls are available before the first roster pick; player rerolls are available on an active round before that pick; in Pro, reveal the selected player after locking the slot but never expose the unpicked pool. Confirm franchise timing, Pro reveal timing, and whether ownership is context only before downstream implementation.
 
