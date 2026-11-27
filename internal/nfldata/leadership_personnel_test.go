@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestLeadTermsRejectOverlapAcrossEvidenceFiles(t *testing.T) {
@@ -30,6 +31,9 @@ func auditPersonnelTransitions(t *testing.T, idx *LeadershipIndex) {
 		{"ATL", 2020, []stint{{"Thomas Dimitroff", gm, 5}, {"", "", 11}}},
 		{"NYG", 2017, []stint{{"Jerry Reese", gm, 12}, {"Kevin Abrams", "Interim General Manager", 3}, {"Dave Gettleman", "Senior Vice President and General Manager", 1}}},
 		{"LAC", 2023, []stint{{"Tom Telesco", gm, 14}, {"JoJo Wooden", "Interim General Manager", 3}}},
+		{"NO", 2011, []stint{{"Mickey Loomis", gm, 16}}},
+		{"NO", 2012, []stint{{"", "", 8}, {"Mickey Loomis", gm, 8}}},
+		{"NO", 2013, []stint{{"Mickey Loomis", "Executive Vice President/General Manager", 16}}},
 		{"PIT", 2010, []stint{{"Kevin Colbert", "Director of Football Operations", 16}}},
 		{"PIT", 2011, []stint{{"Kevin Colbert", gm, 16}}},
 		{"STL", 2015, []stint{{"Les Snead", gm, 16}}},
@@ -55,5 +59,31 @@ func auditPersonnelTransitions(t *testing.T, idx *LeadershipIndex) {
 		if !slices.Equal(got, tc.stints) {
 			t.Errorf("%s %d personnel stints: got %+v, want %+v", tc.team, tc.year, got, tc.stints)
 		}
+	}
+}
+
+func auditLoomisSuspension(t *testing.T, idx *LeadershipIndex) {
+	t.Helper()
+	prior, ok := idx.Lookup(2011, "NO")
+	if !ok || len(prior.Personnel) != 1 {
+		t.Fatalf("missing pre-suspension Saints personnel term: %+v", prior.Personnel)
+	}
+	if got := prior.Personnel[0].Until.Format(time.DateOnly); got != "2012-09-03" {
+		t.Errorf("Loomis's pre-suspension term ends %s, want 2012-09-03 (exclusive)", got)
+	}
+	saints, ok := idx.Lookup(2012, "NO")
+	if !ok || len(saints.Played) != 16 {
+		t.Fatalf("want 16 played Saints games in 2012, got %d", len(saints.Played))
+	}
+	for _, boundary := range []struct {
+		index int
+		date  string
+	}{{0, "2012-09-09"}, {7, "2012-11-05"}, {8, "2012-11-11"}} {
+		if got := saints.Played[boundary.index].Date.Format(time.DateOnly); got != boundary.date {
+			t.Errorf("Saints game %d played %s, want %s", boundary.index+1, got, boundary.date)
+		}
+	}
+	if got := saints.Played[8].Personnel.From.Format(time.DateOnly); got != "2012-11-06" {
+		t.Errorf("Loomis's return term starts %s, want 2012-11-06 (inclusive)", got)
 	}
 }

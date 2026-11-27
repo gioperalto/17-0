@@ -115,12 +115,13 @@ func TestHistoricalLeadershipAudit(t *testing.T) {
 		t.Fatalf("bad Denver 2022 January split: %+v", den.Coaches)
 	}
 	t.Run("PersonnelTransitions", func(t *testing.T) { auditPersonnelTransitions(t, idx) })
+	t.Run("LoomisSuspension", func(t *testing.T) { auditLoomisSuspension(t, idx) })
 	ne, _ := idx.Lookup(2024, "NE")
 	if len(ne.Personnel) != 1 || ne.Personnel[0].Title != "Executive Vice President of Player Personnel" {
 		t.Fatalf("bad Patriots 2024 title: %+v", ne.Personnel)
 	}
-	if personnel.seasonAny < 316 || personnel.seasonAll < 313 || personnel.games < 5122 {
-		t.Errorf("personnel coverage regressed: %+v", personnel)
+	if want := (coverage{seasonAny: 316, seasonAll: 312, games: 5114}); personnel != want {
+		t.Errorf("personnel coverage: got %+v, want %+v", personnel, want)
 	}
 	for _, tc := range []struct {
 		team, original, interim string
