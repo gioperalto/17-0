@@ -9,12 +9,17 @@ RUN mkdir -p /out && CGO_ENABLED=0 GOOS="$TARGETOS" GOARCH="$TARGETARCH" GOPROXY
 COPY release/catalog.json.gz ./
 RUN gzip -dc catalog.json.gz > /out/catalog.json \
     && printf '%s  %s\n' '22f963da8044478d25789a8a389a83788f023130e8302a51d33a0837b1eaa0eb' /out/catalog.json | sha256sum -c -
+COPY release/season-context.json.gz /out/season-context.json.gz
+RUN printf '%s  %s\n' '53ec715c53bbf5cfe62746ce30f0c502e742eb96217623282efae665a8f22c35' /out/season-context.json.gz | sha256sum -c -
 
 FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
 COPY --from=build --chmod=0755 /out/17-0 /app/17-0
 COPY --from=build --chmod=0444 /out/catalog.json /app/catalog.json
+COPY --from=build --chmod=0444 /out/season-context.json.gz /app/season-context.json.gz
 ENV CATALOG_SEED_PATH=/app/catalog.json \
-    CATALOG_SEED_SHA256=22f963da8044478d25789a8a389a83788f023130e8302a51d33a0837b1eaa0eb
+    CATALOG_SEED_SHA256=22f963da8044478d25789a8a389a83788f023130e8302a51d33a0837b1eaa0eb \
+    SEASON_CONTEXT_PATH=/app/season-context.json.gz \
+    SEASON_CONTEXT_SHA256=53ec715c53bbf5cfe62746ce30f0c502e742eb96217623282efae665a8f22c35
 # Railway's volume is root-owned and the loader must be able to seed it.
 USER 0:0
 ENTRYPOINT ["/app/17-0"]

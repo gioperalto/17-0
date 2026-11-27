@@ -15,7 +15,7 @@ go run ./cmd/season-context -games /absolute/path/to/games.csv \
   -out /absolute/path/to/output/season-context.json.gz
 ```
 
-Choose a new file in an existing output directory on a filesystem that supports hard links. The command publishes only after a successful build and encode, and never replaces an existing file. Keep the raw inputs and generated artifact outside Git.
+Choose a new file in an existing output directory on a filesystem that supports hard links. The command publishes only after a successful build and encode, and never replaces an existing file. Keep raw inputs and intermediate outputs outside Git; copy only the verified gzip to `release/season-context.json.gz` for packaging.
 
 Version 1 contains 768 rows, sorted by season and canonical franchise code (32 clubs × 2002–2025). The 2000–2001 entries in the separate draft catalog are outside this projection's scope. Each row has the club's completed regular-season game count, its 17 planned opponent slots, and ownership, personnel, and coaching stints. Slot margins are the opponent's **total** same-season regular-season point differential, with a separate completed-games denominator. The canceled 2022 BUF–CIN matchup stays in the plan but contributes no score. A slot's optional `designation` is a divisional home/away assignment, not a physical site. A leadership stint with no name represents unverified played games, not a bye or a claim that the role was vacant.
 
@@ -29,7 +29,9 @@ NFLDATA_STANDINGS_AUDIT=/absolute/path/to/standings.csv \
 
 ## Read-only loading
 
-`catalog.LoadSeasonContext(path, pin, playableKeys)` loads one gzip member into a separate in-memory index. Supply the trusted SHA-256 of the **compressed file** and the catalog keys eligible for the franchise draw (not the 2000–2001 rows). The loader bounds reads to 1 MiB compressed and 4 MiB decompressed, validates version 1 and its rows, and returns no index if a playable key is missing. Lookup returns a copy. A zero point differential with a valid completed-game denominator is evidence, and unnamed leadership stints remain unassigned. No application startup or catalog persistence uses this loader yet.
+`catalog.LoadSeasonContext(path, pin, playableKeys)` loads one gzip member into a separate in-memory index. Supply the trusted SHA-256 of the **compressed file** and the catalog keys eligible for the franchise draw (not the 2000–2001 rows). The loader bounds reads to 1 MiB compressed and 4 MiB decompressed, validates version 1 and its rows, and returns no index if a playable key is missing. Lookup returns a copy. A zero point differential with a valid completed-game denominator is evidence, and unnamed leadership stints remain unassigned.
+
+The image verifies the compressed digest at build time, then supplies `SEASON_CONTEXT_PATH=/app/season-context.json.gz` and `SEASON_CONTEXT_SHA256` to the app. The historical context is read-only and separate from the mounted draft catalog. Startup uses it only when a season model is configured; packaging the artifact alone does not enable results.
 
 To exercise the loader against the pinned artifact and checked-in release draft catalog:
 

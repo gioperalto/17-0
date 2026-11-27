@@ -6,3 +6,4 @@
 !internal/**
 !release/
 !release/catalog.json.gz
+!release/season-context.json.gz
