@@ -1,6 +1,6 @@
 # 17-0 milestone tracker
 
-**Resume here:** M01–M18 complete. Next: M19, the same-origin Bulma frontend. See the [draft API](game-api.md) and [franchise and modes](franchise-and-modes.md). The release seed is not yet packaged for Railway; see the [Railway guide](railway.md).
+**Resume here:** M01–M18 and M23 complete. M23 moved up to fix the missing Railway seed; hosted readiness must be verified separately. Next: M19, the same-origin Bulma frontend. See the [draft API](game-api.md), [franchise and modes](franchise-and-modes.md), and [Railway guide](railway.md).
 
 ## Working agreement
 
@@ -30,7 +30,7 @@ One minor milestone per commit on `main`; push each independently to `origin/mai
 - [ ] **M20 – Results.** Generate 17 played games with home-and-away games against each historical division rival and difficulty based on opponents. Show rating, record, and an injury-aware recap consistent with the simulated game log.
 - [ ] **M21 – X sharing.** Include record and rating in the prefilled composer and copy fallback without automatic posting or persisted results.
 - [ ] **M22 – Release QA and performance.** Test keyboard/mobile/full draft flows and measure startup, response latency and catalog memory against recorded budgets.
-- [ ] **M23 – Railway packaging.** Build and smoke-test the deployment image/config with a mounted catalog and readiness checks.
+- [x] **M23 – Railway packaging.** Built Linux AMD64 and ARM64 images with a pinned catalog seed; verified empty-volume startup, unchanged restart, failure readiness, and corrupt-snapshot recovery in local Docker. Hosted staging remains M24.
 - [ ] **M24 – Railway staging.** After Railway target/cost approval, validate volume retention through redeploy, rollback, and share behavior.
 - [ ] **M25 – Production launch.** After launch approval, deploy, verify the public URL and seven-pick flow, and publish catalog refresh/recovery instructions.
 
