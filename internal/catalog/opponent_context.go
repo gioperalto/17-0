@@ -20,10 +20,10 @@ type OpponentContextKey struct {
 // season point differential (total, not per game) and its denominator.
 // Designation is home/away for divisional slots only; it is not a physical venue.
 type OpponentContext struct {
-	Opponent          string
-	Designation       string
-	PointDifferential int64
-	CompletedGames    int
+	Opponent          string `json:"opponent"`
+	Designation       string `json:"designation,omitempty"`
+	PointDifferential int64  `json:"point_differential"`
+	CompletedGames    int    `json:"completed_games"`
 }
 
 // BuildOpponentContexts projects 17 matchup slots for every franchise-season
@@ -53,10 +53,7 @@ func BuildOpponentContexts(games, divisionStandings io.Reader) (map[OpponentCont
 	contexts := make(map[OpponentContextKey][]OpponentContext, 32*(last-first+1))
 	for year := first; year <= last; year++ {
 		for _, franchise := range slices.Sorted(maps.Keys(rotations[year])) {
-			want := 17
-			if year < 2021 || (year == 2022 && (franchise == "BUF" || franchise == "CIN")) {
-				want = 16
-			}
+			want := expectedCompletedGames(OpponentContextKey{year, franchise})
 			if _, played := schedule.RegularSeasonMargin(year, franchise); played != want {
 				return nil, fmt.Errorf("%d %s: %d completed games, want %d", year, franchise, played, want)
 			}
@@ -72,6 +69,13 @@ func BuildOpponentContexts(games, divisionStandings io.Reader) (map[OpponentCont
 		}
 	}
 	return contexts, nil
+}
+
+func expectedCompletedGames(key OpponentContextKey) int {
+	if key.Season < 2021 || (key.Season == 2022 && (key.Franchise == "BUF" || key.Franchise == "CIN")) {
+		return 16
+	}
+	return 17
 }
 
 func joinOpponentMargins(schedule *nfldata.Schedule, year int, slots []nfldata.OpponentSlot) ([]OpponentContext, error) {

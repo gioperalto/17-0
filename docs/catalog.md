@@ -1,5 +1,7 @@
 # Historical catalog and coverage audit
 
+For the separate offline M20 artifact, see [historical season context](season-context.md).
+
 Build the catalog offline using the [nflverse releases](https://github.com/nflverse/nflverse-data/releases) ([CC BY 4.0](https://github.com/nflverse/nflverse-data/blob/master/LICENSE)). See [source credits and contracts](data-sources.md). Put the original release assets in a local input directory with these names:
 
 | Release asset | Local filename |
