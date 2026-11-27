@@ -73,3 +73,31 @@ func TestAuditOffense(t *testing.T) {
 		}
 	}
 }
+
+func TestAuditKickers(t *testing.T) {
+	s, err := ReadSchedule(auditInput(t, "schedules"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range []struct {
+		name  string
+		count int
+	}{{"player2000", 534}, {"player2025", 543}} {
+		stints, err := s.ReadKickers(auditInput(t, x.name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		n := 0
+		for _, games := range stints {
+			for _, g := range games {
+				n++
+				if !g.MadeDistances.Complete || !g.MissedDistances.Complete || !g.BlockedDistances.Complete {
+					t.Errorf("%s %s incomplete distances", g.GameID, g.PlayerID)
+				}
+			}
+		}
+		if n != x.count {
+			t.Errorf("%s: got %d kicker lines, want %d", x.name, n, x.count)
+		}
+	}
+}

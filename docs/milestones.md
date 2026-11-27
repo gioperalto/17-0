@@ -1,6 +1,6 @@
 # 17-0 milestone tracker
 
-**Resume here:** M01–M07 complete. Next: M08, kicker normalization. See the decisions below and the [research brief](research.md). No Railway resources exist yet.
+**Resume here:** M01–M08 complete. Next: M09, D/ST reconciliation. See the decisions below and the [research brief](research.md). No Railway resources exist yet.
 
 ## Working agreement
 
@@ -15,7 +15,7 @@ One minor milestone per commit on `main`; push each independently to `origin/mai
 - [x] **M05 – Source contract and fixtures.** Pinned nflverse sources, attributed 2000/2025 fixtures, and exercised schema-drift tests.
 - [x] **M06 – Schedule and franchise normalization.** Normalized historical aliases and names; checked the completed schedule, including 271 games in 2022.
 - [x] **M07 – Offensive data normalization.** Normalized QB, RB, WR and TE game lines and tested split-team stints.
-- [ ] **M08 – Kicker normalization.** Validate makes, misses and distance inputs; handle incomplete fields explicitly.
+- [x] **M08 – Kicker normalization.** Validated made, missed and blocked kicks, distance coverage, and incomplete-input behavior.
 - [ ] **M09 – D/ST normalization.** Verify defense and special-teams attribution, including returns and points allowed, against representative box scores.
 - [ ] **M10 – Availability inputs.** Distinguish participation and missing data; audit older seasons and report coverage before labeling any risk.
 - [ ] **M11 – Scoring contract.** After user approval, freeze rules for points, averages, floor/ceiling, samples, availability and positional ranking.
