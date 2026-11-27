@@ -20,8 +20,9 @@ import (
 
 const (
 	gameBodyLimit    = 8192
-	gameTokenVersion = 1
+	gameTokenVersion = 2
 	gameLifetime     = 24 * time.Hour
+	gameNonceBytes   = 16
 )
 
 type gameAPI struct {
@@ -41,16 +42,23 @@ func newGameAPI(index *catalog.Index) (*gameAPI, error) {
 }
 
 type gameState struct {
-	Version int         `json:"v"`
-	Expires int64       `json:"exp"`
-	Mode    string      `json:"mode"`
-	State   draft.State `json:"state"`
+	Version     int         `json:"v"`
+	Expires     int64       `json:"exp"`
+	Mode        string      `json:"mode"`
+	State       draft.State `json:"state"`
+	SeasonNonce string      `json:"season_nonce"`
 }
 
 func (api *gameAPI) sign(payload string) []byte {
 	mac := hmac.New(sha256.New, api.key[:])
 	mac.Write([]byte(payload))
 	return mac.Sum(nil)
+}
+
+// seasonSeed depends only on the authenticated draft nonce and server key.
+// Its domain cannot collide with a base64url token payload.
+func (api *gameAPI) seasonSeed(s gameState) [32]byte {
+	return [32]byte(api.sign("17-0:season-seed:v1\x00" + s.SeasonNonce))
 }
 
 var tokenEncoding = base64.RawURLEncoding.Strict()
@@ -79,7 +87,9 @@ func (api *gameAPI) open(token string) (gameState, bool) {
 	if err != nil || json.Unmarshal(raw, &s) != nil {
 		return s, false
 	}
-	return s, s.Version == gameTokenVersion && s.Expires > time.Now().Unix() && validGameMode(s.Mode)
+	nonce, err := tokenEncoding.DecodeString(s.SeasonNonce)
+	return s, err == nil && len(nonce) == gameNonceBytes && len(s.SeasonNonce) == tokenEncoding.EncodedLen(gameNonceBytes) &&
+		s.Version == gameTokenVersion && s.Expires > time.Now().Unix() && validGameMode(s.Mode)
 }
 
 func validGameMode(mode string) bool { return mode == "standard" || mode == "pro" }
@@ -256,7 +266,12 @@ func (api *gameAPI) start(w http.ResponseWriter, r *http.Request) {
 		gameError(w, http.StatusServiceUnavailable, "draft_unavailable")
 		return
 	}
-	api.respond(w, gameState{gameTokenVersion, time.Now().Add(gameLifetime).Unix(), req.Mode, d})
+	var nonce [gameNonceBytes]byte
+	rand.Read(nonce[:])
+	api.respond(w, gameState{
+		Version: gameTokenVersion, Expires: time.Now().Add(gameLifetime).Unix(), Mode: req.Mode,
+		State: d, SeasonNonce: tokenEncoding.EncodeToString(nonce[:]),
+	})
 }
 
 func (api *gameAPI) advance(w http.ResponseWriter, token string, apply func(draft.State) (draft.State, string, int)) {

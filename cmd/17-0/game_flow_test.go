@@ -25,7 +25,11 @@ func TestGameContinuationFitsBodyLimit(t *testing.T) {
 		s.Roster[i] = draft.Selection{Draw: key, ID: strings.Repeat("<", catalog.MaxCandidateIDBytes)}
 	}
 	api := &gameAPI{}
-	token, err := api.seal(gameState{gameTokenVersion, math.MaxInt64, "standard", s})
+	nonce := [gameNonceBytes]byte{}
+	token, err := api.seal(gameState{
+		Version: gameTokenVersion, Expires: math.MaxInt64, Mode: "standard", State: s,
+		SeasonNonce: tokenEncoding.EncodeToString(nonce[:]),
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
