@@ -118,4 +118,23 @@ func TestHistoricalLeadershipAudit(t *testing.T) {
 	if len(ne.Personnel) != 1 || ne.Personnel[0].Title != "Executive Vice President of Player Personnel" {
 		t.Fatalf("bad Patriots 2024 title: %+v", ne.Personnel)
 	}
+	for _, tc := range []struct {
+		team, original, interim string
+		originalGames           int
+	}{
+		{"NYG", "Brian Daboll", "Mike Kafka", 10},
+		{"TEN", "Brian Callahan", "Mike McCoy", 6},
+	} {
+		t.Run(tc.team, func(t *testing.T) {
+			leadership, _ := idx.Lookup(2025, tc.team)
+			if len(leadership.Coaches) != 2 || leadership.Coaches[0].Name != tc.original || leadership.Coaches[0].Games != tc.originalGames || leadership.Coaches[1].Name != tc.interim || leadership.Coaches[1].Games != 17-tc.originalGames || leadership.Coaches[1].InterimSource == "" {
+				t.Fatalf("wrong 2025 coaching split: %+v", leadership.Coaches)
+			}
+			for _, g := range leadership.Played[tc.originalGames:] {
+				if g.ScheduleCoach != tc.original || g.Coach != tc.interim || g.InterimSource == "" {
+					t.Fatalf("game %s lost raw or corrected coach", g.GameID)
+				}
+			}
+		})
+	}
 }
