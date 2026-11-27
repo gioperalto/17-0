@@ -41,16 +41,8 @@ const number = new Intl.NumberFormat("en-US", {maximumFractionDigits: 1});
 function playerDetails(container, player, heading, draw) {
   container.append(el("strong", `${heading}${player.name}`));
   if (draw) container.append(el("p", pairText(draw), "slot-note"));
-  const stats = [
-    `${player.games} ${player.games === 1 ? "game" : "games"}`,
-    `Avg ${number.format(player.average)}`,
-    `Floor ${number.format(player.floor)}`,
-    `Ceiling ${number.format(player.ceiling)}`,
-  ];
-  if (player.rating != null) stats.push(`Rating ${number.format(player.rating)}`);
-  if (player.rank != null) stats.push(`Rank #${player.rank}`);
-  if (player.fallback) stats.push("Short sample");
-  container.append(el("p", stats.join(" · "), "stats"));
+  const score = player.rating == null ? "Not scored" : `${number.format(player.rating)} / 100`;
+  container.append(el("p", score, "stats"));
 }
 
 function renderControls(group) {
