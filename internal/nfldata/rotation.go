@@ -44,6 +44,11 @@ func ReadRotations(r io.Reader, first, last int) (map[int]map[string]Rotation, e
 			continue
 		}
 		id := row["game_id"]
+		for _, score := range [...]string{"home_score", "away_score"} {
+			if _, err := nonnegative(row, score); err != nil {
+				return nil, fmt.Errorf("game %q: %w", id, err)
+			}
+		}
 		flag := row["div_game"]
 		if missing(id) || ids[id] || flag != "0" && flag != "1" {
 			return nil, fmt.Errorf("invalid rotation evidence for game %q", id)

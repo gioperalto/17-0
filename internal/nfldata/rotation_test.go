@@ -14,6 +14,22 @@ func TestReadRotationsRejectsIncompleteSeason(t *testing.T) {
 	}
 }
 
+func TestReadRotationsRejectsInvalidScores(t *testing.T) {
+	const header = "game_id,season,game_type,home_team,away_team,home_score,away_score,div_game\n"
+	for _, tc := range []struct{ scores, field string }{
+		{"not-a-score,7", "home_score"},
+		{"14,-1", "away_score"},
+	} {
+		t.Run(tc.field, func(t *testing.T) {
+			data := header + "example,2023,REG,BUF,MIA," + tc.scores + ",1\n"
+			got, err := ReadRotations(strings.NewReader(data), 2023, 2023)
+			if got != nil || err == nil || !strings.Contains(err.Error(), tc.field) {
+				t.Fatalf("invalid score returned %v, %v", got, err)
+			}
+		})
+	}
+}
+
 func TestHistoricalRotations(t *testing.T) {
 	path := os.Getenv("NFLDATA_ROTATION_AUDIT")
 	if path == "" {
