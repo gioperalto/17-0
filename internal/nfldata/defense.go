@@ -71,6 +71,7 @@ func (s *Schedule) ReadDefense(teamCSV, playCSV io.Reader) (map[GameTeamKey]Defe
 		checked          bool
 	}
 	finals := make(map[string]score)
+	unattributed := make(map[string]bool)
 	totals := make(map[GameTeamKey]DefenseTouchdowns)
 	for _, r := range plays {
 		if r["season_type"] != "REG" {
@@ -126,6 +127,11 @@ func (s *Schedule) ReadDefense(teamCSV, playCSV io.Reader) (map[GameTeamKey]Defe
 		punt, kick, fg := r["punt_attempt"] == "1", r["kickoff_attempt"] == "1", r["field_goal_attempt"] == "1"
 		if punt || kick || fg {
 			if (punt || kick) && r["return_touchdown"] == "1" {
+				if missing(r["return_team"]) {
+					// The final score alone cannot resolve the return attribution.
+					unattributed[id] = true
+					continue
+				}
 				ret, err := ResolveTeam(year, r["return_team"])
 				if err != nil {
 					return nil, err
@@ -165,7 +171,7 @@ func (s *Schedule) ReadDefense(teamCSV, playCSV io.Reader) (map[GameTeamKey]Defe
 		k := GameTeamKey{g.GameID, g.Team.Franchise}
 		line := out[k]
 		line.TeamGame = g
-		if finals[g.GameID].checked {
+		if finals[g.GameID].checked && !unattributed[g.GameID] {
 			d := totals[k]
 			line.Touchdowns = &d
 		}

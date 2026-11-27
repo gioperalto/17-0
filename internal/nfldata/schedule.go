@@ -145,6 +145,30 @@ func (s *Schedule) TeamGames(season int, franchise string) []TeamGame {
 	return append([]TeamGame(nil), s.byTeam[teamSeason{season, franchise}]...)
 }
 
+// Season returns a schedule scoped to one season and its team-games, ordered
+// by franchise and then week. Use it to join individual season assets.
+func (s *Schedule) Season(year int) (*Schedule, []TeamGame) {
+	out := &Schedule{make(map[teamSeason][]TeamGame), make(map[gameTeam]TeamGame), make(map[teamWeek]TeamGame)}
+	var teams []string
+	for key, games := range s.byTeam {
+		if key.season != year {
+			continue
+		}
+		teams = append(teams, key.team)
+		out.byTeam[key] = games
+		for _, g := range games {
+			out.byWeek[teamWeek{key, g.Week}] = g
+			out.byGame[gameTeam{g.GameID, key.team}] = g
+		}
+	}
+	sort.Strings(teams)
+	var games []TeamGame
+	for _, team := range teams {
+		games = append(games, out.byTeam[teamSeason{year, team}]...)
+	}
+	return out, games
+}
+
 func missing(s string) bool { return s == "" || s == "NA" }
 
 func nonnegative(r row, column string) (int, error) {

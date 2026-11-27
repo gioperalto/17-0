@@ -21,6 +21,18 @@ type gameReport struct {
 	conflict bool
 }
 
+// Coverage counts distinct joinable player/franchise/games and teams represented.
+func (r InjuryReports) Coverage() (reports, conflicts, teams int) {
+	franchises := make(map[string]bool)
+	for key, report := range r.entries {
+		franchises[key.stint.Franchise] = true
+		if report.conflict {
+			conflicts++
+		}
+	}
+	return len(r.entries), conflicts, len(franchises)
+}
+
 func (s *Schedule) ReadInjuryReports(r io.Reader) (InjuryReports, error) {
 	rows, err := readTable(r, injuryColumns)
 	if err != nil {
