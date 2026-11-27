@@ -47,3 +47,29 @@ func TestAuditSchedule(t *testing.T) {
 		}
 	}
 }
+
+func TestAuditOffense(t *testing.T) {
+	s, err := ReadSchedule(auditInput(t, "schedules"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name  string
+		count int
+	}{{"player2000", 4874}, {"player2025", 6041}} {
+		stints, err := s.ReadOffense(auditInput(t, tc.name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		n := 0
+		for _, g := range stints {
+			n += len(g)
+		}
+		if n != tc.count {
+			t.Errorf("%s: got %d lines, want %d", tc.name, n, tc.count)
+		}
+		if tc.name == "player2025" && (len(stints[StintKey{"00-0026158", 2025, "CLE"}]) == 0 || len(stints[StintKey{"00-0026158", 2025, "CIN"}]) == 0) {
+			t.Error("missing a Joe Flacco stint")
+		}
+	}
+}
