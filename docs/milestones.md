@@ -21,13 +21,13 @@ One minor milestone per commit on `main`; push each independently to `origin/mai
 - [x] **M11 – Scoring contract.** Locked half-PPR, kicker and D/ST points, plus 70% average, 20% floor and 10% ceiling. Injury reports are separate from ranking.
 - [ ] **M12 – Weekly scoring and summaries.** Test offense, K and D/ST scoring, percentiles, and sample counts.
 - [ ] **M13 – Candidate rankings.** Test era normalization, rankings, deterministic ties, and multiple ranked options for fallback.
-- [ ] **M14 – Catalog builder and historical audit.** Audit coverage from 2000 through the latest completed season and flag gaps in selectable roles.
+- [ ] **M14 – Catalog builder and historical audit.** Audit coverage from 2000 through the latest completed season, flag gaps, and carry compact historical injury evidence for simulation calibration.
 - [ ] **M15 – Catalog loading and recovery.** Validate version/checksum, index in memory, fail readiness safely, and rehearse rollback.
 - [ ] **M16 – Draft core.** Test valid franchise-season sampling, auto-selection, duplicate rejection and WR fallback across seven slots.
 - [ ] **M17 – Rerolls.** Test both single-use budgets, axis preservation, exclusion of the current value, and no-op cases.
 - [ ] **M18 – Stateless game interface.** Complete a draft without server-side user data; validate client inputs and reload behavior.
 - [ ] **M19 – Draft UI.** After flow approval, build a mobile-first Bulma UI with controls and cards showing team, year, stats and positional rank.
-- [ ] **M20 – Results.** Show both roster rating and projected 17-game record; calibrate and test the projection and explain the rules.
+- [ ] **M20 – Results.** Show the roster rating, projected 17-game record, and a recap based on simulated events. Test that calibrated injuries can change game outcomes and that the recap matches the game log.
 - [ ] **M21 – X sharing.** Include record and rating in the prefilled composer and copy fallback without automatic posting or persisted results.
 - [ ] **M22 – Release QA and performance.** Test keyboard/mobile/full draft flows and measure startup, response latency and catalog memory against recorded budgets.
 - [ ] **M23 – Railway packaging.** Build and smoke-test the deployment image/config with a mounted catalog and readiness checks.
@@ -39,10 +39,11 @@ One minor milestone per commit on `main`; push each independently to `origin/mai
 - **Draft:** One team reroll and one year reroll for the entire draft; each preserves the other axis. No duplicate NFL players across seasons. Either WR slot takes the best remaining eligible receiver.
 - **Persistence:** Keep the compact derived team/year catalog on the Railway volume. Do not persist raw season files, full rosters, or user draft data in the app.
 - **Results and sharing:** Launch with a roster rating and a projected 17-game record; include both when sharing on X.
+- **Injury history:** Use it to calibrate fictional in-season injuries and availability, not to check active injury status or change player ranking. See the [season simulation brief](season-simulation.md).
 - **Design:** Use [Bulma](https://bulma.io/documentation/start/responsiveness/) for a mobile-first layout. Verify draft and results on phone, tablet, and desktop.
 
 ## Remaining decision gates
 
 
-- **M19–M20:** Approve draft presentation and projection model; both rating and record are already in scope.
+- **M19–M20:** Approve draft presentation and the projection's injury and outcome calibration. Rating, record, and a simulation-derived recap are already in scope.
 - **M24–M25:** Confirm Railway workspace, plan/spend, environment, domain, and launch timing before provisioning or public release.
