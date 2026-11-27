@@ -14,9 +14,12 @@ const coachScheduleSource = "https://github.com/nflverse/nflverse-data/releases/
 //go:embed data/leadership.csv
 var curatedLeadership string
 
+//go:embed data/leadership_personnel.csv
+var curatedPersonnel string
+
 // ReadHistoricalLeadership uses the checked-in, intentionally partial evidence.
 func ReadHistoricalLeadership(games io.Reader) (*LeadershipIndex, error) {
-	return ReadLeadership(games, strings.NewReader(curatedLeadership))
+	return readLeadership(games, strings.NewReader(curatedLeadership), strings.NewReader(curatedPersonnel))
 }
 
 // Leader retains the documented title rather than assigning an official GM
@@ -57,6 +60,10 @@ type LeadershipIndex struct {
 // separately sourced owner, football personnel and interim-coach evidence.
 // Dated interim appointments take precedence over the raw schedule coach.
 func ReadLeadership(games, evidence io.Reader) (*LeadershipIndex, error) {
+	return readLeadership(games, evidence)
+}
+
+func readLeadership(games io.Reader, evidence ...io.Reader) (*LeadershipIndex, error) {
 	rows, err := readTable(games, scheduleColumns+" gameday away_coach home_coach")
 	if err != nil {
 		return nil, fmt.Errorf("leadership schedule: %w", err)
@@ -65,7 +72,7 @@ func ReadLeadership(games, evidence io.Reader) (*LeadershipIndex, error) {
 	if err != nil {
 		return nil, fmt.Errorf("leadership schedule: %w", err)
 	}
-	terms, err := readLeadTerms(evidence)
+	terms, err := readLeadTerms(evidence...)
 	if err != nil {
 		return nil, fmt.Errorf("leadership evidence: %w", err)
 	}

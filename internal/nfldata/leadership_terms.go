@@ -32,10 +32,14 @@ func (t LeadTerm) overlaps(o LeadTerm) bool {
 		(o.Until.IsZero() || t.From.IsZero() || t.From.Before(o.Until))
 }
 
-func readLeadTerms(r io.Reader) (map[string][]LeadTerm, error) {
-	rows, err := readTable(r, leadTermColumns)
-	if err != nil {
-		return nil, err
+func readLeadTerms(evidence ...io.Reader) (map[string][]LeadTerm, error) {
+	var rows []row
+	for i, r := range evidence {
+		batch, err := readTable(r, leadTermColumns)
+		if err != nil {
+			return nil, fmt.Errorf("evidence table %d: %w", i+1, err)
+		}
+		rows = append(rows, batch...)
 	}
 	out := make(map[string][]LeadTerm)
 	for i, r := range rows {
