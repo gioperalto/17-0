@@ -38,6 +38,7 @@ main.shell { padding-block: 1.5rem 3rem; }
 .section-heading .title { margin: 0; }
 .mode-tag { color: var(--ink); background: var(--signal); font: 700 .8rem var(--mono); }
 .mode-options, .draws { display: grid; gap: .85rem; }
+.draws:has(#franchise-leadership:not([hidden])) { align-items: start; }
 .mode-option { background: #f5faf4; border: 1px solid var(--line); border-radius: .4rem; padding: 1rem; }
 .mode-option p { margin-top: .6rem; }
 .draw-panel.box { display: flex; flex-direction: column; gap: .4rem; margin-bottom: 0; }
@@ -46,6 +47,11 @@ main.shell { padding-block: 1.5rem 3rem; }
 .rule, .stats, #reset-note, .slot-note { color: var(--muted); }
 .rule { margin-bottom: .35rem; }
 .controls { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: auto; }
+#franchise-score { font-weight: 700; font-variant-numeric: tabular-nums; }
+#franchise-leadership { margin-top: .5rem; padding-top: .75rem; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+#franchise-leadership h4 { margin-top: .55rem; color: var(--muted); font-size: .85rem; font-weight: 700; }
+#franchise-leadership li + li { margin-top: .25rem; }
+#franchise-leadership .stats { font-size: .85rem; }
 .button { min-height: 44px; font-weight: 700; --bulma-button-radius: .2rem; }
 .button.primary { background-color: var(--accent); border-color: var(--accent); color: white; }
 .button.primary:hover:not(:disabled) { background-color: var(--end-zone); }

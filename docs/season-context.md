@@ -31,7 +31,7 @@ NFLDATA_STANDINGS_AUDIT=/absolute/path/to/standings.csv \
 
 `catalog.LoadSeasonContext(path, pin, playableKeys)` loads one gzip member into a separate in-memory index. Supply the trusted SHA-256 of the **compressed file** and the catalog keys eligible for the franchise draw (not the 2000–2001 rows). The loader bounds reads to 1 MiB compressed and 4 MiB decompressed, validates version 1 and its rows, and returns no index if a playable key is missing. Lookup returns a copy. A zero point differential with a valid completed-game denominator is evidence, and unnamed leadership stints remain unassigned.
 
-The image verifies the compressed digest at build time, then supplies `SEASON_CONTEXT_PATH=/app/season-context.json.gz` and `SEASON_CONTEXT_SHA256` to the app. The historical context is read-only and separate from the mounted draft catalog. Startup uses it only when a season model is configured; packaging the artifact alone does not enable results.
+The image verifies the compressed digest at build time, then supplies `SEASON_CONTEXT_PATH=/app/season-context.json.gz` and `SEASON_CONTEXT_SHA256` to the app. The historical context is read-only and separate from the mounted draft catalog. Startup validates configured context even without a season model so that the Franchise panel can display leadership. Missing or invalid context leaves drafting available without leadership. Packaging the artifact does not enable simulated results or compute ratings.
 
 To exercise the loader against the pinned artifact and checked-in release draft catalog:
 

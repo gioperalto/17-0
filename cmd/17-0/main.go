@@ -21,6 +21,7 @@ import (
 type application struct {
 	catalog         *catalog.Index
 	catalogRequired bool
+	seasonContext   *catalog.SeasonContextIndex
 	runSeason       seasonRunner
 }
 
@@ -31,7 +32,7 @@ func startupHandler() http.Handler {
 	return startupHandlerWithSeason(nil)
 }
 
-// A release must provide a model before startup opts into season results.
+// Historical leadership can be displayed without a season model.
 func startupHandlerWithSeason(factory seasonRunnerFactory) http.Handler {
 	mount := os.Getenv("RAILWAY_VOLUME_MOUNT_PATH")
 	seed := os.Getenv("CATALOG_SEED_PATH")
@@ -43,7 +44,7 @@ func startupHandlerWithSeason(factory seasonRunnerFactory) http.Handler {
 		slog.Info("serving in catalog-free development mode")
 	}
 	app := &application{catalog: idx, catalogRequired: mount != "" || seed != "" || pin != ""}
-	if idx != nil && factory != nil {
+	if idx != nil {
 		path, contextPin := os.Getenv("SEASON_CONTEXT_PATH"), os.Getenv("SEASON_CONTEXT_SHA256")
 		if path != "" || contextPin != "" {
 			var keys []catalog.TeamKey
@@ -54,9 +55,12 @@ func startupHandlerWithSeason(factory seasonRunnerFactory) http.Handler {
 			}
 			contexts, err := catalog.LoadSeasonContext(path, contextPin, keys)
 			if err != nil {
-				slog.Error("season results disabled", "error", err)
+				slog.Error("historical season context disabled", "error", err)
 			} else {
-				app.runSeason = factory(idx, contexts)
+				app.seasonContext = contexts
+				if factory != nil {
+					app.runSeason = factory(idx, contexts)
+				}
 			}
 		}
 	}
@@ -72,6 +76,7 @@ func (app *application) handler() http.Handler {
 		if err != nil {
 			slog.Error("draft unavailable", "error", err)
 		} else {
+			game.seasonContext = app.seasonContext
 			game.runSeason = app.runSeason
 		}
 	}

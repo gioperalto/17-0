@@ -26,7 +26,10 @@ func TestInvalidSeasonContextKeepsDraftReady(t *testing.T) {
 	}
 	srv := httptest.NewServer(handler)
 	defer srv.Close()
-	postGame(t, srv.URL, "start", map[string]string{"mode": "standard"}, 200)
+	v, _ := postGame(t, srv.URL, "start", map[string]string{"mode": "standard"}, 200)
+	if v["leadership"] != nil || v["results"] != nil || v["previews"] == nil {
+		t.Fatal("invalid optional context should omit leadership and preserve the Standard draft")
+	}
 }
 
 // This opt-in exercise uses the real historical artifact with test-only odds.

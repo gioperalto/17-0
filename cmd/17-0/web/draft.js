@@ -42,6 +42,36 @@ function button(text, className) {
 const pairText = (pair) => `${pair.season} ${pair.name}`;
 const number = new Intl.NumberFormat("en-US", {maximumFractionDigits: 1});
 
+function renderFranchiseHistory() {
+  const disclosed = view && (view.mode === "standard" || view.complete);
+  const leadership = disclosed ? view.leadership : null;
+  const panel = byID("franchise-leadership");
+  const roles = byID("franchise-leadership-roles");
+  panel.hidden = !leadership;
+  roles.replaceChildren();
+  if (leadership) {
+    for (const [key, heading] of [["owners", "Controlling ownership"], ["personnel", "GM / Football personnel"], ["coaches", "Head coach"]]) {
+      const list = el("ul");
+      for (const stint of leadership[key]) {
+        const item = el("li");
+        const weeks = stint.first_week === stint.last_week ? `Week ${stint.first_week}` : `Weeks ${stint.first_week}–${stint.last_week}`;
+        const games = `${stint.games} ${stint.games === 1 ? "game" : "games"}`;
+        item.append(el("strong", stint.name || "Unverified"));
+        const title = stint.interim ? "Interim head coach" : stint.title;
+        if (title) item.append(el("p", title, "stats"));
+        item.append(el("p", `${weeks} · ${games}`, "stats"));
+        list.append(item);
+      }
+      roles.append(el("h4", heading), list);
+    }
+  }
+
+  const score = disclosed ? view.franchise_score : null;
+  const scoreLine = byID("franchise-score");
+  scoreLine.hidden = !Number.isFinite(score) || score < 0 || score > 100;
+  scoreLine.textContent = scoreLine.hidden ? "" : `Overall: ${number.format(score)} / 100`;
+}
+
 function playerDetails(container, player, heading, draw) {
   container.append(el("strong", `${heading}${player.name}`));
   if (draw) container.append(el("p", pairText(draw), "slot-note"));
@@ -164,6 +194,7 @@ function render() {
   byID("welcome").hidden = setup.hidden;
   board.hidden = view === null;
   viewResults.hidden = !completedResults(view);
+  renderFranchiseHistory();
   if (!view) {
     roster.replaceChildren();
     return;

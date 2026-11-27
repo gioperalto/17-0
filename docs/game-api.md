@@ -19,6 +19,9 @@ Every successful command returns HTTP 200 and the full current view:
 - `roster`: seven ordered `{ "slot": "QB", "pick": null }` entries. Filled slots have `pick: { "draw": { "franchise": "BUF", "season": 2002, "name": "Buffalo Bills" }, "player": { … } }`; the pair is the team and year for that pick, not the next draw. Both modes reveal the selected player and stats immediately once the slot locks and on subsequent responses.
 - `franchise_locked`, `complete`: booleans. `rerolls_used` contains all four control names with boolean values.
 - `previews`: Standard only, before completion. This object maps open slot names to arrays of eligible players in pick order (empty if the slot has no eligible player). Pro omits the field entirely, including after a reroll. Pro gets no candidate list or per-slot availability signal before picking.
+- `leadership`: Historical `owners`, `personnel`, and `coaches` for the current Franchise, not the Player Draw. Each ordered list contains stints with `first_week`, `last_week`, and a played `games` count, plus `name`, `title`, `source`, and `interim` when applicable. An unnamed stint marks unverified games. Standard receives leadership immediately; Pro omits it until the seventh successful pick. Both modes omit it if the optional context could not be loaded. This is independent of simulated results.
+
+The board can display a separate `franchise_score` (Overall, on a 0–100 scale) if a future server response supplies it with the same disclosure rules. This release does not compute or return a score.
 
 Player objects contain `id`, `name`, `games`, `average`, `floor`, and `ceiling`. `rating` and `rank` are present when ranked; `fallback` is present when true. No player objects include internal injury evidence.
 
