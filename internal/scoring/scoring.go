@@ -2,6 +2,7 @@
 package scoring
 
 import (
+	"math/big"
 	"slices"
 
 	"github.com/gioperalto/17-0/internal/nfldata"
@@ -66,6 +67,7 @@ func Defense(g nfldata.DefenseLine) (Points, bool) {
 type Summary struct {
 	Games                   int
 	Average, Floor, Ceiling float64
+	exact                   [3]*big.Rat // original values, before display rounding
 }
 
 // Summarize accepts scored games only. Zero is an observation; no games means
@@ -77,19 +79,25 @@ func Summarize(scores []Points) (Summary, bool) {
 	}
 	sorted := slices.Clone(scores)
 	slices.Sort(sorted)
-	var total int64
+	var total big.Int
 	for _, x := range sorted {
-		total += int64(x)
+		var term big.Int
+		total.Add(&total, term.SetInt64(int64(x)))
 	}
-	quantile := func(p float64) float64 {
-		at := p * float64(n-1)
-		i := int(at)
-		lo := float64(sorted[i])
-		if i+1 == n {
-			return lo / 100
+	quantile := func(q int) *big.Rat {
+		at := q * (n - 1)
+		i, rem := at/4, int64(at%4)
+		lo := big.NewRat(int64(sorted[i]), 100)
+		if rem == 0 {
+			return lo
 		}
-		hi := float64(sorted[i+1])
-		return (lo + (at-float64(i))*(hi-lo)) / 100
+		hi := big.NewRat(int64(sorted[i+1]), 100)
+		return lo.Add(lo, hi.Sub(hi, lo).Mul(hi, big.NewRat(rem, 4)))
 	}
-	return Summary{Games: n, Average: float64(total) / (100 * float64(n)), Floor: quantile(.25), Ceiling: quantile(.75)}, true
+	den := new(big.Int).Mul(big.NewInt(int64(n)), big.NewInt(100))
+	exact := [3]*big.Rat{new(big.Rat).SetFrac(&total, den), quantile(1), quantile(3)}
+	avg, _ := exact[0].Float64()
+	floor, _ := exact[1].Float64()
+	ceil, _ := exact[2].Float64()
+	return Summary{Games: n, Average: avg, Floor: floor, Ceiling: ceil, exact: exact}, true
 }

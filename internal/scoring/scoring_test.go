@@ -51,7 +51,7 @@ func TestDefenseScoreboardTiers(t *testing.T) {
 func TestSummarizeDoesNotMutateAndCountsKnownZero(t *testing.T) {
 	input := []Points{1000, 0, -200, 600}
 	s, ok := Summarize(input)
-	if !ok || s != (Summary{Games: 4, Average: 3.5, Floor: -0.5, Ceiling: 7}) {
+	if !ok || s.Games != 4 || s.Average != 3.5 || s.Floor != -0.5 || s.Ceiling != 7 {
 		t.Fatalf("got %+v, %v", s, ok)
 	}
 	if !slices.Equal(input, []Points{1000, 0, -200, 600}) {
@@ -61,7 +61,7 @@ func TestSummarizeDoesNotMutateAndCountsKnownZero(t *testing.T) {
 		t.Fatal("empty evidence scored")
 	}
 	s, ok = Summarize([]Points{125})
-	if !ok || s != (Summary{Games: 1, Average: 1.25, Floor: 1.25, Ceiling: 1.25}) {
+	if !ok || s.Games != 1 || s.Average != 1.25 || s.Floor != 1.25 || s.Ceiling != 1.25 {
 		t.Fatalf("single game: %+v, %v", s, ok)
 	}
 }

@@ -1,6 +1,6 @@
 # 17-0 milestone tracker
 
-**Resume here:** M01–M12 complete. Next: M13, candidate rankings. See the [scoring contract](scoring.md) and [season simulation brief](season-simulation.md). No Railway resources exist yet.
+**Resume here:** M01–M13 complete. Next: M14, the historical catalog builder and coverage audit. See the [scoring contract](scoring.md) and [season simulation brief](season-simulation.md). No Railway resources exist yet.
 
 ## Working agreement
 
@@ -20,7 +20,7 @@ One minor milestone per commit on `main`; push each independently to `origin/mai
 - [x] **M10 – Availability inputs.** Joined all 17 injury report seasons (2009–2025); kept stat rows, reports, and conflicting evidence separate without inferring participation.
 - [x] **M11 – Scoring contract.** Locked half-PPR, kicker and D/ST points, plus 70% average, 20% floor and 10% ceiling. Injury reports are separate from ranking.
 - [x] **M12 – Weekly scoring and summaries.** Tested offense, kicker and D/ST scoring, distance and points-against boundaries, missing evidence, and interpolated seasonal summaries.
-- [ ] **M13 – Candidate rankings.** Test era normalization, rankings, deterministic ties, and multiple ranked options for fallback.
+- [x] **M13 – Candidate rankings.** Verified 70/20/10 same-season position normalization, exact tie-breaking from weekly scores, and ranked team-role fallbacks.
 - [ ] **M14 – Catalog builder and historical audit.** Audit coverage from 2000 through the latest completed season, flag gaps, and carry compact historical injury evidence for simulation calibration.
 - [ ] **M15 – Catalog loading and recovery.** Validate version/checksum, index in memory, fail readiness safely, and rehearse rollback.
 - [ ] **M16 – Draft core.** Test valid franchise-season sampling, auto-selection, duplicate rejection and WR fallback across seven slots.
