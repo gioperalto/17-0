@@ -65,13 +65,58 @@ CAR,personnel,Marty Hurney,General Manager,2018,2020,,2020-12-21,https://www.nfl
 CAR,interim_coach,Perry Fewell,Interim Head Coach,2019,2019,2019-12-03,,https://www.panthers.com/news/carolina-panthers-part-ways-with-head-coach-ron-rivera
 CLE,personnel,John Dorsey,General Manager,2017,2019,2017-12-07,2019-12-31,https://www.clevelandbrowns.com/news/browns-and-john-dorsey-mutually-part-ways
 CLE,interim_coach,Gregg Williams,Interim Head Coach,2018,2018,2018-10-29,,https://www.clevelandbrowns.com/news/browns-head-coach-hue-jackson-relieved-of-duties
-DEN,personnel,George Paton,General Manager,2022,2022,,,https://www.denverbroncos.com/news/broncos-part-ways-with-head-coach-nathaniel-hackett
+DEN,personnel,George Paton,General Manager,2021,2025,2021-01-13,,https://www.denverbroncos.com/team/front-office-roster/george-paton
 DEN,interim_coach,Jerry Rosburg,Interim Head Coach,2022,2022,2022-12-26,,https://www.denverbroncos.com/news/broncos-name-jerry-rosburg-as-interim-head-coach
 GB,personnel,Brian Gutekunst,General Manager,2018,2025,2018-01-08,,https://www.packers.com/news/packers-sign-gutekunst-lafleur-and-ball-to-contract-extensions-jan-30-2026
 GB,interim_coach,Joe Philbin,Interim Head Coach,2018,2018,2018-12-03,,https://packers.com/news/packers-announce-head-coaching-change
-NE,personnel,Bill Belichick,Head Coach (final say on roster),2023,2023,,,https://www.patriots.com/news/patriots-mailbag-setting-the-table-for-the-patriots-offseason
-NE,personnel,Eliot Wolf,Executive Vice President of Player Personnel,2024,2024,2024-05-11,,https://www.patriots.com/news/eliot-wolf-named-executive-vice-president-of-player-personnel
+NE,personnel,Bill Belichick,Head Coach (final say on roster),2002,2023,,,https://nfl.com/news/falcons-arthur-blank-says-discussions-with-bill-belichick-were-never-about-power-he-wanted-collaborative-relationship
+NE,personnel,Eliot Wolf,Executive Vice President of Player Personnel,2024,2025,2024-05-11,,https://www.patriots.com/news/eliot-wolf-named-executive-vice-president-of-player-personnel
 NYG,interim_coach,Mike Kafka,Interim Head Coach,2025,2025,2025-11-10,,https://www.giants.com/news/week-11-green-bay-packers-mike-kafka-jameis-winston-jaxson-dart-russell-wilson-graham-gano-micah-parsons
 TEN,interim_coach,Mike McCoy,Interim Head Coach,2025,2025,2025-10-13,,https://www.tennesseetitans.com/news/interim-coach-mike-mccoy-extends-plenty-of-thank-yous-after-titans-wrap-up-2025-season
 WAS,personnel,Martin Mayhew,General Manager,2021,2023,,,https://www.commanders.com/news/martin-mayhew-retires-after-26-nfl-seasons
-WAS,personnel,Adam Peters,General Manager,2024,2024,2024-01-15,,https://www.commanders.com/news/washington-commanders-name-adam-peters-general-manager
+WAS,personnel,Adam Peters,General Manager,2024,2025,2024-01-15,,https://www.commanders.com/news/washington-commanders-name-adam-peters-general-manager
+ATL,interim_coach,Wade Phillips,Interim Head Coach,2003,2003,2003-12-10,,https://profootballrumors.com/2025/10/the-nfls-interim-coaches-since-2000
+ATL,interim_coach,Emmitt Thomas,Interim Head Coach,2007,2007,2007-12-12,,https://profootballrumors.com/2025/10/the-nfls-interim-coaches-since-2000
+ATL,interim_coach,Raheem Morris,Interim Head Coach,2020,2020,2020-10-12,,https://atlantafalcons.com/news/atlanta-falcons-gm-thomas-dimitroff-coach-dan-quinn-relieved-of-their-duties
+BUF,interim_coach,Perry Fewell,Interim Head Coach,2009,2009,2009-11-17,,https://profootballrumors.com/2025/10/the-nfls-interim-coaches-since-2000
+BUF,interim_coach,Anthony Lynn,Interim Head Coach,2016,2016,2016-12-27,,https://profootballrumors.com/2025/10/the-nfls-interim-coaches-since-2000
+CAR,interim_coach,Steve Wilks,Interim Head Coach,2022,2022,2022-10-10,,https://profootballrumors.com/2025/10/the-nfls-interim-coaches-since-2000
+CAR,interim_coach,Chris Tabor,Interim Head Coach,2023,2023,2023-11-27,,https://profootballrumors.com/2025/10/the-nfls-interim-coaches-since-2000
+CHI,interim_coach,Thomas Brown,Interim Head Coach,2024,2024,2024-11-29,,https://chicagobears.com/news/bears-relieve-eberflus-of-duties-elevate-brown-interim-head-coach
+CLE,interim_coach,Terry Robiskie,Interim Head Coach,2004,2004,2004-11-30,,https://profootballrumors.com/2025/10/the-nfls-interim-coaches-since-2000
+DAL,interim_coach,Jason Garrett,Interim Head Coach,2010,2010,2010-11-08,,https://profootballrumors.com/2025/10/the-nfls-interim-coaches-since-2000
+DEN,interim_coach,Eric Studesville,Interim Head Coach,2010,2010,2010-12-06,,https://profootballrumors.com/2025/10/the-nfls-interim-coaches-since-2000
+DET,interim_coach,Dick Jauron,Interim Head Coach,2005,2005,2005-11-28,,https://profootballrumors.com/2025/10/the-nfls-interim-coaches-since-2000
+DET,interim_coach,Darrell Bevell,Interim Head Coach,2020,2020,2020-11-28,2020-12-26,https://detroitlions.com/news/lions-announce-changes-at-head-coach-gm-quinn-patricia
+DET,interim_coach,Robert Prince,Acting Head Coach,2020,2020,2020-12-26,2020-12-27,https://www.detroitlions.com/news/lions-shuffle-coaching-staff-ahead-of-saturday-s-game-bevell-prince-ryan
+DET,interim_coach,Darrell Bevell,Interim Head Coach,2020,2020,2020-12-27,,https://www.detroitlions.com/news/key-questions-will-stafford-play-in-season-finale-vs-vikings
+HOU,interim_coach,Wade Phillips,Interim Head Coach,2013,2013,2013-11-06,2013-11-13,https://www.nfl.com/news/wade-phillips-picked-as-houston-texans-interim-coach-0ap2000000277474
+HOU,interim_coach,Wade Phillips,Interim Head Coach,2013,2013,2013-12-06,,https://www.nfl.com/news/gary-kubiak-fired-as-houston-texans-head-coach-0ap2000000293330
+HOU,interim_coach,Romeo Crennel,Interim Head Coach,2020,2020,2020-10-05,,https://profootballrumors.com/2025/10/the-nfls-interim-coaches-since-2000
+IND,interim_coach,Bruce Arians,Interim Head Coach,2012,2012,2012-10-01,2012-12-24,https://www.colts.com/news/arians-fans-come-in-for-praise-9218690
+IND,interim_coach,Jeff Saturday,Interim Head Coach,2022,2022,2022-11-07,,https://profootballrumors.com/2025/10/the-nfls-interim-coaches-since-2000
+JAX,interim_coach,Mel Tucker,Interim Head Coach,2011,2011,2011-11-29,,https://profootballrumors.com/2025/10/the-nfls-interim-coaches-since-2000
+JAX,interim_coach,Doug Marrone,Interim Head Coach,2016,2016,2016-12-19,,https://profootballrumors.com/2025/10/the-nfls-interim-coaches-since-2000
+JAX,interim_coach,Darrell Bevell,Interim Head Coach,2021,2021,2021-12-16,,https://profootballrumors.com/2025/10/the-nfls-interim-coaches-since-2000
+KC,interim_coach,Romeo Crennel,Interim Head Coach,2011,2011,2011-12-12,,https://profootballrumors.com/2025/10/the-nfls-interim-coaches-since-2000
+LAC,interim_coach,Giff Smith,Interim Head Coach,2023,2023,2023-12-15,,https://www.chargers.com/news/chargers-name-giff-smith-interim-head-coach-and-jojo-wooden-interim-gm-2023
+LAR,interim_coach,Jim Haslett,Interim Head Coach,2008,2008,2008-09-29,,https://profootballrumors.com/2025/10/the-nfls-interim-coaches-since-2000
+LAR,interim_coach,John Fassel,Interim Head Coach,2016,2016,2016-12-12,,https://therams.com/video/fassel-named-rams-interim-head-coach-18256801
+LV,interim_coach,Tom Cable,Interim Head Coach,2008,2008,2008-09-30,,https://profootballrumors.com/2025/10/the-nfls-interim-coaches-since-2000
+LV,interim_coach,Tony Sparano,Interim Head Coach,2014,2014,2014-09-30,,https://profootballrumors.com/2025/10/the-nfls-interim-coaches-since-2000
+LV,interim_coach,Rich Bisaccia,Interim Head Coach,2021,2021,2021-10-11,,https://profootballrumors.com/2025/10/the-nfls-interim-coaches-since-2000
+LV,interim_coach,Antonio Pierce,Interim Head Coach,2023,2023,2023-11-01,,https://profootballrumors.com/2025/10/the-nfls-interim-coaches-since-2000
+MIA,interim_coach,Jim Bates,Interim Head Coach,2004,2004,2004-11-09,,https://profootballrumors.com/2025/10/the-nfls-interim-coaches-since-2000
+MIA,interim_coach,Todd Bowles,Interim Head Coach,2011,2011,2011-12-12,,https://profootballrumors.com/2025/10/the-nfls-interim-coaches-since-2000
+MIA,interim_coach,Dan Campbell,Interim Head Coach,2015,2015,2015-10-05,,https://www.nfl.com/news/dolphins-tap-dan-campbell-as-interim-coach-0ap3000000550481
+MIN,interim_coach,Leslie Frazier,Interim Head Coach,2010,2010,2010-11-22,,https://profootballrumors.com/2025/10/the-nfls-interim-coaches-since-2000
+NO,interim_coach,Aaron Kromer,Interim Head Coach,2012,2012,2012-09-03,2012-10-22,https://neworleanssaints.com/news/aaron-kromer-stresses-new-role-will-be-a-collaborative-effort-8042885
+NO,interim_coach,Joe Vitt,Interim Head Coach,2012,2012,2012-10-22,,https://neworleanssaints.com/news/aaron-kromer-says-team-is-showing-improvement-getting-better-in-all-area-8629059
+NO,interim_coach,Darren Rizzi,Interim Head Coach,2024,2024,2024-11-04,,https://www.neworleanssaints.com/news/dennis-allen-saints-head-coach-relieved-of-duties-darren-rizzi-interim-head-coach-november-4-2024
+NYG,interim_coach,Steve Spagnuolo,Interim Head Coach,2017,2017,2017-12-04,,https://profootballrumors.com/2025/10/the-nfls-interim-coaches-since-2000
+NYJ,interim_coach,Jeff Ulbrich,Interim Head Coach,2024,2024,2024-10-08,,https://www.newyorkjets.com/news/jeff-ulbrich-interim-jets-interim-head-coach-10-08-2024
+PHI,interim_coach,Pat Shurmur,Interim Head Coach,2015,2015,2015-12-29,,https://profootballrumors.com/2025/10/the-nfls-interim-coaches-since-2000
+SF,interim_coach,Mike Singletary,Interim Head Coach,2008,2008,2008-10-21,,https://profootballrumors.com/2025/10/the-nfls-interim-coaches-since-2000
+SF,interim_coach,Jim Tomsula,Interim Head Coach,2010,2010,2010-12-27,,https://profootballrumors.com/2025/10/the-nfls-interim-coaches-since-2000
+TEN,interim_coach,Mike Mularkey,Interim Head Coach,2015,2015,2015-11-03,,https://tennesseetitans.com/news/whisenhunt-relieved-of-duties-as-titans-head-coach-16212335
+WAS,interim_coach,Bill Callahan,Interim Head Coach,2019,2019,2019-10-07,,https://profootballrumors.com/2025/10/the-nfls-interim-coaches-since-2000

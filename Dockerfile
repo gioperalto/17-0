@@ -10,7 +10,7 @@ COPY release/catalog.json.gz ./
 RUN gzip -dc catalog.json.gz > /out/catalog.json \
     && printf '%s  %s\n' '22f963da8044478d25789a8a389a83788f023130e8302a51d33a0837b1eaa0eb' /out/catalog.json | sha256sum -c -
 COPY release/season-context-v2.json.gz /out/season-context.json.gz
-RUN printf '%s  %s\n' 'db42bcf54999f5dc6c4ee53e3b9b68bc38128787c542b1c2dba5deba41f442f2' /out/season-context.json.gz | sha256sum -c -
+RUN printf '%s  %s\n' '76bf314944190d96ff657e4552211ad44cb78efbdd04aa8eb2b0e617ed807bf2' /out/season-context.json.gz | sha256sum -c -
 
 FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
 COPY --from=build --chmod=0755 /out/17-0 /app/17-0
@@ -19,7 +19,7 @@ COPY --from=build --chmod=0444 /out/season-context.json.gz /app/season-context.j
 ENV CATALOG_SEED_PATH=/app/catalog.json \
     CATALOG_SEED_SHA256=22f963da8044478d25789a8a389a83788f023130e8302a51d33a0837b1eaa0eb \
     SEASON_CONTEXT_PATH=/app/season-context.json.gz \
-    SEASON_CONTEXT_SHA256=db42bcf54999f5dc6c4ee53e3b9b68bc38128787c542b1c2dba5deba41f442f2
+    SEASON_CONTEXT_SHA256=76bf314944190d96ff657e4552211ad44cb78efbdd04aa8eb2b0e617ed807bf2
 # Railway's volume is root-owned and the loader must be able to seed it.
 USER 0:0
 ENTRYPOINT ["/app/17-0"]

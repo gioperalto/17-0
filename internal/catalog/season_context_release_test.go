@@ -22,7 +22,7 @@ func TestHistoricalSeasonContextLoad(t *testing.T) {
 }
 
 func TestBundledRatedSeasonContextLoad(t *testing.T) {
-	const pin = "db42bcf54999f5dc6c4ee53e3b9b68bc38128787c542b1c2dba5deba41f442f2"
+	const pin = "76bf314944190d96ff657e4552211ad44cb78efbdd04aa8eb2b0e617ed807bf2"
 	auditReleaseSeasonContext(t, "../../release/season-context-v2.json.gz", pin, true)
 }
 
@@ -109,12 +109,35 @@ func auditReleaseSeasonContext(t *testing.T, path, contextPin string, rated bool
 			}
 		}
 	}
-	if gaps != 7332 {
-		t.Fatalf("got %d unassigned personnel game sides, want 7332", gaps)
+	wantGaps := 7332 // Frozen v1 release.
+	if rated {
+		wantGaps = 2778
+	}
+	if gaps != wantGaps {
+		t.Fatalf("got %d unassigned personnel game sides, want %d", gaps, wantGaps)
 	}
 	if rated {
-		if overallCount != len(playable) || ownershipEstimates != 67 || coachingEstimates != 227 {
+		if overallCount != len(playable) || ownershipEstimates != 67 || coachingEstimates != 234 {
 			t.Fatalf("rated coverage: %d overall, %d ownership estimates, %d coaching estimates", overallCount, ownershipEstimates, coachingEstimates)
+		}
+		for _, tc := range []struct {
+			key   catalog.TeamKey
+			stint catalog.LeadershipStint
+			coach bool
+		}{
+			{catalog.TeamKey{Season: 2002, Franchise: "BUF"}, catalog.LeadershipStint{Name: "Tom Donahoe", Games: 16}, false},
+			{catalog.TeamKey{Season: 2024, Franchise: "NYJ"}, catalog.LeadershipStint{Name: "Jeff Ulbrich", Games: 12, Interim: true}, true},
+		} {
+			row, _ := idx.Lookup(tc.key)
+			stints := row.Leadership.Personnel
+			if tc.coach {
+				stints = row.Leadership.Coaches
+			}
+			if !slices.ContainsFunc(stints, func(s catalog.LeadershipStint) bool {
+				return s.Name == tc.stint.Name && s.Games == tc.stint.Games && s.Interim == tc.stint.Interim && s.Source != ""
+			}) {
+				t.Fatalf("missing new leadership evidence for %+v: %+v", tc.key, stints)
+			}
 		}
 		t.Logf("verified %d complete franchise ratings, %d ownership estimates, %d coaching estimates", overallCount, ownershipEstimates, coachingEstimates)
 		if len(perfect) < 2 || len(perfect) > len(playable)/20 {

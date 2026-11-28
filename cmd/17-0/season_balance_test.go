@@ -52,7 +52,7 @@ func TestHistoricalPlayableSeasonBalance(t *testing.T) {
 	if len(keys) != 768 {
 		t.Fatalf("wrong draft pool: %d", len(keys))
 	}
-	context, err := catalog.LoadSeasonContext("../../release/season-context-v2.json.gz", "db42bcf54999f5dc6c4ee53e3b9b68bc38128787c542b1c2dba5deba41f442f2", keys)
+	context, err := catalog.LoadSeasonContext("../../release/season-context-v2.json.gz", "76bf314944190d96ff657e4552211ad44cb78efbdd04aa8eb2b0e617ed807bf2", keys)
 	if err != nil {
 		t.Fatal(err)
 	}

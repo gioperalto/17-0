@@ -106,6 +106,9 @@ func TestHistoricalLeadershipAudit(t *testing.T) {
 	if owner != (coverage{seasonAny: 768, seasonAll: 768, games: 12446}) {
 		t.Errorf("controlling ownership coverage regressed: %+v", owner)
 	}
+	if multi != 48 || interimSeasons != 47 || interimSides != 323 || corrected != 87 {
+		t.Fatal("unexpected enriched coaching totals")
+	}
 	cle, _ := idx.Lookup(2018, "CLE")
 	if len(cle.Coaches) != 2 || cle.Coaches[0].Name != "Hue Jackson" || cle.Coaches[0].Games != 8 || cle.Coaches[1].Name != "Gregg Williams" || cle.Coaches[1].Games != 8 || cle.Coaches[1].InterimSource == "" {
 		t.Fatalf("bad Cleveland 2018 coach split: %+v", cle.Coaches)
@@ -202,11 +205,42 @@ func TestHistoricalLeadershipAudit(t *testing.T) {
 	}
 	t.Run("PersonnelTransitions", func(t *testing.T) { auditPersonnelTransitions(t, idx) })
 	t.Run("LoomisSuspension", func(t *testing.T) { auditLoomisSuspension(t, idx) })
+	t.Run("InterimBoundaries", func(t *testing.T) { auditAddedInterims(t, idx) })
+	for _, tc := range []struct {
+		team          string
+		year, offset  int
+		before, after string
+	}{
+		{"BUF", 2002, 0, "", "Tom Donahoe"},
+		{"SEA", 2009, 11, "Tim Ruskell", "Ruston Webster"},
+		{"TEN", 2022, 12, "Jon Robinson", "Ryan Cowden"},
+		{"DET", 2020, 11, "Bob Quinn", ""},
+		{"ARI", 2022, 13, "Steve Keim", "Quentin Harris and Adrian Wilson"},
+		{"HOU", 2020, 4, "Bill O'Brien", "Jack Easterby"},
+		{"JAX", 2020, 11, "David Caldwell", "Trent Baalke"},
+		{"IND", 2009, 10, "Bill Polian", "Chris Polian"},
+	} {
+		t.Run(fmt.Sprintf("AddedPersonnel/%s/%d", tc.team, tc.year), func(t *testing.T) {
+			l, ok := idx.Lookup(tc.year, tc.team)
+			if !ok {
+				t.Fatal("missing franchise-season")
+			}
+			for i, g := range l.Played {
+				want := tc.after
+				if i < tc.offset {
+					want = tc.before
+				}
+				if g.Personnel.Name != want || want != "" && (g.Personnel.Source == "" || g.Personnel.Title == "") {
+					t.Fatalf("%s got %+v; want %q", g.GameID, g.Personnel, want)
+				}
+			}
+		})
+	}
 	ne, _ := idx.Lookup(2024, "NE")
 	if len(ne.Personnel) != 1 || ne.Personnel[0].Title != "Executive Vice President of Player Personnel" {
 		t.Fatalf("bad Patriots 2024 title: %+v", ne.Personnel)
 	}
-	if want := (coverage{seasonAny: 316, seasonAll: 312, games: 5114}); personnel != want {
+	if want := (coverage{seasonAny: 598, seasonAll: 592, games: 9668}); personnel != want {
 		t.Errorf("personnel coverage: got %+v, want %+v", personnel, want)
 	}
 	for _, tc := range []struct {

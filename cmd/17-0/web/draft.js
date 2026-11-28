@@ -86,18 +86,21 @@ function renderFranchiseHistory() {
 
   const ratings = disclosed ? view.franchise_ratings : null;
   const scores = byID("franchise-ratings");
+  const note = byID("franchise-ratings-note");
   const fields = [["overall", "Overall"], ["ownership", "Ownership"], ["talent", "Talent"], ["coaching", "Coaching"]];
   scores.replaceChildren();
   scores.hidden = !ratings || !fields.every(([key]) => validScore(ratings[key]));
+  note.hidden = scores.hidden;
+  note.textContent = "";
   if (scores.hidden) return;
-  const ownershipEstimated = ratings.ownership_estimated === true;
-  const coachingEstimated = ratings.coaching_estimated === true;
+  const limited = [];
+  if (ratings.ownership_estimated === true) limited.push("Ownership");
+  if (ratings.coaching_estimated === true) limited.push("Coaching");
+  note.textContent = "Game ratings, not historical grades.";
+  if (limited.length) note.textContent += ` Limited prior-game evidence for ${limited.join(" and ")}.`;
   for (const [key, label] of fields) {
-    const estimate = (key === "overall" && (ownershipEstimated || coachingEstimated)) ||
-      (key === "ownership" && ownershipEstimated) || (key === "coaching" && coachingEstimated);
     const row = el("li", `${label}: `);
     row.append(scoreChip(ratings[key]));
-    if (estimate) row.append(el("span", " (estimate)"));
     scores.append(row);
   }
 }

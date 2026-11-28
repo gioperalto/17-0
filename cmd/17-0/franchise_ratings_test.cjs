@@ -41,11 +41,21 @@ function board() {
 }
 const franchise_ratings = {overall: 62.5, ownership: 50, talent: 0, coaching: 90, ownership_estimated: true};
 
-test('renders four ratings out of 100, keeps zero, and labels estimates', () => {
-  assert.deepEqual(board()({mode: 'standard', franchise_ratings}), {
+test('renders four game ratings and explains thin evidence once', () => {
+  const render = board();
+  assert.deepEqual(render({mode: 'standard', franchise_ratings}), {
     hidden: false,
-    lines: ['Overall: 62.5 / 100 (estimate)', 'Ownership: 50 / 100 (estimate)', 'Talent: 0 / 100', 'Coaching: 90 / 100'],
+    lines: ['Overall: 62.5 / 100', 'Ownership: 50 / 100', 'Talent: 0 / 100', 'Coaching: 90 / 100'],
   });
+  const note = render.get('franchise-ratings-note');
+  assert.match(note.textContent, /Game ratings.*limited.*Ownership/i);
+  render({mode: 'pro', complete: false, franchise_ratings});
+  assert.equal(note.hidden, true);
+  assert.equal(note.textContent, '');
+  render({mode: 'pro', complete: true, franchise_ratings: {...franchise_ratings, coaching_estimated: true}});
+  assert.match(note.textContent, /Ownership and Coaching/);
+  render({mode: 'standard', franchise_ratings: {...franchise_ratings, ownership_estimated: false}});
+  assert.doesNotMatch(note.textContent, /limited/);
 });
 
 test('withholds Pro ratings until complete and clears them after reset', () => {
@@ -76,7 +86,7 @@ test('colors all score ranges, keeps missing scores neutral and preserves the 96
   assert.equal(ui.get('unrated').children[1].children.length, 0);
   ui({mode: 'standard', franchise_ratings: {overall: 95.99, ownership: 49, talent: 65, coaching: 96, ownership_estimated: true}});
   const lines = ui.get('franchise-ratings').children;
-  assert.equal(lines[0].textContent, 'Overall: 95.9 / 100 (estimate)');
+  assert.equal(lines[0].textContent, 'Overall: 95.9 / 100');
   assert.deepEqual(lines.map((line) => line.children[0].className), ['score-chip tone-light-green', 'score-chip tone-red', 'score-chip tone-orange', 'score-chip tone-dark-green']);
 });
 

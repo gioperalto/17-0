@@ -1,0 +1,50 @@
+# Franchise coverage refresh
+
+## Why it looked incomplete
+
+The checksum-pinned 2002–2025 schedule has 768 franchise-seasons and 12,446 completed regular-season team-game sides. Every side had a controlling owner and a coach name before this refresh. The two real gaps were missing personnel tenures and a schedule that sometimes carried the outgoing coach through a replacement's entire stint. The browser rendered personnel gaps as “Unverified” and repeated “(estimate)” next to model scores, conflating missing facts with limited prior-game evidence.
+
+| Evidence | Before | After |
+| --- | ---: | ---: |
+| Personnel, any game | 316 / 768 | 598 / 768 |
+| Personnel, every played game | 312 / 768 | 592 / 768 |
+| Unassigned personnel game sides | 7,332 | 2,778 |
+| Sourced interim/acting coaching sides | 36 | 323 |
+| Coach names corrected versus raw feed | 24 | 87 |
+
+## Evidence decisions
+
+- Buffalo’s club history supplies five older leads, including Russ Brandon as chief operating officer, not GM. Buddy Nix took over December 31, 2009, before Buffalo’s January 3 season finale.[42]
+- The Tennessee media guide anchors older GM terms; the December 6, 2022 club announcement documents the handoff from Jon Robinson to personnel VP Ryan Cowden. Arizona explicitly named Quentin Harris and Adrian Wilson co-interim GMs. We represent both together, rather than arbitrarily choosing one.[37][40][22]
+- Seattle’s 2002–2009 evidence spans Mike Holmgren, Bob Ferguson, Tim Ruskell and interim GM Ruston Webster; the December 3, 2009 Ruskell/Webster handoff splits 11 and five played games.[19][53] Kansas City’s December 2008 resignation announcement explicitly says Carl Peterson would serve through the end of the season; the announcement is not a midseason handoff.[60]
+- Denver’s 2011 contemporaneous media guide lists John Elway as executive VP of football operations and Brian Xanders as GM. The later executive history identifies Elway as the top executive from that season; use his 2011 title, not the later combined title.[31][36]
+- Detroit’s final five personnel games in 2020 stay unassigned: the club described a five-person cooperative, not a single interim GM. The 2015 Eagles' final personnel game stays unassigned after Chip Kelly was dismissed and the club announced a shared approach.[64][65]
+- A dated league-wide interim list provides evidence when it agrees with the pinned schedule. Club or league reports support the conflicting labels and separate temporary stints. For example, the Jets and Saints announcements substantiate overrides for Jeff Ulbrich and Darren Rizzi.[15][14] Detroit’s December 2020 report confirms Robert Prince acted for one game during Darrell Bevell’s interim stint.[13] This sweep is not a census of every short absence or sideline substitution.[1]
+
+## Ratings and remaining gaps
+
+The UI shows one game-ratings note, with the affected components named where evidence is thin. The existing API flags stay intact. Ownership and Coaching require prior games on the same franchise under the matched tenure, looking back up to three seasons. A short sample is pulled toward 50; no match is 50. The flag means at least one played side has fewer than 16 matched prior games. A known incoming coach or owner can therefore still have limited data. Personnel is displayed independently and is not a score input.
+
+The rerun leaves 67 Ownership flags and increases Coaching flags from 227 to 234. The corrections split previously conflated appointments; 25 Coaching rating inputs change, while all Ownership ratings, ownership terms, and opponent rows are unchanged. No formula, threshold, API shape, or Pro disclosure rule changed.
+
+170 franchise-seasons have no personnel assignment and six have a partial assignment. The highest-yield remaining research is Cincinnati, Miami, the Jets, and the Raiders (24 seasons each), followed by pre-2021 Washington, early Cleveland, and the pre-2013 Chargers. Those are gaps in the current evidence, not claims of vacancy. In particular, a draft-room participant, owner, or president is not automatically the sole personnel lead.
+
+Reproduce using the checksum-pinned schedule and standings in [season-context.md](season-context.md) and run `TestHistoricalLeadershipAudit`, `TestHistoricalLeadershipProjectionAudit`, `TestHistoricalRatedSeasonContextArtifact`, and `TestBundledRatedSeasonContextLoad`. The last test opens the shipped artifact with its trusted digest and the actual release catalog's playable keys.
+
+## Sources
+
+[1] https://profootballrumors.com/2025/10/the-nfls-interim-coaches-since-2000
+[13] https://www.detroitlions.com/news/lions-shuffle-coaching-staff-ahead-of-saturday-s-game-bevell-prince-ryan
+[14] https://www.neworleanssaints.com/news/dennis-allen-saints-head-coach-relieved-of-duties-darren-rizzi-interim-head-coach-november-4-2024
+[15] https://www.newyorkjets.com/news/jeff-ulbrich-interim-jets-interim-head-coach-10-08-2024
+[19] https://archive.seattletimes.com/archive/20030211/hawk11/seahawks-bring-gm-ferguson-back-home
+[22] https://azcardinals.com/news/quentin-harris-talks-about-added-responsibility-with-steve-keim-leave
+[31] https://media.denverbroncos.com/wp-content/uploads/2019/01/2011_Broncos_Media_Guide.pdf
+[36] https://static.clubs.nfl.com/image/upload/saints/itrzqkq7s2rrjuatvdbi.pdf
+[37] https://static.clubs.nfl.com/image/upload/v1770241807/titans/lhaqbsmgxshjfwmqhtvs.pdf
+[40] https://tennesseetitans.com/news/titans-part-ways-with-gm-jon-robinson
+[42] https://www.buffalobills.com/news/a-history-of-bills-general-managers-10160193
+[53] https://www.nfl.com/news/ruskell-done-running-seahawks-so-will-team-turn-to-holmgren-09000d5d814ad94c
+[60] https://www.nfl.com/news/chiefs-gm-peterson-resigns-will-finish-season-with-team-09000d5d80d59f85
+[64] https://detroitlions.com/news/key-questions-what-changes-did-defense-make-in-second-half-vs-bears
+[65] https://www.philadelphiaeagles.com/news/who-will-be-the-eagles-next-head-coach-16609057

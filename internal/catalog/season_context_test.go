@@ -66,7 +66,7 @@ func TestHistoricalRatedSeasonContextArtifact(t *testing.T) {
 			t.Fatalf("no-history score is not neutral for %+v", key)
 		}
 	}
-	if ownersEstimated != 67 || coachesEstimated != 227 {
+	if ownersEstimated != 67 || coachesEstimated != 234 {
 		t.Fatalf("unexpected estimate coverage: ownership %d, coaching %d", ownersEstimated, coachesEstimated)
 	}
 	t.Logf("round-tripped %d v2 contexts (%d Ownership and %d Coaching estimates)", len(keyset), ownersEstimated, coachesEstimated)
@@ -141,7 +141,7 @@ func TestHistoricalSeasonContextArtifact(t *testing.T) {
 			}
 		}
 	}
-	if gaps != 7332 || canceled != 1 || interims != 1 {
+	if gaps != 2778 || canceled != 1 || interims != 1 {
 		t.Fatalf("lost evidence: %d unassigned personnel game sides, %d canceled BUF–CIN slots, %d verified DEN interim stints", gaps, canceled, interims)
 	}
 	t.Logf("verified %d sorted contexts, 17 slots each and %d unassigned personnel game sides; %d JSON bytes", len(decoded.Seasons), gaps, len(data))

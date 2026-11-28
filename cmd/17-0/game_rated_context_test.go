@@ -16,7 +16,7 @@ func TestRatedContextStartup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const pin = "db42bcf54999f5dc6c4ee53e3b9b68bc38128787c542b1c2dba5deba41f442f2"
+	const pin = "76bf314944190d96ff657e4552211ad44cb78efbdd04aa8eb2b0e617ed807bf2"
 	t.Setenv("SEASON_RESULTS_ENABLED", "")
 	gameFixture(t)
 	t.Setenv("SEASON_CONTEXT_PATH", path)
