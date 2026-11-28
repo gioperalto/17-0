@@ -1,0 +1,43 @@
+package main
+
+import (
+	"encoding/json"
+	"net/http/httptest"
+	"path/filepath"
+	"testing"
+)
+
+func TestPlayableSeasonFromBundledContext(t *testing.T) {
+	gameFixture(t)
+	path, err := filepath.Abs("../../release/season-context-v2.json.gz")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("SEASON_CONTEXT_PATH", path)
+	t.Setenv("SEASON_CONTEXT_SHA256", "db42bcf54999f5dc6c4ee53e3b9b68bc38128787c542b1c2dba5deba41f442f2")
+	t.Setenv("SEASON_RESULTS_ENABLED", "true")
+	srv := httptest.NewServer(startupHandler())
+	defer srv.Close()
+	for _, mode := range []string{"standard", "pro"} {
+		t.Run(mode, func(t *testing.T) {
+			v, _ := postGame(t, srv.URL, "start", map[string]string{"mode": mode}, 200)
+			for i, slot := range gameSlots {
+				if v["results"] != nil {
+					t.Fatalf("results before pick %d", i+1)
+				}
+				pick := action(v, "slot", slot.name)
+				v, _ = postGame(t, srv.URL, "pick", pick, 200)
+				if i == len(gameSlots)-1 {
+					again, _ := postGame(t, srv.URL, "pick", pick, 200)
+					if string(v["results"]) != string(again["results"]) {
+						t.Fatal("retry changed the simulated season")
+					}
+				}
+			}
+			var result gameResults
+			if err := json.Unmarshal(v["results"], &result); err != nil || result.Wins+result.Losses != 17 || result.Recap == "" {
+				t.Fatalf("invalid simulated result: %+v, %v", result, err)
+			}
+		})
+	}
+}

@@ -18,6 +18,16 @@ func TestHistoricalSeasonContextLoad(t *testing.T) {
 		t.Skip("set SEASON_CONTEXT_AUDIT to the pinned season-context.json.gz")
 	}
 	const contextPin = "53ec715c53bbf5cfe62746ce30f0c502e742eb96217623282efae665a8f22c35"
+	auditReleaseSeasonContext(t, path, contextPin, false)
+}
+
+func TestBundledRatedSeasonContextLoad(t *testing.T) {
+	const pin = "db42bcf54999f5dc6c4ee53e3b9b68bc38128787c542b1c2dba5deba41f442f2"
+	auditReleaseSeasonContext(t, "../../release/season-context-v2.json.gz", pin, true)
+}
+
+func auditReleaseSeasonContext(t *testing.T, path, contextPin string, rated bool) {
+	t.Helper()
 	const catalogPin = "22f963da8044478d25789a8a389a83788f023130e8302a51d33a0837b1eaa0eb"
 	release, err := os.Open("../../release/catalog.json.gz")
 	if err != nil {
@@ -51,17 +61,36 @@ func TestHistoricalSeasonContextLoad(t *testing.T) {
 		t.Fatal(err)
 	}
 	gaps, talentCount := 0, 0
+	var ownershipEstimates, coachingEstimates, overallCount int
 	for _, key := range keys {
-		if key.Season >= draft.FirstSeason {
-			talent, ok := draft.FranchiseTalent(draftCatalog, key)
-			if !ok || !(talent >= 0 && talent <= 100) {
-				t.Fatalf("invalid historical talent for %+v: %v, %t", key, talent, ok)
-			}
-			talentCount++
-		}
 		row, ok := idx.Lookup(key)
 		if ok != (key.Season >= draft.FirstSeason) {
 			t.Fatalf("unexpected coverage for %+v: %t", key, ok)
+		}
+		if !ok {
+			continue
+		}
+		talent, ok := draft.FranchiseTalent(draftCatalog, key)
+		if !ok || !(talent >= 0 && talent <= 100) {
+			t.Fatalf("invalid historical talent for %+v: %v, %t", key, talent, ok)
+		}
+		talentCount++
+		inputs := row.RatingInputs
+		if (inputs != nil) != rated {
+			t.Fatalf("wrong artifact rating coverage for %+v", key)
+		}
+		if inputs != nil {
+			overall, ok := draft.FranchiseOverall(inputs.Ownership, talent, inputs.Coaching)
+			if !ok || !(overall >= 0 && overall <= 100) {
+				t.Fatalf("invalid Overall for %+v: %v, %t", key, overall, ok)
+			}
+			overallCount++
+			if inputs.OwnershipEstimated {
+				ownershipEstimates++
+			}
+			if inputs.CoachingEstimated {
+				coachingEstimates++
+			}
 		}
 		for _, stint := range row.Leadership.Personnel {
 			if stint.Name == "" {
@@ -71,6 +100,12 @@ func TestHistoricalSeasonContextLoad(t *testing.T) {
 	}
 	if gaps != 7332 {
 		t.Fatalf("got %d unassigned personnel game sides, want 7332", gaps)
+	}
+	if rated {
+		if overallCount != len(playable) || ownershipEstimates != 67 || coachingEstimates != 227 {
+			t.Fatalf("rated coverage: %d overall, %d ownership estimates, %d coaching estimates", overallCount, ownershipEstimates, coachingEstimates)
+		}
+		t.Logf("verified %d complete franchise ratings, %d ownership estimates, %d coaching estimates", overallCount, ownershipEstimates, coachingEstimates)
 	}
 	for _, tc := range []struct {
 		team, opponent string

@@ -29,6 +29,9 @@ type seasonRunner func(draft.State, [32]byte) (simulation.Season, error)
 type seasonRunnerFactory func(*catalog.Index, *catalog.SeasonContextIndex) seasonRunner
 
 func startupHandler() http.Handler {
+	if os.Getenv("SEASON_RESULTS_ENABLED") == "true" {
+		return startupHandlerWithSeason(playableSeasonRunner)
+	}
 	return startupHandlerWithSeason(nil)
 }
 

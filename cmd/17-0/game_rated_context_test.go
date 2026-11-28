@@ -3,18 +3,19 @@ package main
 import (
 	"encoding/json"
 	"net/http/httptest"
-	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/gioperalto/17-0/internal/catalog"
 )
 
 func TestRatedContextStartup(t *testing.T) {
-	path := os.Getenv("M20_RATED_CONTEXT_SMOKE")
-	if path == "" {
-		t.Skip("set M20_RATED_CONTEXT_SMOKE to the pinned rated context")
+	path, err := filepath.Abs("../../release/season-context-v2.json.gz")
+	if err != nil {
+		t.Fatal(err)
 	}
 	const pin = "db42bcf54999f5dc6c4ee53e3b9b68bc38128787c542b1c2dba5deba41f442f2"
+	t.Setenv("SEASON_RESULTS_ENABLED", "")
 	gameFixture(t)
 	t.Setenv("SEASON_CONTEXT_PATH", path)
 	t.Setenv("SEASON_CONTEXT_SHA256", pin)
