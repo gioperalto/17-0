@@ -25,6 +25,8 @@ Every successful command returns HTTP 200 and the full current view:
 
 Player objects contain `id`, `name`, `games`, `average`, `floor`, and `ceiling`. `rating` and `rank` are present when ranked; `fallback` is present when true. No player objects include internal injury evidence.
 
+With the playable simulation enabled, completed drafts include `results`: `wins`, `losses`, `recap`, and a chronological `timeline` of the 17 played games (no bye). Each row includes the game `number`, `opponent`, fictional `venue` (`home`, `away`, `neutral`), `won`, and cumulative `wins` and `losses` after the game. Optional `absences` list drafted `player` names and a `decisive` flag, true only when restoring that player alone would flip that loss on the same game draw. The recap reports modeled availability, not historical injuries or diagnoses. No result data is included in the continuation token.
+
 Errors have shape `{"error":"invalid_token"}`. A rejected command does not return a new token; retain the current token if retrying a legal action.
 
 | Status | Codes |

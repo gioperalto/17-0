@@ -152,9 +152,10 @@ type gameResponse struct {
 }
 
 type gameResults struct {
-	Wins   int    `json:"wins"`
-	Losses int    `json:"losses"`
-	Recap  string `json:"recap"`
+	Wins     int                 `json:"wins"`
+	Losses   int                 `json:"losses"`
+	Recap    string              `json:"recap"`
+	Timeline []gameTimelineEntry `json:"timeline"`
 }
 
 var gameSlots = [...]struct {
@@ -237,7 +238,7 @@ func (api *gameAPI) view(s gameState) (gameResponse, error) {
 		for _, slot := range v.Roster {
 			names[slot.Pick.Player.ID] = slot.Pick.Player.Name
 		}
-		v.Results = &gameResults{Wins: season.Wins, Losses: season.Losses, Recap: simulation.Recap(season, names)}
+		v.Results = &gameResults{Wins: season.Wins, Losses: season.Losses, Recap: simulation.Recap(season, names), Timeline: seasonTimeline(season, names)}
 	}
 	return v, nil
 }

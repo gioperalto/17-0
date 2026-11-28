@@ -1,6 +1,6 @@
 # 17-0 milestone tracker
 
-**Resume here:** M01–M19 and M23 complete locally and on `main`. Next: smoke-test the M19 deploy at the existing Railway URL, then proceed to M20 after calibration approval. Railway readiness and Pro start were verified on the M23 deployment. See the [draft API](game-api.md), [franchise and modes](franchise-and-modes.md), and [Railway guide](railway.md).
+**Resume here:** M20 results timeline and recap checkpoint. Verify exact-SHA CI and the actual season flow on the existing Railway pre-launch test target before M21. See the [draft API](game-api.md), [franchise and modes](franchise-and-modes.md), and [Railway guide](railway.md).
 
 ## Working agreement
 
@@ -27,7 +27,7 @@ One minor milestone per commit on `main`; push each independently to `origin/mai
 - [x] **M17 – Rerolls.** Enforced one use per control per draft, unchanged state when no alternative exists, and both Franchise rerolls locking on the first pick.
 - [x] **M18 – Stateless game interface.** Verified full drafts against the historical catalog in both modes: Standard receives eligible previews; Pro reveals only locked picks and their stats. Signed continuation state requires no server-side user storage.
 - [x] **M19 – Draft UI.** Same-origin mobile-first Bulma Draft Room with Standard/Pro, grouped rerolls, and upfront Franchise warning. Verified seven-pick flows, keyboard focus, and responsive layout locally. Post-push smoke target: [existing Railway endpoint](https://17-0-production-3fa30efe.up.railway.app/).
-- [ ] **M20 – Results.** Generate 17 played games with home-and-away games against each historical division rival and difficulty based on opponents. Show rating, record, and an injury-aware recap consistent with the simulated game log.
+- [x] **M20 – Results.** 17 chronological games from the approved simulation, with opponent, fictional venue, running record, and modeled injuries. The recap names drafted players and availability spans and distinguishes individual same-draw flips from other absences. Existing record and grades are unchanged.
 - [ ] **M21 – X sharing.** Include record and rating in the prefilled composer and copy fallback without automatic posting or persisted results.
 - [ ] **M22 – Release QA and performance.** GitHub Actions checks draft JavaScript syntax and runs the Node renderer regressions alongside the Go suite. Full release QA and performance sign-off remain open.
 - [x] **M23 – Railway packaging.** Built Linux AMD64 and ARM64 images with a pinned catalog seed; verified empty-volume startup, unchanged restart, failure readiness, and corrupt-snapshot recovery in local Docker. Hosted staging remains M24.
@@ -45,5 +45,5 @@ One minor milestone per commit on `main`; push each independently to `origin/mai
 ## Remaining decision gates
 
 
-- **M19–M20:** Confirm ownership treatment before implementing it. Approve the opponent-strength and injury calibration for results.
+
 - **M24–M25:** Confirm Railway workspace, plan/spend, environment, domain, and launch timing before provisioning or public release.

@@ -20,6 +20,9 @@ type GameInput struct {
 type GameResult struct {
 	EnteringWins, EnteringLosses int
 	Won                          bool
+	// Opponent and Venue are filled by the runner that supplied the matchup.
+	Opponent, Venue string
+	Absent          []string
 	// CostWin identifies players whose individual return would flip this loss.
 	CostWin []string
 }
@@ -45,6 +48,7 @@ func Replay(inputs [Games]GameInput) (Season, error) {
 				return Season{}, fmt.Errorf("game %d: invalid individual recovery", i+1)
 			}
 			seen[recovery.PlayerID] = true
+			game.Absent = append(game.Absent, recovery.PlayerID)
 			if !game.Won && input.Draw < recovery.WinChance {
 				game.CostWin = append(game.CostWin, recovery.PlayerID)
 			}

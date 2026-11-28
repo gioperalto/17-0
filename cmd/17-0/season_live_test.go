@@ -38,6 +38,25 @@ func TestPlayableSeasonFromBundledContext(t *testing.T) {
 			if err := json.Unmarshal(v["results"], &result); err != nil || result.Wins+result.Losses != 17 || result.Recap == "" {
 				t.Fatalf("invalid simulated result: %+v, %v", result, err)
 			}
+			if len(result.Timeline) != 17 {
+				t.Fatalf("expected 17 played games, got %d", len(result.Timeline))
+			}
+			venues := map[string]int{}
+			wins, losses := 0, 0
+			for i, game := range result.Timeline {
+				if game.Won {
+					wins++
+				} else {
+					losses++
+				}
+				if game.Number != i+1 || game.Opponent == "" || game.Wins != wins || game.Losses != losses {
+					t.Fatalf("invalid timeline row: %+v", game)
+				}
+				venues[game.Venue]++
+			}
+			if wins != result.Wins || losses != result.Losses || venues["home"] != 8 || venues["away"] != 8 || venues["neutral"] != 1 {
+				t.Fatalf("timeline does not match simulated season: %d–%d, %v", wins, losses, venues)
+			}
 		})
 	}
 }

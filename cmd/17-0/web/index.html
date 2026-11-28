@@ -100,14 +100,18 @@
       <span id="results-grade-label" class="is-sr-only">Grade</span>
       <span id="results-grade" class="record-grade"></span>
     </div>
-    <section id="results-recap" hidden aria-labelledby="results-recap-title">
-      <h3 id="results-recap-title" tabindex="-1">Season recap</h3>
-      <p id="results-recap-text"></p>
-    </section>
     <div class="results-actions">
       <button type="button" class="button primary" id="see-results" aria-controls="results-recap">See results</button>
       <button type="button" class="button secondary" id="restart-results">Start over</button>
     </div>
+    <section id="results-recap" hidden aria-labelledby="results-recap-title">
+      <h3 id="results-recap-title" tabindex="-1">Season recap</h3>
+      <div id="results-recap-text"></div>
+      <h4>Drafted roster</h4>
+      <ul id="results-roster"></ul>
+      <h4 id="results-timeline-title">Game-by-game timeline</h4>
+      <ol id="results-timeline" aria-labelledby="results-timeline-title"></ol>
+    </section>
   </dialog>
 </body>
 </html>

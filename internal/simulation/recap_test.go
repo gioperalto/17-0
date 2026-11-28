@@ -10,7 +10,7 @@ func TestRecapUsesEnteringRecordAndOnlyCreditsAFlippedResult(t *testing.T) {
 	for i := range draws {
 		draws[i] = .5
 	}
-	season, err := Simulate(draws, []Absence{{PlayerID: "qb", FirstMissed: 8, Duration: 1}, {PlayerID: "te", FirstMissed: 8, Duration: 1}}, func(_ int, absent []string) float64 {
+	season, err := Simulate(draws, []Absence{{PlayerID: "qb", FirstMissed: 8, Duration: 1}, {PlayerID: "te", FirstMissed: 8, Duration: 2}, {PlayerID: "wr", FirstMissed: 17, Duration: 3}}, func(_ int, absent []string) float64 {
 		p := .75
 		for _, id := range absent {
 			if id == "qb" {
@@ -24,13 +24,13 @@ func TestRecapUsesEnteringRecordAndOnlyCreditsAFlippedResult(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := Recap(season, map[string]string{"qb": "Casey Quarterback", "te": "Taylor Tight End"})
-	for _, want := range []string{"Fictional simulation", "16–1", "Game 8", "7–0", "Casey Quarterback", "would have flipped"} {
+	got := Recap(season, map[string]string{"qb": "Casey Quarterback", "te": "Taylor Tight End", "wr": "Wes Receiver"})
+	for _, want := range []string{"Fictional simulation", "16–1", "Game 8", "7–0", "9-game winning run", "Casey Quarterback missed Game 8", "available again in Game 9", "Taylor Tight End missed Games 8–9", "available again in Game 10", "Wes Receiver missed Game 17", "no return was recorded", "Having Casey Quarterback available would have flipped"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("recap missing %q: %s", want, got)
 		}
 	}
-	if strings.Contains(got, "Taylor Tight End") {
+	if strings.Contains(got, "Having Taylor Tight End available would have flipped") {
 		t.Errorf("recap credited a noncausal absence: %s", got)
 	}
 }

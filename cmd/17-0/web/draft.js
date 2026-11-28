@@ -199,7 +199,7 @@ function completedResults(draft) {
 
 function clearResultsRecap() {
   resultsRecap.hidden = true;
-  byID("results-recap-text").textContent = "";
+  for (const id of ["results-recap-text", "results-roster", "results-timeline"]) byID(id).replaceChildren();
   seeResults.hidden = false;
 }
 
@@ -321,12 +321,30 @@ resultsDialog.addEventListener("cancel", (event) => {
   event.preventDefault();
   dismissResults();
 });
-seeResults.addEventListener("click", () => {
+function revealResults() {
   const results = completedResults(view);
   if (!resultsDialog.open || !results) return;
-  byID("results-recap-text").textContent = results.recap;
+  byID("results-recap-text").replaceChildren(...results.recap.split("\n\n").map((paragraph) => el("p", paragraph)));
+  byID("results-roster").replaceChildren(...view.roster.map(({slot, pick}) => el("li", `${slot}: ${pick.player.name}`)));
+  byID("results-timeline").replaceChildren(...results.timeline.map((game) => {
+    const venue = {home: "Home", away: "Away", neutral: "Neutral site"}[game.venue];
+    const row = el("li");
+    row.append(el("strong", `Game ${game.number}: ${game.opponent}`),
+      el("p", `${venue} · ${game.won ? "Win" : "Loss"} · ${game.wins}–${game.losses} overall`));
+    if (game.absences?.length) {
+      const list = el("ul");
+      for (const {player, decisive} of game.absences) {
+        const detail = decisive ? " — returning alone would have flipped this loss" :
+          game.won ? "" : " — returning alone would not have flipped this loss";
+        list.append(el("li", `${player} out${detail}`));
+      }
+      row.append(list);
+    }
+    return row;
+  }));
   resultsRecap.hidden = false;
   byID("results-recap-title").focus();
   seeResults.hidden = true;
-});
+}
+seeResults.addEventListener("click", revealResults);
 byID("restart-results").addEventListener("click", resetDraft);

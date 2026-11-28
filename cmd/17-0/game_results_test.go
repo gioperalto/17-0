@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -53,12 +54,12 @@ func TestGameResultsOnlyAfterFinalPick(t *testing.T) {
 				req := action(v, "slot", slot)
 				v, _ = postGame(t, host, "pick", req, 200)
 				if i == 6 {
-					const want = `{"wins":16,"losses":1,"recap":"Fictional simulation: finished 16–1. The first loss came in Game 5 after entering 4–0."}`
-					if string(v["results"]) != want {
+					var result gameResults
+					if err := json.Unmarshal(v["results"], &result); err != nil || result.Wins != 16 || result.Losses != 1 || len(result.Timeline) != 17 || result.Timeline[4].Won || len(result.Timeline[4].Absences) != 0 {
 						t.Fatalf("unexpected results: %s", v["results"])
 					}
 					repeat, _ := postGame(t, host, "pick", req, 200)
-					if string(repeat["results"]) != want {
+					if string(repeat["results"]) != string(v["results"]) {
 						t.Fatal("retry changed season results")
 					}
 				}

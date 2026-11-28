@@ -60,6 +60,17 @@ func playableSeasonRunner(index *catalog.Index, contexts *catalog.SeasonContextI
 		if err != nil {
 			return simulation.Season{}, err
 		}
-		return simulation.Simulate(simulation.OutcomeDraws(seed), absences, model)
+		season, err := simulation.Simulate(simulation.OutcomeDraws(seed), absences, model)
+		if err != nil {
+			return simulation.Season{}, err
+		}
+		for i, opponent := range inputs.Games {
+			name := index.TeamName(catalog.TeamKey{Franchise: opponent.Opponent, Season: inputs.Franchise.Season})
+			if name == "" {
+				name = opponent.Opponent
+			}
+			season.Games[i].Opponent, season.Games[i].Venue = name, venues[i]
+		}
+		return season, nil
 	}
 }

@@ -119,7 +119,13 @@ main.shell { padding-block: 1.5rem 3rem; }
 .results-actions { justify-content: flex-start; flex-wrap: wrap; margin-top: 1rem; }
 #results-recap { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); }
 #results-recap-title { font-weight: 700; margin-bottom: .35rem; }
-#results-recap-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+#results-recap { overflow-wrap: anywhere; }
+#results-recap-text p + p { margin-top: .65rem; }
+#results-recap h4 { font-weight: 700; margin: 1rem 0 .35rem; }
+#results-roster { display: flex; flex-wrap: wrap; gap: .25rem .85rem; }
+#results-timeline { display: grid; gap: .45rem; }
+#results-timeline > li { border: 1px solid var(--line); border-radius: .4rem; padding: .55rem .7rem; }
+#results-timeline ul { list-style: disc; padding-inline-start: 1.15rem; margin-top: .25rem; }
 
 @media (max-width: 30rem) {
   .wide-break { display: none; }
