@@ -27,6 +27,7 @@ const errors = {
 let view = null;
 let busy = false;
 let resultPoll = null;
+let celebratedPerfect = false;
 
 function el(tag, text = "", className = "") {
   const node = document.createElement(tag);
@@ -161,11 +162,11 @@ function renderSlot({slot, pick}, pickedSlot) {
     const select = button(`Pick ${slot}`, "primary pick");
     select.id = `pick-${slot}`;
     head.append(select);
-    select.addEventListener("click", () => command("pick", {slot}, select, `Picking ${slot}…`, () => {
+    select.addEventListener("click", (event) => command("pick", {slot}, select, `Picking ${slot}…`, () => {
       const selected = view.roster.find((entry) => entry.slot === slot).pick.player.name;
       const progress = view.complete ? " Draft complete." : view.roster.filter((entry) => entry.pick).length === 1 ? " Franchise locked." : "";
       return `${slot} locked: ${selected}.${progress}`;
-    }, () => view.complete ? byID("roster-title") : firstPick()));
+    }, () => view.complete ? byID("roster-title") : firstPick(), event.detail > 0));
     if (view.mode === "standard") {
       const [top, ...others] = view.previews?.[slot] ?? [];
       if (!top) {
@@ -219,10 +220,38 @@ function clearResultsRecap() {
   seeResults.hidden = false;
 }
 
+function celebratePerfectSeason() {
+  if (celebratedPerfect) return;
+  celebratedPerfect = true;
+  if (typeof matchMedia !== "function" || !matchMedia("(prefers-reduced-motion: no-preference)").matches) return;
+  const confetti = byID("results-confetti");
+  const colors = ["#208500", "#ffcd58", "#fff5bd", "#85ce68", "#ff9862"];
+  const pieces = Array.from({length: 32}, (_, i) => {
+    const piece = el("span", "", "confetti-piece");
+    piece.style.setProperty("--x", `${3 + ((i * 29) % 94)}%`);
+    piece.style.setProperty("--drift", `${((i * 31) % 101) - 50}px`);
+    piece.style.setProperty("--delay", `${(i % 8) * 48}ms`);
+    piece.style.setProperty("--spin", `${i % 2 ? 2 : -2}turn`);
+    piece.style.setProperty("--confetti-color", colors[i % colors.length]);
+    return piece;
+  });
+  confetti.replaceChildren(...pieces);
+}
+
+const confetti = byID("results-confetti");
+function clearConfetti() { confetti.replaceChildren(); }
+confetti.addEventListener("animationend", (event) => {
+  if (event.animationName === "confetti-fall" && event.target === confetti.lastElementChild) clearConfetti();
+});
+
 function openResults() {
   const results = completedResults(view);
   if (!results || resultsDialog.open) return;
   clearResultsRecap();
+  const perfect = results.wins === 17 && results.losses === 0;
+  byID("perfect-season").hidden = !perfect;
+  resultsDialog.setAttribute("aria-describedby",
+    `results-record results-grade-label results-grade results-difficulty${perfect ? " perfect-season" : ""}`);
   byID("results-record").textContent = `${results.wins}–${results.losses}`;
   const chip = byID("results-grade");
   chip.textContent = results.grade;
@@ -236,6 +265,7 @@ function openResults() {
   }
   resultsDialog.showModal();
   resultsDialog.scrollTop = 0;
+  if (perfect) celebratePerfectSeason();
 }
 
 function clearShare() {
@@ -277,7 +307,8 @@ function renderDivision(division) {
   row.append(chip);
 }
 
-function render(pickedSlot) {
+function render(pickedSlot, started = false) {
+  board.className = started ? "draft-just-started" : "";
   setup.hidden = view !== null;
   byID("welcome").hidden = setup.hidden;
   board.hidden = view === null;
@@ -370,7 +401,7 @@ byID("retry-season").addEventListener("click", () => {
   void pollSeason();
 });
 
-async function command(action, payload, source, pending, success, nextFocus) {
+async function command(action, payload, source, pending, success, nextFocus, keepScroll = false) {
   if (busy) return;
   busy = true;
   const actions = [...(view ? board : setup).querySelectorAll("button:enabled")];
@@ -401,10 +432,10 @@ async function command(action, payload, source, pending, success, nextFocus) {
     const hidingSetup = !view && setup.contains(focused);
     const slotPick = focused.closest(".slot")?.querySelector(".pick")?.id;
     view = body;
-    render(action === "pick" ? payload.slot : undefined);
+    render(action === "pick" ? payload.slot : undefined, action === "start");
     status.textContent = success();
     if (focused === source || hidingSetup) {
-      nextFocus().focus();
+      nextFocus().focus({preventScroll: keepScroll});
     } else if (rebuilt && !focused.isConnected) {
       replacementFocus(focused.id, rebuilt, slotPick).focus();
     }
@@ -429,6 +460,9 @@ for (const start of starts) {
 function resetDraft() {
   resultPoll?.abort();
   resultPoll = null;
+  celebratedPerfect = false;
+  clearConfetti();
+  byID("perfect-season").hidden = true;
   seasonProgress();
   view = null;
   resultsDialog.close();
@@ -454,6 +488,7 @@ newDraft.addEventListener("click", () => {
 viewResults.addEventListener("click", openResults);
 function dismissResults() {
   resultsDialog.close();
+  clearConfetti();
   clearResultsRecap();
   clearShare();
   viewResults.focus();

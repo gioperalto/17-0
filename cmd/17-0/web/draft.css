@@ -194,32 +194,67 @@ main.shell { padding-block: 1.5rem 3rem; }
   .slot-content:not(:empty) { margin-top: .3rem; }
 }
 
-/* Content, focus and controls are already in their final state while these play. */
+#perfect-season { width: fit-content; margin-block: .45rem .85rem; padding: .2rem .55rem; border-radius: .3rem; background: var(--signal); color: #3e2b00; font-weight: 800; }
+#results-confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 1; }
+.confetti-piece { display: none; }
+
+/* Effects never delay content or controls, and reduced motion keeps them static. */
 @media (prefers-reduced-motion: no-preference) {
-  #draft:not([hidden]) .pair {
-    animation: reveal-draw 320ms cubic-bezier(.2, .8, .25, 1);
+  #draft.draft-just-started > .section-heading:first-child {
+    animation: draft-kickoff 640ms ease-out;
   }
-  #draft:not([hidden]) #draw-pair { animation-delay: 55ms; animation-fill-mode: backwards; }
-  .slot-just-picked { animation: lock-pick 480ms ease-out; }
+  #draft.draft-just-started .draw-panel {
+    animation: reveal-draw 540ms cubic-bezier(.2, .8, .25, 1) backwards;
+  }
+  #draft.draft-just-started .draw-panel + .draw-panel { animation-delay: 80ms; }
+  .slot-just-picked { animation: lock-pick 880ms ease-out; }
+  .slot-just-picked .locked-tag { animation: lock-tag 600ms cubic-bezier(.16, 1, .3, 1); }
   #results-dialog[open] .results-record {
     transform-origin: left center;
-    animation: reveal-record 380ms cubic-bezier(.16, 1, .3, 1);
+    animation: reveal-record 620ms cubic-bezier(.16, 1, .3, 1);
   }
   #results-dialog[open] #results-recap:not([hidden]) #results-recap-text {
-    animation: reveal-draw 240ms ease-out;
+    animation: reveal-draw 320ms ease-out;
   }
+  .confetti-piece {
+    display: block;
+    position: absolute;
+    top: 0;
+    left: var(--x);
+    width: .45rem;
+    height: .7rem;
+    border-radius: .09rem;
+    background: var(--confetti-color);
+    animation: confetti-fall 1300ms var(--delay) cubic-bezier(.18, .55, .64, 1) both;
+  }
+  .confetti-piece:nth-child(3n) { width: .55rem; height: .55rem; border-radius: 50%; }
 
+  @keyframes draft-kickoff {
+    from { transform: translateY(12px); background-color: var(--signal); }
+    to { transform: translateY(0); background-color: transparent; }
+  }
   @keyframes reveal-draw {
-    from { transform: translateY(5px); }
+    from { transform: translateY(12px); }
     to { transform: translateY(0); }
   }
   @keyframes lock-pick {
-    from { box-shadow: inset 4px 0 var(--accent); }
-    to { box-shadow: inset 0 0 transparent; }
+    0%, 23% { background-color: var(--stamp); box-shadow: inset 5px 0 var(--accent); }
+    100% { background-color: transparent; box-shadow: inset 0 0 transparent; }
+  }
+  @keyframes lock-tag {
+    from { transform: scale(.75); }
+    44% { transform: scale(1.13); }
+    to { transform: scale(1); }
   }
   @keyframes reveal-record {
-    from { transform: translateY(5px) scale(.9); }
+    from { transform: translateY(10px) scale(.78); }
+    45% { transform: translateY(0) scale(1.05); }
     to { transform: translateY(0) scale(1); }
+  }
+  @keyframes confetti-fall {
+    from { transform: translate(0, -14px) rotate(0); opacity: 0; }
+    12%, 64% { opacity: 1; }
+    to { transform: translate(var(--drift), 20rem) rotate(var(--spin)); opacity: 0; }
   }
 }
 

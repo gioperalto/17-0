@@ -12,6 +12,7 @@ function board() {
     hidden = false;
     open = false;
     attrs = {};
+    style = {setProperty() {}};
     listeners = {};
     addEventListener(event, handler) { this.listeners[event] = handler; }
     setAttribute(key, val) { this.attrs[key] = val; }
@@ -183,4 +184,31 @@ test('announces atomic waiting position and never shows rank after claim or rese
   assert.equal(ui.get('season-position').textContent, '');
   ui.run('resetDraft()');
   assert.equal(ui.get('season-progress').hidden, true);
+});
+
+
+test('celebrates only a perfect season, once per draft', () => {
+  for (const mode of ['standard', 'pro']) {
+    const ui = board();
+    ui.run(`globalThis.matchMedia = () => ({matches:true}); view = {mode:'${mode}',complete:true,results:{wins:16,losses:1,recap:'Recap'}}; openResults()`);
+    assert.equal(ui.get('perfect-season').hidden, true);
+    assert.doesNotMatch(ui.get('results-dialog').attrs['aria-describedby'], /perfect-season/);
+    assert.equal(ui.get('results-confetti').children.length, 0);
+    ui.run('dismissResults(); view.results.wins = 17; view.results.losses = 0; openResults()');
+    assert.equal(ui.get('perfect-season').hidden, false);
+    assert.match(ui.get('results-dialog').attrs['aria-describedby'], /perfect-season/);
+    assert.ok(ui.get('results-confetti').children.length > 0);
+    ui.run('dismissResults(); openResults()');
+    assert.equal(ui.get('perfect-season').hidden, false);
+    assert.equal(ui.get('results-confetti').children.length, 0);
+    ui.run(`resetDraft(); view = {mode:'${mode}',complete:true,results:{wins:17,losses:0,recap:'Recap'}}; openResults()`);
+    assert.ok(ui.get('results-confetti').children.length > 0);
+  }
+});
+
+test('reduced motion keeps the perfect season label without confetti', () => {
+  const ui = board();
+  ui.run(`globalThis.matchMedia = () => ({matches:false}); view = {mode:'pro',complete:true,results:{wins:17,losses:0,recap:'Recap'}}; openResults()`);
+  assert.equal(ui.get('perfect-season').hidden, false);
+  assert.equal(ui.get('results-confetti').children.length, 0);
 });
