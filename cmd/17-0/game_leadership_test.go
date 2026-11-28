@@ -33,7 +33,7 @@ func TestHistoricalLeadershipDisclosure(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			check := func(v map[string]json.RawMessage, raw string, complete bool) {
 				t.Helper()
-				if (string(v["complete"]) == "true") != complete || v["results"] != nil || v["franchise_score"] != nil {
+				if (string(v["complete"]) == "true") != complete || v["results"] != nil || v["franchise_ratings"] != nil {
 					t.Fatal("unexpected completion, simulation results, or unmodeled score")
 				}
 				var pair gamePair

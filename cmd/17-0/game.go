@@ -28,10 +28,11 @@ const (
 )
 
 type gameAPI struct {
-	index         *catalog.Index
-	engine        *draft.Engine
-	key           [32]byte
-	seasonContext *catalog.SeasonContextIndex
+	index                 *catalog.Index
+	engine                *draft.Engine
+	key                   [32]byte
+	seasonContext         *catalog.SeasonContextIndex
+	franchiseRatingInputs map[catalog.TeamKey]franchiseRatingInputs // immutable after startup
 	// Configured only when the release has validated context and a win model.
 	runSeason func(draft.State, [32]byte) (simulation.Season, error)
 }
@@ -136,17 +137,18 @@ type gameSlot struct {
 }
 
 type gameResponse struct {
-	Mode            string                     `json:"mode"`
-	Token           string                     `json:"token"`
-	Franchise       gamePair                   `json:"franchise"`
-	Draw            *gamePair                  `json:"draw"`
-	Roster          []gameSlot                 `json:"roster"`
-	Complete        bool                       `json:"complete"`
-	FranchiseLocked bool                       `json:"franchise_locked"`
-	Rerolls         map[string]bool            `json:"rerolls_used"`
-	Previews        map[string][]gamePlayer    `json:"previews,omitempty"`
-	Leadership      *catalog.LeadershipSummary `json:"leadership,omitempty"`
-	Results         *gameResults               `json:"results,omitempty"`
+	Mode             string                     `json:"mode"`
+	Token            string                     `json:"token"`
+	Franchise        gamePair                   `json:"franchise"`
+	Draw             *gamePair                  `json:"draw"`
+	Roster           []gameSlot                 `json:"roster"`
+	Complete         bool                       `json:"complete"`
+	FranchiseLocked  bool                       `json:"franchise_locked"`
+	Rerolls          map[string]bool            `json:"rerolls_used"`
+	Previews         map[string][]gamePlayer    `json:"previews,omitempty"`
+	Leadership       *catalog.LeadershipSummary `json:"leadership,omitempty"`
+	FranchiseRatings *gameFranchiseRatings      `json:"franchise_ratings,omitempty"`
+	Results          *gameResults               `json:"results,omitempty"`
 }
 
 type gameResults struct {
@@ -182,10 +184,13 @@ func (api *gameAPI) view(s gameState) (gameResponse, error) {
 		p := api.pair(d.Draw)
 		v.Draw = &p
 	}
-	if api.seasonContext != nil && (s.Mode == "standard" || v.Complete) {
-		if row, ok := api.seasonContext.Lookup(d.Franchise); ok {
-			v.Leadership = &row.Leadership
+	if s.Mode == "standard" || v.Complete {
+		if api.seasonContext != nil {
+			if row, ok := api.seasonContext.Lookup(d.Franchise); ok {
+				v.Leadership = &row.Leadership
+			}
 		}
+		v.FranchiseRatings = api.franchiseRatings(d.Franchise)
 	}
 	taken := map[string]bool{}
 	for _, p := range d.Roster {
