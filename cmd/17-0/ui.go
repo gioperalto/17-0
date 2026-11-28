@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-//go:embed web/index.html web/draft.css web/draft.js web/bulma.min.css web/field.svg
+//go:embed web/index.html web/draft.css web/draft.js web/bulma.min.css web/field.svg web/home-playboard.png
 var draftUI embed.FS
 
 func uiAssetURL(path string, body []byte) string {
@@ -26,7 +26,6 @@ func versionedUIAsset(name string) string {
 }
 
 func registerUI(mux *http.ServeMux) {
-	registerHomePreview(mux)
 	type uiAsset struct {
 		path, name, mime string
 		body             []byte
@@ -37,6 +36,8 @@ func registerUI(mux *http.ServeMux) {
 		{path: "/assets/draft.js", name: "draft.js", mime: "text/javascript; charset=utf-8"},
 		{path: "/assets/bulma.min.css", name: "bulma.min.css", mime: "text/css; charset=utf-8"},
 		{path: "/assets/field.svg", name: "field.svg", mime: "image/svg+xml"},
+		{path: "/assets/home-playboard.png", name: "home-playboard.png", mime: "image/png"},
+		{path: "/assets/home-preview.png", name: "home-playboard.png", mime: "image/png"}, // Older cached previews.
 	}
 	for i := range assets {
 		asset := &assets[i]

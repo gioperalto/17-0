@@ -19,16 +19,16 @@ func TestHomepageSharePreview(t *testing.T) {
 		`property="og:url" content="https://17-0.top/"`,
 		`property="og:title" content="Think you know ball? Prove it."`,
 		`property="og:description" content="Draft seven players from across NFL history. Can your roster go 17–0?"`,
-		`property="og:image" content="https://17-0.top/assets/home-preview.png"`,
+		`property="og:image" content="https://17-0.top/assets/home-playboard.png"`,
 		`name="twitter:card" content="summary_large_image"`,
-		`name="twitter:image" content="https://17-0.top/assets/home-preview.png"`,
+		`name="twitter:image" content="https://17-0.top/assets/home-playboard.png"`,
 	} {
 		if !strings.Contains(w.Body.String(), tag) {
 			t.Errorf("missing %s", tag)
 		}
 	}
 	img := httptest.NewRecorder()
-	mux.ServeHTTP(img, httptest.NewRequest("GET", "/assets/home-preview.png", nil))
+	mux.ServeHTTP(img, httptest.NewRequest("GET", "/assets/home-playboard.png", nil))
 	if img.Code != 200 || img.Header().Get("Content-Type") != "image/png" {
 		t.Fatalf("image response: %d %s", img.Code, img.Header().Get("Content-Type"))
 	}
