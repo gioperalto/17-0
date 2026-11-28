@@ -28,12 +28,12 @@ func (api *gameAPI) franchiseRatings(key catalog.TeamKey) *gameFranchiseRatings 
 	if !ok {
 		return nil
 	}
-	overall, ok := draft.FranchiseOverall(input.ownership, talent, input.coaching)
+	scores, ok := draft.FranchiseRatingsForDisplay(input.ownership, talent, input.coaching)
 	if !ok {
 		return nil
 	}
 	return &gameFranchiseRatings{
-		Overall: draft.FranchiseOverallDisplay(overall), Ownership: input.ownership, Talent: talent, Coaching: input.coaching,
+		Overall: scores.Overall, Ownership: scores.Ownership, Talent: scores.Talent, Coaching: scores.Coaching,
 		OwnershipEstimated: input.ownershipEstimated, CoachingEstimated: input.coachingEstimated,
 	}
 }

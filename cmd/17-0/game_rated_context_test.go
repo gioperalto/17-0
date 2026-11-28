@@ -53,9 +53,10 @@ func TestRatedContextStartup(t *testing.T) {
 					t.Fatalf("ratings missing: %v", err)
 				}
 				inputs := row.RatingInputs
-				if got.Ownership != inputs.Ownership || got.Coaching != inputs.Coaching || got.Talent != 80 ||
+				want, ok := draft.FranchiseRatingsForDisplay(inputs.Ownership, 80, inputs.Coaching)
+				if !ok || math.Abs(got.Ownership-want.Ownership) > 1e-9 || math.Abs(got.Coaching-want.Coaching) > 1e-9 || math.Abs(got.Talent-want.Talent) > 1e-9 ||
 					got.OwnershipEstimated != inputs.OwnershipEstimated || got.CoachingEstimated != inputs.CoachingEstimated ||
-					math.Abs(got.Overall-draft.FranchiseOverallDisplay((20*inputs.Ownership+35*80+45*inputs.Coaching)/100)) > 1e-9 {
+					math.Abs(got.Overall-(20*got.Ownership+35*got.Talent+45*got.Coaching)/100) > 1e-9 {
 					t.Fatalf("wrong ratings for %+v: %+v", pair, got)
 				}
 			}

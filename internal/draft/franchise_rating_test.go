@@ -29,13 +29,17 @@ func TestFranchiseOverallRejectsInvalidComponent(t *testing.T) {
 	}
 }
 
-func TestFranchiseOverallDisplayScale(t *testing.T) {
-	for _, tc := range []struct{ raw, want float64 }{
-		{0, 45}, {36, 45}, {37, 45}, {57.75, 72.5}, {78.5, 100}, {82, 100}, {100, 100},
+func TestFranchiseDisplayScale(t *testing.T) {
+	for _, tc := range []struct{ owner, talent, coach, want float64 }{
+		{0, 0, 0, 45}, {30, 50, 32, 45}, {52.5, 67.25, 53.5, 72.5}, {75, 84.5, 75, 100}, {100, 100, 100, 100},
 	} {
-		if got := FranchiseOverallDisplay(tc.raw); got != tc.want {
-			t.Errorf("raw %v: got %v, want %v", tc.raw, got, tc.want)
+		want := FranchiseDisplayScores{tc.want, tc.want, tc.want, tc.want}
+		if got, ok := FranchiseRatingsForDisplay(tc.owner, tc.talent, tc.coach); !ok || got != want {
+			t.Errorf("%+v: got %+v, %t, want %+v", tc, got, ok, want)
 		}
+	}
+	if _, ok := FranchiseRatingsForDisplay(50, math.NaN(), 50); ok {
+		t.Fatal("accepted invalid component")
 	}
 }
 

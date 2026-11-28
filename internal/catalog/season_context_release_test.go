@@ -87,8 +87,9 @@ func auditReleaseSeasonContext(t *testing.T, path, contextPin string, rated bool
 				t.Fatalf("invalid Overall for %+v: %v, %t", key, overall, ok)
 			}
 			overallCount++
-			shown := draft.FranchiseOverallDisplay(overall)
-			if !(shown >= 45 && shown <= 100) {
+			display, ok := draft.FranchiseRatingsForDisplay(inputs.Ownership, talent, inputs.Coaching)
+			shown := display.Overall
+			if !ok || !(shown >= 45 && shown <= 100) {
 				t.Fatalf("displayed Overall out of bounds for %+v: %v", key, shown)
 			}
 			overallScores = append(overallScores, shown)

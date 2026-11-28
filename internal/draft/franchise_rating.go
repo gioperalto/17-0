@@ -11,12 +11,27 @@ func FranchiseOverall(ownership, talent, coaching float64) (float64, bool) {
 	return (20*ownership + 35*talent + 45*coaching) / 100, true
 }
 
-// FranchiseOverallDisplay maps the validated blend to the presentation scale.
-// Fixed anchors keep scores stable across catalog updates: 37 is near the
-// shipped pool's minimum and 78.5 near its 99th percentile. Do not use for odds.
-func FranchiseOverallDisplay(raw float64) float64 {
-	const floor, ceiling = 37.0, 78.5
-	return 45 + 55*min(1, max(0, (raw-floor)/(ceiling-floor)))
+type FranchiseDisplayScores struct {
+	Overall, Ownership, Talent, Coaching float64
+}
+
+// FranchiseRatingsForDisplay scales each valid component before blending, so
+// Overall uses the same numbers the player sees. Fixed anchors are calibrated
+// against the bundled history. These scores must not be used as model inputs.
+func FranchiseRatingsForDisplay(ownership, talent, coaching float64) (FranchiseDisplayScores, bool) {
+	if !validFranchiseScore(ownership) || !validFranchiseScore(talent) || !validFranchiseScore(coaching) {
+		return FranchiseDisplayScores{}, false
+	}
+	scale := func(raw, low, high float64) float64 {
+		return 45 + 55*min(1, max(0, (raw-low)/(high-low)))
+	}
+	scores := FranchiseDisplayScores{
+		Ownership: scale(ownership, 30, 75),
+		Talent:    scale(talent, 50, 84.5),
+		Coaching:  scale(coaching, 32, 75),
+	}
+	scores.Overall, _ = FranchiseOverall(scores.Ownership, scores.Talent, scores.Coaching)
+	return scores, true
 }
 
 // FranchiseTalent averages a historical team's seven distinct rated players,

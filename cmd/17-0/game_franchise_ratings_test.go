@@ -61,15 +61,14 @@ func TestFranchiseRatingsDisclosure(t *testing.T) {
 				if err := json.Unmarshal(v["franchise_ratings"], &got); err != nil {
 					t.Fatal(err)
 				}
-				want := gameFranchiseRatings{Overall: 45 + 55*(28.0/41.5), Ownership: 50, Talent: 80, Coaching: 60, OwnershipEstimated: true}
+				want := gameFranchiseRatings{Ownership: 45 + 55*(20.0/45), Talent: 45 + 55*(30.0/34.5), Coaching: 45 + 55*(28.0/43), OwnershipEstimated: true}
 				if pair.Season == 2003 {
-					want.Overall, want.Coaching = 45+55*(37.0/41.5), 80
+					want.Coaching = 100
 				}
-				if math.Abs(got.Overall-want.Overall) > 1e-9 {
-					t.Fatalf("Overall for %+v: got %v, want %v", pair, got.Overall, want.Overall)
-				}
-				got.Overall = want.Overall
-				if got != want {
+				want.Overall = (20*want.Ownership + 35*want.Talent + 45*want.Coaching) / 100
+				if math.Abs(got.Overall-want.Overall) > 1e-9 || math.Abs(got.Ownership-want.Ownership) > 1e-9 ||
+					math.Abs(got.Talent-want.Talent) > 1e-9 || math.Abs(got.Coaching-want.Coaching) > 1e-9 ||
+					got.OwnershipEstimated != want.OwnershipEstimated || got.CoachingEstimated != want.CoachingEstimated {
 					t.Fatalf("ratings for %+v: got %+v, want %+v", pair, got, want)
 				}
 			}
