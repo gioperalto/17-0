@@ -264,12 +264,26 @@ byID("copy-result").addEventListener("click", async () => {
   }
 });
 
+function renderDivision(division) {
+  const row = byID("franchise-division");
+  row.replaceChildren();
+  row.hidden = !division?.name;
+  if (row.hidden) return;
+  const band = {easy: ["Easy", "light-green"], balanced: ["Balanced", "yellow"], hard: ["Hard", "red"]};
+  const tier = Object.hasOwn(band, division.difficulty) ? band[division.difficulty] : null;
+  const chip = el("span", tier ? `${division.name} · ${tier[0]}` : division.name,
+    `score-chip${tier ? ` tone-${tier[1]}` : ""}`);
+  if (tier) chip.title = "Based on this franchise’s three historical division rivals. You face each twice.";
+  row.append(chip);
+}
+
 function render(pickedSlot) {
   setup.hidden = view !== null;
   byID("welcome").hidden = setup.hidden;
   board.hidden = view === null;
   viewResults.hidden = !completedResults(view);
   renderFranchiseHistory();
+  renderDivision(view?.division);
   byID("injury-key").hidden = view?.mode !== "standard";
   if (!view) {
     roster.replaceChildren();

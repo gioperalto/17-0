@@ -36,6 +36,7 @@ One minor milestone per commit on `main`; push each independently to `origin/mai
 - [x] **M26 – Prioritized season ingress.** Private Redis orders opaque work IDs, while a single local worker generates seasons and stories. Exact rank/total snapshots, bounded FIFO aging, signed retries, and synchronous fallback are tested separately from hosted activation.
 - [x] **M27 – Full results styling.** Keep the projected record compact until **See results** opens a wider season report. Standard uses green, white, and gold; Pro retains a distinct dark, warm palette. A responsive recap, roster, and chronological game cards preserve the existing record, injury notes, and share controls.
 - [x] **M30 – Franchise leadership refresh.** All 768 franchise-seasons have verified leadership profiles. Named personnel spans cover 12,393 of 12,446 played sides; the other 53 have sourced transition or shared-duty notes. Show game-ratings context once without per-score estimate labels.
+- [x] **M32 – Division difficulty chip.** Show the franchise division and color-coded rival strength, using the same six historical matchups that already affect season odds. Pro reveals the difficulty after the final pick.
 
 ## Confirmed decisions
 

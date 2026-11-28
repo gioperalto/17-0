@@ -171,6 +171,7 @@ type gameResponse struct {
 	Mode             string                  `json:"mode"`
 	Token            string                  `json:"token"`
 	Franchise        gamePair                `json:"franchise"`
+	Division         *gameDivision           `json:"division,omitempty"`
 	Draw             *gamePair               `json:"draw"`
 	Roster           []gameSlot              `json:"roster"`
 	Complete         bool                    `json:"complete"`
@@ -220,6 +221,7 @@ func (api *gameAPI) view(s gameState) (gameResponse, error) {
 		p := pair(d.Draw)
 		v.Draw = &p
 	}
+	v.Division = api.division(d.Franchise, s.Mode == "standard" || v.Complete)
 	if s.Mode == "standard" || v.Complete {
 		if api.seasonContext != nil {
 			if row, ok := api.seasonContext.Lookup(d.Franchise); ok {

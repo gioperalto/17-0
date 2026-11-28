@@ -254,3 +254,5 @@ main.shell { padding-block: 1.5rem 3rem; }
 .injury-low { color: #155531; background: #82d5a3; }
 .injury-moderate { color: #635000; background: #f3d56c; }
 .injury-high { color: #861a24; background: #f7a5ab; }
+
+#franchise-division { margin-block: .35rem .55rem; }
