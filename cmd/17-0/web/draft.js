@@ -116,7 +116,7 @@ function playerDetails(container, player, heading, draw) {
   else score.textContent = "Not scored";
   const risk = player.injury_risk;
   if (view?.mode === "standard" && ["low", "moderate", "high"].includes(risk)) {
-    const label = `Simulated injury risk: ${risk}`;
+    const label = `Injury risk: ${risk}`;
     const icon = el("span", "", `injury-bandage injury-${risk}`);
     icon.setAttribute("role", "img");
     icon.setAttribute("aria-label", label);

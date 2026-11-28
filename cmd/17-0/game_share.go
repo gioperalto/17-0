@@ -137,7 +137,7 @@ func registerShare(mux *http.ServeMux, origin string) {
 			grade, _ := resultGrade(wins)
 			data := struct{ Title, Description, URL, Image, Path string }{
 				fmt.Sprintf("%d–%d · Grade %s · %s", wins, simulation.Games-wins, grade, modeLabel(mode)),
-				"A fictional season from the 17–0 historical football draft.", origin + path, origin + path + "/card.png", path,
+				"A season scorecard from the 17–0 historical football draft.", origin + path, origin + path + "/card.png", path,
 			}
 			var buf bytes.Buffer
 			if err := sharePage.Execute(&buf, data); err != nil {

@@ -57,7 +57,7 @@ func makeSharePNG(mode string, wins int) ([]byte, error) {
 	text(829, 204, 6, "GRADE", accent)
 	grade, _ := resultGrade(wins)
 	text(829, 291, 22, grade, ink)
-	text(82, 530, 5, "SIMULATED FOOTBALL SEASON", accent)
+	text(82, 530, 5, "HISTORICAL FOOTBALL DRAFT", accent)
 	var out bytes.Buffer
 	err := (&png.Encoder{CompressionLevel: png.BestSpeed}).Encode(&out, img)
 	return out.Bytes(), err

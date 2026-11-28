@@ -10,10 +10,10 @@ import (
 func Recap(season Season, playerNames map[string]string) string {
 	var story []string
 	if season.FirstLoss == 0 {
-		story = append(story, fmt.Sprintf("Fictional simulation: a perfect %d–%d season. The roster won all 17 games.", season.Wins, season.Losses))
+		story = append(story, fmt.Sprintf("A perfect %d–%d season.", season.Wins, season.Losses))
 	} else {
 		first := season.Games[season.FirstLoss-1]
-		story = append(story, fmt.Sprintf("Fictional simulation: finished %d–%d. The first loss came in Game %d after entering %d–%d.",
+		story = append(story, fmt.Sprintf("You finished %d–%d. The first loss came in Game %d after entering %d–%d.",
 			season.Wins, season.Losses, season.FirstLoss, first.EnteringWins, first.EnteringLosses))
 		start, end := longestStreak(season.Games)
 		if end > start {
@@ -44,7 +44,7 @@ func Recap(season Season, playerNames map[string]string) string {
 			if last > i {
 				span = fmt.Sprintf("Games %d–%d", i+1, last+1)
 			}
-			text := fmt.Sprintf("%s missed %s with a simulated injury", name(id), span)
+			text := fmt.Sprintf("%s missed %s with an injury", name(id), span)
 			if last+1 < Games {
 				text += fmt.Sprintf(" and was available again in Game %d", last+2)
 			} else {
@@ -59,9 +59,7 @@ func Recap(season Season, playerNames map[string]string) string {
 	if len(spans) > 0 {
 		story = append(story, strings.Join(spans, " "))
 		if len(flips) > 0 {
-			story = append(story, "The model tested each absence individually, using the same game draw and keeping all other absences unchanged. "+strings.Join(flips, " "))
-		} else if season.Losses > 0 {
-			story = append(story, "No individual return would have flipped a loss when tested with the same game draw and all other absences unchanged.")
+			story = append(story, strings.Join(flips, " "))
 		}
 	}
 	return strings.Join(story, "\n\n")
