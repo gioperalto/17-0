@@ -212,3 +212,19 @@ test('reduced motion keeps the perfect season label without confetti', () => {
   assert.equal(ui.get('perfect-season').hidden, false);
   assert.equal(ui.get('results-confetti').children.length, 0);
 });
+
+
+test('franchise leadership lists people and titles without week or game counts', () => {
+  const ui = board();
+  ui({mode: 'standard', leadership: {
+    owners: [{name: 'Owner', first_week: 1, last_week: 17, games: 16}],
+    personnel: [{name: '', first_week: 13, last_week: 17, games: 5}],
+    personnel_notes: [{first_week: 13, last_week: 17, games: 5, label: 'Shared duties', detail: 'Staff shared roster decisions.'}],
+    coaches: [{name: 'Coach', interim: true, first_week: 17, last_week: 17, games: 1}],
+  }});
+  const text = ui.get('franchise-leadership-roles').textContent;
+  assert.match(text, /Owner.*Shared duties.*Staff shared roster decisions.*Coach.*Interim head coach/);
+  assert.doesNotMatch(text, /Weeks? \d|\d+ games?/i);
+  const html = fs.readFileSync(`${__dirname}/web/index.html`, 'utf8');
+  assert.match(html, /id="franchise-leadership-title"[^>]*>Leadership<\/h3>/);
+});
