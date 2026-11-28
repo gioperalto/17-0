@@ -47,7 +47,8 @@ main.shell { padding-block: 1.5rem 3rem; }
 .rule, .stats, #reset-note, .slot-note { color: var(--muted); }
 .rule { margin-bottom: .35rem; }
 .controls { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: auto; }
-#franchise-score { font-weight: 700; font-variant-numeric: tabular-nums; }
+#franchise-ratings { font-variant-numeric: tabular-nums; }
+#franchise-ratings li:first-child { font-weight: 700; }
 #franchise-leadership { margin-top: .5rem; padding-top: .75rem; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 #franchise-leadership h4 { margin-top: .55rem; color: var(--muted); font-size: .85rem; font-weight: 700; }
 #franchise-leadership li + li { margin-top: .25rem; }

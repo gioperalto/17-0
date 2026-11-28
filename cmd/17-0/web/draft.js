@@ -66,10 +66,19 @@ function renderFranchiseHistory() {
     }
   }
 
-  const score = disclosed ? view.franchise_score : null;
-  const scoreLine = byID("franchise-score");
-  scoreLine.hidden = !Number.isFinite(score) || score < 0 || score > 100;
-  scoreLine.textContent = scoreLine.hidden ? "" : `Overall: ${number.format(score)} / 100`;
+  const ratings = disclosed ? view.franchise_ratings : null;
+  const scores = byID("franchise-ratings");
+  const fields = [["overall", "Overall"], ["ownership", "Ownership"], ["talent", "Talent"], ["coaching", "Coaching"]];
+  scores.replaceChildren();
+  scores.hidden = !ratings || !fields.every(([key]) => Number.isFinite(ratings[key]) && ratings[key] >= 0 && ratings[key] <= 100);
+  if (scores.hidden) return;
+  const ownershipEstimated = ratings.ownership_estimated === true;
+  const coachingEstimated = ratings.coaching_estimated === true;
+  for (const [key, label] of fields) {
+    const estimate = (key === "overall" && (ownershipEstimated || coachingEstimated)) ||
+      (key === "ownership" && ownershipEstimated) || (key === "coaching" && coachingEstimated);
+    scores.append(el("li", `${label}: ${number.format(ratings[key])} / 100${estimate ? " (estimate)" : ""}`));
+  }
 }
 
 function playerDetails(container, player, heading, draw) {
