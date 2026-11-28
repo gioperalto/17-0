@@ -29,7 +29,7 @@ One minor milestone per commit on `main`; push each independently to `origin/mai
 - [x] **M19 – Draft UI.** Same-origin mobile-first Bulma Draft Room with Standard/Pro, grouped rerolls, and upfront Franchise warning. Verified seven-pick flows, keyboard focus, and responsive layout locally. Post-push smoke target: [existing Railway endpoint](https://17-0-production-3fa30efe.up.railway.app/).
 - [ ] **M20 – Results.** Generate 17 played games with home-and-away games against each historical division rival and difficulty based on opponents. Show rating, record, and an injury-aware recap consistent with the simulated game log.
 - [ ] **M21 – X sharing.** Include record and rating in the prefilled composer and copy fallback without automatic posting or persisted results.
-- [ ] **M22 – Release QA and performance.** Test keyboard/mobile/full draft flows and measure startup, response latency and catalog memory against recorded budgets.
+- [ ] **M22 – Release QA and performance.** GitHub Actions checks draft JavaScript syntax and runs the Node renderer regressions alongside the Go suite. Full release QA and performance sign-off remain open.
 - [x] **M23 – Railway packaging.** Built Linux AMD64 and ARM64 images with a pinned catalog seed; verified empty-volume startup, unchanged restart, failure readiness, and corrupt-snapshot recovery in local Docker. Hosted staging remains M24.
 - [ ] **M24 – Railway staging.** After Railway target/cost approval, validate volume retention through redeploy, rollback, and share behavior.
 - [ ] **M25 – Production launch.** After launch approval, deploy, verify the public URL and seven-pick flow, and publish catalog refresh/recovery instructions.
