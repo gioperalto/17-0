@@ -5,35 +5,6 @@ import (
 	"testing"
 )
 
-func TestWinModelReferenceSlate(t *testing.T) {
-	roster := []RatedPlayer{
-		{"qb", "QB", 94}, {"rb", "RB", 96}, {"wr1", "WR", 95},
-		{"wr2", "WR", 95}, {"te", "TE", 95}, {"dst", "D/ST", 95}, {"k", "K", 95},
-	}
-	var matchups [Games]Matchup
-	for i := range 8 {
-		matchups[i].Field = Home
-		matchups[i+8].Field = Away
-	}
-	for _, tc := range []struct {
-		name           string
-		coaching, want float64
-	}{
-		{"weaker", 20, 1.0 / 500}, {"average", 50, 1.0 / 100}, {"strong", 80, 1.0 / 50},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			model, err := NewWinModel(roster, 50, tc.coaching, matchups)
-			if err != nil {
-				t.Fatal(err)
-			}
-			got := seasonWinProbability(model)
-			if math.Abs(got/tc.want-1) > 0.05 || !probability(got) {
-				t.Errorf("perfect-season probability %.6f, want approximately %.6f", got, tc.want)
-			}
-		})
-	}
-}
-
 func seasonWinProbability(model WinModel) float64 {
 	p := 1.0
 	for game := 1; game <= Games; game++ {

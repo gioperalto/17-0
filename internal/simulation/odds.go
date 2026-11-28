@@ -50,10 +50,9 @@ func NewWinModel(roster []RatedPlayer, ownership, coaching float64, matchups [Ga
 		sum += player.Rating
 		penaltyByID[player.ID] = penalty
 	}
-	// Provisional: ownership acts only through coaching, moving it by up to
-	// 10 effective points in either direction. Don't clamp the effective value:
-	// that would erase ownership's influence at the coaching endpoints.
-	effectiveCoaching := coaching + 0.20*(ownership-50)
+	// Ownership acts through the organization: coaching gets five times its weight.
+	// Equal inputs land on their common score, including the three anchors.
+	effectiveCoaching := (coaching + 0.20*ownership) / 1.20
 	coachingLogOdds := EliteAverageCoachingLogOdds
 	if effectiveCoaching < 50 {
 		coachingLogOdds += (effectiveCoaching - 50) / 30 * (EliteAverageCoachingLogOdds - EliteWeakerCoachingLogOdds)

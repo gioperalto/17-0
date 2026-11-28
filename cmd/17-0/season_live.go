@@ -53,7 +53,7 @@ func playableSeasonRunner(index *catalog.Index, contexts *catalog.SeasonContextI
 			roster[i] = simulation.RatedPlayer{ID: p.ID, Role: slot.role, Rating: *p.Rating}
 			availability[i] = simulation.AvailabilityPlayer{ID: p.ID, Role: slot.role, InjuryWeeks: severe, ReportedWeeks: known}
 		}
-		model, err := simulation.NewWinModel(roster[:], context.RatingInputs.Ownership, context.RatingInputs.Coaching, matchups)
+		model, err := simulation.NewSeasonWinModel(roster[:], context.RatingInputs.Ownership, context.RatingInputs.Coaching, matchups)
 		if err != nil {
 			return simulation.Season{}, err
 		}
@@ -61,7 +61,7 @@ func playableSeasonRunner(index *catalog.Index, contexts *catalog.SeasonContextI
 		if err != nil {
 			return simulation.Season{}, err
 		}
-		season, err := simulation.Simulate(simulation.OutcomeDraws(seed), absences, model)
+		season, err := simulation.SimulateSeason(simulation.OutcomeDraws(seed), absences, model)
 		if err != nil {
 			return simulation.Season{}, err
 		}

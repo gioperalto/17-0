@@ -18,20 +18,33 @@ func Simulate(draws [Games]float64, absences []Absence, winChance WinModel) (Sea
 	if winChance == nil {
 		return Season{}, fmt.Errorf("missing win probability model")
 	}
+	return SimulateSeason(draws, absences, func(game, _ int, absent []string) float64 {
+		return winChance(game, absent)
+	})
+}
+
+// SimulateSeason evaluates the slate in order so that odds can depend on the
+// actual entering record, including in individual recovery counterfactuals.
+func SimulateSeason(draws [Games]float64, absences []Absence, winChance SeasonWinModel) (Season, error) {
+	if winChance == nil {
+		return Season{}, fmt.Errorf("missing win probability model")
+	}
 	timeline, err := BuildAvailability(absences)
 	if err != nil {
 		return Season{}, err
 	}
-	var inputs [Games]GameInput
+	var season Season
 	for i, absent := range timeline {
-		input := GameInput{Draw: draws[i], WinChance: winChance(i+1, slices.Clone(absent))}
+		input := GameInput{Draw: draws[i], WinChance: winChance(i+1, season.Losses, slices.Clone(absent))}
 		for j, player := range absent {
 			others := make([]string, 0, len(absent)-1)
 			others = append(others, absent[:j]...)
 			others = append(others, absent[j+1:]...)
-			input.Recovery = append(input.Recovery, Recovery{PlayerID: player, WinChance: winChance(i+1, others)})
+			input.Recovery = append(input.Recovery, Recovery{PlayerID: player, WinChance: winChance(i+1, season.Losses, others)})
 		}
-		inputs[i] = input
+		if err := season.applyGame(i, input); err != nil {
+			return Season{}, err
+		}
 	}
-	return Replay(inputs)
+	return season, nil
 }

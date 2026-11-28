@@ -38,32 +38,39 @@ type Season struct {
 func Replay(inputs [Games]GameInput) (Season, error) {
 	var season Season
 	for i, input := range inputs {
-		if !probability(input.WinChance) || !(input.Draw >= 0 && input.Draw < 1) {
-			return Season{}, fmt.Errorf("game %d: invalid win chance or draw", i+1)
+		if err := season.applyGame(i, input); err != nil {
+			return Season{}, err
 		}
-		game := GameResult{EnteringWins: season.Wins, EnteringLosses: season.Losses, Won: input.Draw < input.WinChance}
-		seen := make(map[string]bool, len(input.Recovery))
-		for _, recovery := range input.Recovery {
-			if recovery.PlayerID == "" || seen[recovery.PlayerID] || !probability(recovery.WinChance) || recovery.WinChance < input.WinChance {
-				return Season{}, fmt.Errorf("game %d: invalid individual recovery", i+1)
-			}
-			seen[recovery.PlayerID] = true
-			game.Absent = append(game.Absent, recovery.PlayerID)
-			if !game.Won && input.Draw < recovery.WinChance {
-				game.CostWin = append(game.CostWin, recovery.PlayerID)
-			}
-		}
-		if game.Won {
-			season.Wins++
-		} else {
-			season.Losses++
-			if season.FirstLoss == 0 {
-				season.FirstLoss = i + 1
-			}
-		}
-		season.Games[i] = game
 	}
 	return season, nil
+}
+
+func (season *Season) applyGame(i int, input GameInput) error {
+	if !probability(input.WinChance) || !(input.Draw >= 0 && input.Draw < 1) {
+		return fmt.Errorf("game %d: invalid win chance or draw", i+1)
+	}
+	game := GameResult{EnteringWins: season.Wins, EnteringLosses: season.Losses, Won: input.Draw < input.WinChance}
+	seen := make(map[string]bool, len(input.Recovery))
+	for _, recovery := range input.Recovery {
+		if recovery.PlayerID == "" || seen[recovery.PlayerID] || !probability(recovery.WinChance) || recovery.WinChance < input.WinChance {
+			return fmt.Errorf("game %d: invalid individual recovery", i+1)
+		}
+		seen[recovery.PlayerID] = true
+		game.Absent = append(game.Absent, recovery.PlayerID)
+		if !game.Won && input.Draw < recovery.WinChance {
+			game.CostWin = append(game.CostWin, recovery.PlayerID)
+		}
+	}
+	if game.Won {
+		season.Wins++
+	} else {
+		season.Losses++
+		if season.FirstLoss == 0 {
+			season.FirstLoss = i + 1
+		}
+	}
+	season.Games[i] = game
+	return nil
 }
 
 func probability(p float64) bool { return p >= 0 && p <= 1 }
