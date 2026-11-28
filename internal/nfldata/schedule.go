@@ -11,12 +11,12 @@ import (
 // TeamIdentity separates a stable franchise key from its season-specific name.
 type TeamIdentity struct{ Franchise, Name string }
 
+// teamNames holds the current names, keyed by stable franchise code.
 var teamNames = map[string]string{
 	"ARI": "Arizona Cardinals", "ATL": "Atlanta Falcons", "BAL": "Baltimore Ravens", "BUF": "Buffalo Bills", "CAR": "Carolina Panthers", "CHI": "Chicago Bears", "CIN": "Cincinnati Bengals", "CLE": "Cleveland Browns", "DAL": "Dallas Cowboys", "DEN": "Denver Broncos", "DET": "Detroit Lions", "GB": "Green Bay Packers", "HOU": "Houston Texans", "IND": "Indianapolis Colts", "JAX": "Jacksonville Jaguars", "KC": "Kansas City Chiefs", "LA": "Los Angeles Rams", "LAC": "Los Angeles Chargers", "LV": "Las Vegas Raiders", "MIA": "Miami Dolphins", "MIN": "Minnesota Vikings", "NE": "New England Patriots", "NO": "New Orleans Saints", "NYG": "New York Giants", "NYJ": "New York Jets", "PHI": "Philadelphia Eagles", "PIT": "Pittsburgh Steelers", "SEA": "Seattle Seahawks", "SF": "San Francisco 49ers", "TB": "Tampa Bay Buccaneers", "TEN": "Tennessee Titans", "WAS": "Washington Commanders",
 }
 
-// ResolveTeam accepts both historical and retroactively standardized codes.
-func ResolveTeam(season int, code string) (TeamIdentity, error) {
+func canonicalTeamCode(code string) string {
 	key := strings.ToUpper(strings.TrimSpace(code))
 	switch key {
 	case "STL", "LAR":
@@ -30,6 +30,21 @@ func ResolveTeam(season int, code string) (TeamIdentity, error) {
 	case "JAC":
 		key = "JAX"
 	}
+	return key
+}
+
+// FranchiseDisplayName returns the current club name for a recognized code or
+// alias, regardless of season. Unknown codes are returned as-is for display.
+func FranchiseDisplayName(code string) string {
+	if name, ok := teamNames[canonicalTeamCode(code)]; ok {
+		return name
+	}
+	return code
+}
+
+// ResolveTeam accepts both historical and retroactively standardized codes.
+func ResolveTeam(season int, code string) (TeamIdentity, error) {
+	key := canonicalTeamCode(code)
 	name, ok := teamNames[key]
 	if !ok || season < 2000 || (key == "HOU" && season < 2002) {
 		return TeamIdentity{}, fmt.Errorf("unknown team %q for season %d", code, season)

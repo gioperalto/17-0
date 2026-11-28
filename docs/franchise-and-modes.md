@@ -7,6 +7,7 @@
 - **Standard:** Before locking a slot, show team-year candidate previews such as notable players, historical averages, and ratings. **Pro:** Before locking a slot, show only the current player draw's team and year. As soon as a pick succeeds and the slot locks, reveal that selected player and their stats. Keep all unpicked candidates out of the Pro response. Both modes auto-select the highest-ranked eligible player for the chosen slot and disallow duplicate players across eras.
 - Generate 17 played games, excluding the bye. Three divisional rivals play the user's team twice apiece, once home and once away; same-year opponent strength must affect game difficulty and the simulated record. Neither the draft draw nor the owner by themselves determine opponent strength.
 - Key historical identity by stable franchise and season; attach season-specific name, conference, division and sourced ownership context. Ownership is not assumed to be a gameplay modifier. Do not invent an owner when the record is incomplete.
+- Gameplay labels use the [NFL's current franchise names](https://www.nfl.com/teams), even for historical seasons. For example, the game displays Washington Commanders and Las Vegas Raiders; [Los Angeles Raiders was an earlier name](https://www.nfl.com/news/raiders-officially-announce-las-vegas-raiders-title-0ap3000001098555), not the current one. This changes labels only: season-specific names remain in the historical catalog, and franchise keys, historical years, and simulation inputs are unchanged.
 
 ## Scheduling default to approve
 

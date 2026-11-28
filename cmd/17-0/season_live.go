@@ -5,6 +5,7 @@ import (
 
 	"github.com/gioperalto/17-0/internal/catalog"
 	"github.com/gioperalto/17-0/internal/draft"
+	"github.com/gioperalto/17-0/internal/nfldata"
 	"github.com/gioperalto/17-0/internal/simulation"
 )
 
@@ -65,11 +66,8 @@ func playableSeasonRunner(index *catalog.Index, contexts *catalog.SeasonContextI
 			return simulation.Season{}, err
 		}
 		for i, opponent := range inputs.Games {
-			name := index.TeamName(catalog.TeamKey{Franchise: opponent.Opponent, Season: inputs.Franchise.Season})
-			if name == "" {
-				name = opponent.Opponent
-			}
-			season.Games[i].Opponent, season.Games[i].Venue = name, venues[i]
+			season.Games[i].Opponent = nfldata.FranchiseDisplayName(opponent.Opponent)
+			season.Games[i].Venue = venues[i]
 		}
 		return season, nil
 	}

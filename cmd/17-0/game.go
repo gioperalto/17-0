@@ -18,6 +18,7 @@ import (
 
 	"github.com/gioperalto/17-0/internal/catalog"
 	"github.com/gioperalto/17-0/internal/draft"
+	"github.com/gioperalto/17-0/internal/nfldata"
 	"github.com/gioperalto/17-0/internal/simulation"
 )
 
@@ -110,8 +111,8 @@ type gamePair struct {
 	Name      string `json:"name"`
 }
 
-func (api *gameAPI) pair(k catalog.TeamKey) gamePair {
-	return gamePair{k.Franchise, k.Season, api.index.TeamName(k)}
+func pair(k catalog.TeamKey) gamePair {
+	return gamePair{k.Franchise, k.Season, nfldata.FranchiseDisplayName(k.Franchise)}
 }
 
 type gamePlayer struct {
@@ -127,7 +128,13 @@ type gamePlayer struct {
 }
 
 func player(c catalog.Candidate) gamePlayer {
-	return gamePlayer{c.ID, c.Name, c.Games, c.Average, c.Floor, c.Ceiling, c.Rating, c.OverallRank, c.Fallback}
+	name := c.Name
+	// Catalog validation reserves this prefix for team defenses. Don't rewrite
+	// the names of individual players.
+	if franchise, ok := strings.CutPrefix(c.ID, "D/ST:"); ok {
+		name = nfldata.FranchiseDisplayName(franchise) + " D/ST"
+	}
+	return gamePlayer{c.ID, name, c.Games, c.Average, c.Floor, c.Ceiling, c.Rating, c.OverallRank, c.Fallback}
 }
 
 type gamePick struct {
@@ -182,7 +189,7 @@ var gameControls = map[string]draft.RerollControl{
 func (api *gameAPI) view(s gameState) (gameResponse, error) {
 	token, err := api.seal(s)
 	d := s.State
-	v := gameResponse{Mode: s.Mode, Token: token, Franchise: api.pair(d.Franchise), Complete: d.Complete(), FranchiseLocked: d.FranchiseLocked(), Rerolls: make(map[string]bool, len(gameControls))}
+	v := gameResponse{Mode: s.Mode, Token: token, Franchise: pair(d.Franchise), Complete: d.Complete(), FranchiseLocked: d.FranchiseLocked(), Rerolls: make(map[string]bool, len(gameControls))}
 	if err != nil {
 		return v, err
 	}
@@ -190,7 +197,7 @@ func (api *gameAPI) view(s gameState) (gameResponse, error) {
 		v.Rerolls[name] = d.Rerolls.Used(control)
 	}
 	if !v.Complete {
-		p := api.pair(d.Draw)
+		p := pair(d.Draw)
 		v.Draw = &p
 	}
 	if s.Mode == "standard" || v.Complete {
@@ -213,7 +220,7 @@ func (api *gameAPI) view(s gameState) (gameResponse, error) {
 		if p := d.Roster[slot.slot]; p.ID != "" {
 			for _, c := range api.index.Candidates(p.Draw, slot.role) {
 				if c.ID == p.ID {
-					entry.Pick = &gamePick{api.pair(p.Draw), player(c)}
+					entry.Pick = &gamePick{pair(p.Draw), player(c)}
 					break
 				}
 			}
