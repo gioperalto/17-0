@@ -21,6 +21,33 @@ type AvailabilityPlayer struct {
 	ReportedWeeks int
 }
 
+// InjuryOnset gives the simulator's per-available-game injury chance.
+// The caller supplies validated evidence counts. Defense has no injury model.
+func InjuryOnset(player AvailabilityPlayer) (float64, bool) {
+	var onset float64
+	switch player.Role {
+	case "QB":
+		onset = .010
+	case "RB":
+		onset = .018
+	case "WR", "WR1", "WR2":
+		onset = .014
+	case "TE":
+		onset = .015
+	case "K":
+		onset = .006
+	default:
+		return 0, false
+	}
+	// Provisional game-design values, not NFL estimates. Ignore sparse
+	// reporting and shrink the positive signal with 16 prior weeks. A
+	// missing signal never discounts the role baseline.
+	if player.ReportedWeeks >= 4 {
+		onset += .05 * float64(player.InjuryWeeks) / (16 + float64(player.ReportedWeeks))
+	}
+	return onset, true
+}
+
 // GenerateAbsences produces fictional intervals ordered by first missed game,
 // then player ID. A healthy season returns no intervals. Draws are independent
 // of roster order, other players' draws, and the schedule and outcome streams.
@@ -36,28 +63,12 @@ func GenerateAbsences(seed [32]byte, roster []AvailabilityPlayer) ([]Absence, er
 		if player.ReportedWeeks < 0 || player.ReportedWeeks > Games || player.InjuryWeeks < 0 || player.InjuryWeeks > player.ReportedWeeks {
 			return nil, fmt.Errorf("invalid injury evidence counts for %q", player.ID)
 		}
-		var onset float64
-		switch player.Role {
-		case "QB":
-			onset = .010
-		case "RB":
-			onset = .018
-		case "WR", "WR1", "WR2":
-			onset = .014
-		case "TE":
-			onset = .015
-		case "K":
-			onset = .006
-		case "D/ST":
+		if player.Role == "D/ST" {
 			continue
-		default:
-			return nil, fmt.Errorf("invalid availability role %q for %q", player.Role, player.ID)
 		}
-		// Provisional game-design values, not NFL estimates. Ignore sparse
-		// reporting and shrink the positive signal with 16 prior weeks. A
-		// missing signal never discounts the role baseline.
-		if player.ReportedWeeks >= 4 {
-			onset += .05 * float64(player.InjuryWeeks) / (16 + float64(player.ReportedWeeks))
+		onset, ok := InjuryOnset(player)
+		if !ok {
+			return nil, fmt.Errorf("invalid availability role %q for %q", player.Role, player.ID)
 		}
 		for game := 1; game <= Games; {
 			if injuryDraw(seed, player.ID, game, onsetStream) >= onset {

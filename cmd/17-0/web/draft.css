@@ -219,3 +219,38 @@ main.shell { padding-block: 1.5rem 3rem; }
     to { transform: translateY(0) scale(1); }
   }
 }
+
+#injury-key {
+  margin-block-end: 1rem;
+  padding: .65rem .85rem;
+  border: 1px solid var(--line);
+  border-radius: .45rem;
+  background: var(--card);
+  font-size: .875rem;
+}
+#injury-key ul { display: flex; flex-wrap: wrap; gap: .2rem .9rem; margin: .2rem 0; }
+#injury-key li { display: flex; align-items: center; gap: .35rem; }
+#injury-key p { color: var(--muted); }
+.injury-bandage {
+  position: relative;
+  display: inline-block;
+  width: 1.3rem;
+  height: .72rem;
+  border: 1px solid currentColor;
+  border-radius: .35rem;
+  transform: rotate(-28deg);
+  vertical-align: middle;
+}
+.injury-bandage::before {
+  content: "";
+  position: absolute;
+  inset: 0 15%;
+  background-image: var(--risk-marks);
+}
+.injury-low { --risk-marks: radial-gradient(circle at 50%, currentColor 1px, transparent 1.3px); }
+.injury-moderate { --risk-marks: radial-gradient(circle at 30%, currentColor 1px, transparent 1.3px), radial-gradient(circle at 70%, currentColor 1px, transparent 1.3px); }
+.injury-high { --risk-marks: radial-gradient(circle at 10%, currentColor 1px, transparent 1.3px), radial-gradient(circle at 50%, currentColor 1px, transparent 1.3px), radial-gradient(circle at 90%, currentColor 1px, transparent 1.3px); }
+.stats .injury-bandage { margin-inline-start: .55rem; }
+.injury-low { color: #155531; background: #82d5a3; }
+.injury-moderate { color: #635000; background: #f3d56c; }
+.injury-high { color: #861a24; background: #f7a5ab; }

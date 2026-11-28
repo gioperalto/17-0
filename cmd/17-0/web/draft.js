@@ -108,6 +108,15 @@ function playerDetails(container, player, heading, draw) {
   const score = el("p", "", "stats");
   if (validScore(player.rating)) score.append(scoreChip(player.rating));
   else score.textContent = "Not scored";
+  const risk = player.injury_risk;
+  if (view?.mode === "standard" && ["low", "moderate", "high"].includes(risk)) {
+    const label = `Simulated injury risk: ${risk}`;
+    const icon = el("span", "", `injury-bandage injury-${risk}`);
+    icon.setAttribute("role", "img");
+    icon.setAttribute("aria-label", label);
+    icon.title = label;
+    score.append(icon);
+  }
   container.append(score);
 }
 
@@ -255,6 +264,7 @@ function render(pickedSlot) {
   board.hidden = view === null;
   viewResults.hidden = !completedResults(view);
   renderFranchiseHistory();
+  byID("injury-key").hidden = view?.mode !== "standard";
   if (!view) {
     roster.replaceChildren();
     return;

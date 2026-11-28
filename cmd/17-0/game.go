@@ -116,25 +116,45 @@ func pair(k catalog.TeamKey) gamePair {
 }
 
 type gamePlayer struct {
-	ID       string   `json:"id"`
-	Name     string   `json:"name"`
-	Games    int      `json:"games"`
-	Average  float64  `json:"average"`
-	Floor    float64  `json:"floor"`
-	Ceiling  float64  `json:"ceiling"`
-	Rating   *float64 `json:"rating,omitempty"`
-	Rank     int      `json:"rank,omitempty"`
-	Fallback bool     `json:"fallback,omitempty"`
+	ID         string   `json:"id"`
+	Name       string   `json:"name"`
+	Games      int      `json:"games"`
+	Average    float64  `json:"average"`
+	Floor      float64  `json:"floor"`
+	Ceiling    float64  `json:"ceiling"`
+	Rating     *float64 `json:"rating,omitempty"`
+	Rank       int      `json:"rank,omitempty"`
+	Fallback   bool     `json:"fallback,omitempty"`
+	InjuryRisk string   `json:"injury_risk,omitempty"`
 }
 
-func player(c catalog.Candidate) gamePlayer {
+func player(c catalog.Candidate, role string, standard bool) gamePlayer {
 	name := c.Name
 	// Catalog validation reserves this prefix for team defenses. Don't rewrite
 	// the names of individual players.
 	if franchise, ok := strings.CutPrefix(c.ID, "D/ST:"); ok {
 		name = nfldata.FranchiseDisplayName(franchise) + " D/ST"
 	}
-	return gamePlayer{c.ID, name, c.Games, c.Average, c.Floor, c.Ceiling, c.Rating, c.OverallRank, c.Fallback}
+	var risk string
+	if standard {
+		severe, known := seasonReportEvidence(c.Injury)
+		onset, ok := simulation.InjuryOnset(simulation.AvailabilityPlayer{Role: role, InjuryWeeks: severe, ReportedWeeks: known})
+		if ok {
+			risk = injuryRiskBand(onset)
+		}
+	}
+	return gamePlayer{c.ID, name, c.Games, c.Average, c.Floor, c.Ceiling, c.Rating, c.OverallRank, c.Fallback, risk}
+}
+
+// These are game-display bands, not clinical categories.
+func injuryRiskBand(onset float64) string {
+	if onset < .013 {
+		return "low"
+	}
+	if onset < .021 {
+		return "moderate"
+	}
+	return "high"
 }
 
 type gamePick struct {
@@ -220,7 +240,7 @@ func (api *gameAPI) view(s gameState) (gameResponse, error) {
 		if p := d.Roster[slot.slot]; p.ID != "" {
 			for _, c := range api.index.Candidates(p.Draw, slot.role) {
 				if c.ID == p.ID {
-					entry.Pick = &gamePick{pair(p.Draw), player(c)}
+					entry.Pick = &gamePick{pair(p.Draw), player(c, slot.role, s.Mode == "standard")}
 					break
 				}
 			}
@@ -231,7 +251,7 @@ func (api *gameAPI) view(s gameState) (gameResponse, error) {
 			options := []gamePlayer{}
 			for _, c := range api.index.Candidates(d.Draw, slot.role) {
 				if !taken[c.ID] {
-					options = append(options, player(c))
+					options = append(options, player(c, slot.role, true))
 				}
 			}
 			v.Previews[slot.name] = options
