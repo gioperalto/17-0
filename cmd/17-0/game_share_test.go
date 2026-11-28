@@ -12,6 +12,25 @@ import (
 	"time"
 )
 
+func TestConfiguredShareOrigin(t *testing.T) {
+	t.Setenv("RAILWAY_PUBLIC_DOMAIN", "service.up.railway.app")
+	for _, tc := range []struct{ value, want string }{
+		{"https://17-0.top", "https://17-0.top"},
+		{"https://17-0.top/", "https://17-0.top"},
+		{"", "https://service.up.railway.app"},
+		{"http://17-0.top", "https://service.up.railway.app"},
+		{"https://17-0.top/path", "https://service.up.railway.app"},
+		{"https://17-0.top?query=1", "https://service.up.railway.app"},
+		{"https://user@17-0.top", "https://service.up.railway.app"},
+		{"https://17-0.top:8080", "https://service.up.railway.app"},
+	} {
+		t.Setenv("PUBLIC_GAME_URL", tc.value)
+		if got := shareOrigin(); got != tc.want {
+			t.Errorf("PUBLIC_GAME_URL %q: got %q, want %q", tc.value, got, tc.want)
+		}
+	}
+}
+
 func TestShareRecordGrade(t *testing.T) {
 	grades := []string{"F", "F", "F", "F", "F", "D", "D", "C", "C", "C", "B", "B", "A", "A", "A", "A", "S", "S+"}
 	for wins, want := range grades {

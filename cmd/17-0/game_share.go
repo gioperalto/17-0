@@ -24,8 +24,14 @@ const railwayShareOrigin = "https://17-0-production-3fa30efe.up.railway.app"
 
 var railwayDomain = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.up\.railway\.app$`)
 
+// Accept a bare HTTPS DNS origin, not an arbitrary URL or request hostname.
+var publicGameOrigin = regexp.MustCompile(`^https://(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$`)
+
 // Only server configuration contributes to share URLs, never request headers.
 func shareOrigin() string {
+	if origin := strings.TrimSuffix(os.Getenv("PUBLIC_GAME_URL"), "/"); len(origin) <= len("https://")+253 && publicGameOrigin.MatchString(origin) {
+		return origin
+	}
 	if domain := os.Getenv("RAILWAY_PUBLIC_DOMAIN"); railwayDomain.MatchString(domain) {
 		return "https://" + domain
 	}
