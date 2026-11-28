@@ -23,9 +23,9 @@ The test checks the schedule SHA-256, 32 teams per season, expected completed ga
 | --- | ---: | ---: | ---: |
 | Head coach name (raw and enriched) | 768 / 768 | 768 / 768 | 12,446 / 12,446 |
 | Controlling ownership | 768 / 768 | 768 / 768 | 12,446 / 12,446 |
-| GM or titled personnel lead | 768 / 768 | 758 / 768 | 12,392 / 12,446 |
+| GM or titled personnel lead | 768 / 768 | 759 / 768 | 12,393 / 12,446 |
 
-All three roles cover every played game in 758 franchise-seasons. There are 38 multi-coach franchise-seasons in the raw feed and 48 after corrections. Sourced temporary coaching assignments cover 323 team-game sides in 47 franchise-seasons; 87 team-game coach names differ from the raw feed. The 2025 audit checks the [Giants' switch to Mike Kafka](https://www.giants.com/news/week-11-green-bay-packers-mike-kafka-jameis-winston-jaxson-dart-russell-wilson-graham-gano-micah-parsons) and the [Titans' switch to Mike McCoy](https://www.tennesseetitans.com/news/interim-coach-mike-mccoy-extends-plenty-of-thank-yous-after-titans-wrap-up-2025-season), preserving both raw coaches. These are evidence coverage counts, not independent verification of all upstream coaching names.
+All three roles cover every played game in 759 franchise-seasons. There are 38 multi-coach franchise-seasons in the raw feed and 48 after corrections. Sourced temporary coaching assignments cover 323 team-game sides in 47 franchise-seasons; 87 team-game coach names differ from the raw feed. The 2025 audit checks the [Giants' switch to Mike Kafka](https://www.giants.com/news/week-11-green-bay-packers-mike-kafka-jameis-winston-jaxson-dart-russell-wilson-graham-gano-micah-parsons) and the [Titans' switch to Mike McCoy](https://www.tennesseetitans.com/news/interim-coach-mike-mccoy-extends-plenty-of-thank-yous-after-titans-wrap-up-2025-season), preserving both raw coaches. These are evidence coverage counts, not independent verification of all upstream coaching names.
 
 ## Ownership decisions audited
 

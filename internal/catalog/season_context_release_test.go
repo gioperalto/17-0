@@ -22,7 +22,7 @@ func TestHistoricalSeasonContextLoad(t *testing.T) {
 }
 
 func TestBundledRatedSeasonContextLoad(t *testing.T) {
-	const pin = "83f82f513d9f7816bec8e7c0519403f3073db4877a33638e95950c4698c3450d"
+	const pin = "9d58913e51526d5c8367364bb78c32177329032c3ecc3748affcd2c3861fe73d"
 	auditReleaseSeasonContext(t, "../../release/season-context-v2.json.gz", pin, true)
 }
 
@@ -111,7 +111,7 @@ func auditReleaseSeasonContext(t *testing.T, path, contextPin string, rated bool
 	}
 	wantGaps := 7332 // Frozen v1 release.
 	if rated {
-		wantGaps = 54
+		wantGaps = 53
 	}
 	if gaps != wantGaps {
 		t.Fatalf("got %d unassigned personnel game sides, want %d", gaps, wantGaps)

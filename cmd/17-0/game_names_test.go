@@ -77,7 +77,7 @@ func TestDraftUsesModernFranchiseLabels(t *testing.T) {
 func TestSeasonTimelineUsesModernOpponentLabels(t *testing.T) {
 	idx := bundledNamingCatalog(t)
 	kc := catalog.TeamKey{Franchise: "KC", Season: 2002}
-	contexts, err := catalog.LoadSeasonContext("../../release/season-context-v2.json.gz", "83f82f513d9f7816bec8e7c0519403f3073db4877a33638e95950c4698c3450d", []catalog.TeamKey{kc})
+	contexts, err := catalog.LoadSeasonContext("../../release/season-context-v2.json.gz", "9d58913e51526d5c8367364bb78c32177329032c3ecc3748affcd2c3861fe73d", []catalog.TeamKey{kc})
 	if err != nil {
 		t.Fatal(err)
 	}

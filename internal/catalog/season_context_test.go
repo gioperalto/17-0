@@ -141,7 +141,7 @@ func TestHistoricalSeasonContextArtifact(t *testing.T) {
 			}
 		}
 	}
-	if gaps != 54 || canceled != 1 || interims != 1 {
+	if gaps != 53 || canceled != 1 || interims != 1 {
 		t.Fatalf("lost evidence: %d unassigned personnel game sides, %d canceled BUF–CIN slots, %d verified DEN interim stints", gaps, canceled, interims)
 	}
 	t.Logf("verified %d sorted contexts, 17 slots each and %d unassigned personnel game sides; %d JSON bytes", len(decoded.Seasons), gaps, len(data))
