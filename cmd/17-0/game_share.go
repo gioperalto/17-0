@@ -13,6 +13,7 @@ import (
 	"os"
 	"regexp"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -90,12 +91,28 @@ func (key shareKey) signature(path string) string {
 	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
 }
 
-func makeResultShare(key shareKey, origin, mode string, wins int) *resultShare {
-	if key == (shareKey{}) || origin == "" || !validGameMode(mode) || wins < 0 || wins > simulation.Games {
+// The timestamp is a canonical Unix second, covered by the same signature
+// as the record and mode. The legacy signed message ended at the win count.
+func (key shareKey) verifyCard(base, proof string) (time.Time, bool) {
+	stamp, sig, timestamped := strings.Cut(proof, ".")
+	if !timestamped {
+		return time.Time{}, hmac.Equal([]byte(proof), []byte(key.signature(base)))
+	}
+	second, err := strconv.ParseInt(stamp, 10, 64)
+	if err != nil || second <= 0 || second > 253402300799 || strconv.FormatInt(second, 10) != stamp ||
+		!hmac.Equal([]byte(sig), []byte(key.signature(base+"/"+stamp))) {
+		return time.Time{}, false
+	}
+	return time.Unix(second, 0).UTC(), true
+}
+
+func makeResultShare(key shareKey, origin, mode string, wins int, generated time.Time) *resultShare {
+	if key == (shareKey{}) || origin == "" || !validGameMode(mode) || wins < 0 || wins > simulation.Games || generated.Unix() <= 0 || generated.Year() > 9999 {
 		return nil
 	}
 	path := sharePath(mode, wins)
-	link := origin + path + "/" + key.signature(path)
+	stamp := strconv.FormatInt(generated.Unix(), 10)
+	link := origin + path + "/" + stamp + "." + key.signature(path+"/"+stamp)
 	grade, _ := resultGrade(wins)
 	q := url.Values{"url": {link}, "text": {fmt.Sprintf("My 17–0 draft: %d–%d, grade %s (%s).", wins, simulation.Games-wins, grade, modeLabel(mode))}}
 	return &resultShare{URL: link, Intent: "https://x.com/intent/tweet?" + q.Encode()}
@@ -116,6 +133,7 @@ var sharePage = template.Must(template.New("share").Parse(`<!doctype html>
 <link rel="stylesheet" href="{{.BulmaCSS}}"><link rel="stylesheet" href="{{.DraftCSS}}"></head>
 <body class="share-page"><header class="masthead"><div class="shell masthead-inner"><span class="wordmark">17–0</span><span class="eyebrow">Historical football draft</span></div></header>
 <main class="shell"><section class="box share-panel"><span class="share-verified">Verified result</span><h1>{{.Title}}</h1>
+{{if .GeneratedISO}}<p>Result generated: <time datetime="{{.GeneratedISO}}">{{.GeneratedLabel}}</time></p>{{else}}<p>Generation time wasn’t recorded for this scorecard.</p>{{end}}
 <img src="{{.Path}}/card.png" width="1200" height="630" alt="{{.Title}}">
 <p>17–0 verified this record and difficulty, not who played it.</p>
 <a class="button primary" href="/">Draft your roster</a></section></main></body></html>`))
@@ -140,7 +158,13 @@ func registerShare(mux *http.ServeMux, origin string, key shareKey) {
 			if image {
 				expected += "/card.png"
 			}
-			if err != nil || wins < 0 || wins > simulation.Games || !validGameMode(mode) || r.URL.EscapedPath() != expected || r.URL.RawQuery != "" || r.URL.ForceQuery || key == (shareKey{}) || !hmac.Equal([]byte(sig), []byte(key.signature(base))) {
+			if err != nil || wins < 0 || wins > simulation.Games || !validGameMode(mode) || r.URL.EscapedPath() != expected || r.URL.RawQuery != "" || r.URL.ForceQuery || key == (shareKey{}) {
+				w.Header().Set("Cache-Control", "no-store")
+				http.NotFound(w, r)
+				return
+			}
+			generated, verified := key.verifyCard(base, sig)
+			if !verified {
 				w.Header().Set("Cache-Control", "no-store")
 				http.NotFound(w, r)
 				return
@@ -164,9 +188,13 @@ func registerShare(mux *http.ServeMux, origin string, key shareKey) {
 				return
 			}
 			grade, _ := resultGrade(wins)
-			data := struct{ Title, Description, URL, Image, Path, BulmaCSS, DraftCSS string }{
+			data := struct{ Title, Description, URL, Image, Path, BulmaCSS, DraftCSS, GeneratedISO, GeneratedLabel string }{
 				fmt.Sprintf("%d–%d · Grade %s · %s", wins, simulation.Games-wins, grade, modeLabel(mode)),
-				"A verified result from the 17–0 historical football draft.", origin + path, origin + path + "/card.png", path, bulmaCSS, draftCSS,
+				"A verified result from the 17–0 historical football draft.", origin + path, origin + path + "/card.png", path, bulmaCSS, draftCSS, "", "",
+			}
+			if !generated.IsZero() {
+				data.GeneratedISO = generated.Format(time.RFC3339)
+				data.GeneratedLabel = generated.Format("Monday, January 2, 2006 at 15:04:05 MST")
 			}
 			var buf bytes.Buffer
 			if err := sharePage.Execute(&buf, data); err != nil {

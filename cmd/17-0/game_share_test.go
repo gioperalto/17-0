@@ -6,8 +6,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestShareRecordGrade(t *testing.T) {
@@ -36,22 +38,34 @@ func TestShareCardAndMetadata(t *testing.T) {
 	mux := http.NewServeMux()
 	const origin = "https://17-0-production-3fa30efe.up.railway.app"
 	key := shareKey{1}
+	generated := time.Date(2026, time.November, 28, 1, 23, 45, 0, time.FixedZone("EST", -5*3600))
 	registerShare(mux, origin, key)
 	for _, mode := range []string{"standard", "pro"} {
-		share := makeResultShare(key, origin, mode, 17)
-		if share == nil || *share != *makeResultShare(key, origin, mode, 17) {
-			t.Fatal("same result did not reuse the URL")
+		share := makeResultShare(key, origin, mode, 17, generated)
+		if share == nil || *share != *makeResultShare(key, origin, mode, 17, generated) {
+			t.Fatal("same result and timestamp did not reuse the URL")
 		}
 		intent, err := url.Parse(share.Intent)
 		if err != nil || intent.Host != "x.com" || intent.Query().Get("url") != share.URL {
 			t.Fatal("wrong compose destination")
 		}
 		path := strings.TrimPrefix(share.URL, origin)
+		stamp := strconv.FormatInt(generated.Unix(), 10)
+		later := makeResultShare(key, origin, mode, 17, generated.Add(time.Second))
+		if later == nil || later.URL == share.URL {
+			t.Fatal("different finish time must produce its own link")
+		}
+		legacy := sharePath(mode, 17) + "/" + key.signature(sharePath(mode, 17))
+		legacyResp := httptest.NewRecorder()
+		mux.ServeHTTP(legacyResp, httptest.NewRequest("GET", legacy, nil))
+		if legacyResp.Code != 200 || strings.Contains(legacyResp.Body.String(), "<time") {
+			t.Fatal("legacy scorecard must work without an invented time")
+		}
 		other := "pro"
 		if mode == other {
 			other = "standard"
 		}
-		for _, tampered := range []string{strings.Replace(path, "/17/", "/16/", 1), strings.Replace(path, "/"+mode+"/", "/"+other+"/", 1), path + "a"} {
+		for _, tampered := range []string{strings.Replace(path, "/17/", "/16/", 1), strings.Replace(path, "/"+mode+"/", "/"+other+"/", 1), path + "a", strings.Replace(path, "/"+stamp+".", "/"+strconv.FormatInt(generated.Unix()+1, 10)+".", 1)} {
 			for _, suffix := range []string{"", "/card.png"} {
 				w := httptest.NewRecorder()
 				mux.ServeHTTP(w, httptest.NewRequest("GET", tampered+suffix, nil))
@@ -64,7 +78,7 @@ func TestShareCardAndMetadata(t *testing.T) {
 		req.Header.Set("X-Forwarded-Host", "other.example")
 		w := httptest.NewRecorder()
 		mux.ServeHTTP(w, req)
-		for _, want := range []string{origin + path, origin + path + "/card.png", `name="twitter:card" content="summary_large_image"`, `property="og:image:type" content="image/png"`, "17–0", "S+", "Verified result", `class="button primary" href="/"`, `/assets/bulma.min.css?v=`, `/assets/draft.css?v=`} {
+		for _, want := range []string{origin + path, origin + path + "/card.png", `name="twitter:card" content="summary_large_image"`, `property="og:image:type" content="image/png"`, "17–0", "S+", "Verified result", `<time datetime="2026-11-28T06:23:45Z">Saturday, November 28, 2026 at 06:23:45 UTC</time>`, `class="button primary" href="/"`, `/assets/bulma.min.css?v=`, `/assets/draft.css?v=`} {
 			if w.Code != 200 || !strings.Contains(html.UnescapeString(w.Body.String()), want) || strings.Contains(w.Body.String(), ".example") {
 				t.Fatalf("metadata missing %q (status %d)", want, w.Code)
 			}
@@ -105,7 +119,7 @@ func TestShareKeySurvivesRestartWithoutSharingDraftKey(t *testing.T) {
 	mux := http.NewServeMux()
 	registerShare(mux, "https://example.test", shareKey{})
 	w := httptest.NewRecorder()
-	card := makeResultShare(first, "https://example.test", "standard", 16)
+	card := makeResultShare(first, "https://example.test", "standard", 16, time.Now())
 	mux.ServeHTTP(w, httptest.NewRequest("GET", card.URL, nil))
 	if w.Code != 404 {
 		t.Fatalf("missing signing key returned %d", w.Code)

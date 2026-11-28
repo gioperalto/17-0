@@ -53,3 +53,4 @@ One minor milestone per commit on `main`; push each independently to `origin/mai
 
 - **M24–M25:** Confirm Railway workspace, plan/spend, environment, domain, and launch timing before provisioning or public release.
 - [x] **M35 – Verified scorecards.** Reuse one signed URL per record and mode, retire unsigned cards, and verify the styled homepage button on mobile and desktop.
+- [x] **M36 – Dated verified scorecards.** Sign the server generation time, display it in UTC, and preserve existing signed links without inventing a date.
