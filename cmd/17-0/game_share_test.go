@@ -5,6 +5,7 @@ import (
 	"image/png"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 )
@@ -19,17 +20,51 @@ func TestShareRecordGrade(t *testing.T) {
 	}
 }
 
+func TestUnsignedShareRetired(t *testing.T) {
+	mux := http.NewServeMux()
+	registerShare(mux, "https://example.test", shareKey{1})
+	for suffix, want := range map[string]int{"": http.StatusFound, "/card.png": http.StatusNotFound} {
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, httptest.NewRequest("GET", "/share/pro/17"+suffix, nil))
+		if w.Code != want || (suffix == "" && w.Header().Get("Location") != "/") {
+			t.Errorf("unsigned route %q: status %d, location %q", suffix, w.Code, w.Header().Get("Location"))
+		}
+	}
+}
+
 func TestShareCardAndMetadata(t *testing.T) {
 	mux := http.NewServeMux()
 	const origin = "https://17-0-production-3fa30efe.up.railway.app"
-	registerShare(mux, origin)
+	key := shareKey{1}
+	registerShare(mux, origin, key)
 	for _, mode := range []string{"standard", "pro"} {
-		path := "/share/" + mode + "/17"
+		share := makeResultShare(key, origin, mode, 17)
+		if share == nil || *share != *makeResultShare(key, origin, mode, 17) {
+			t.Fatal("same result did not reuse the URL")
+		}
+		intent, err := url.Parse(share.Intent)
+		if err != nil || intent.Host != "x.com" || intent.Query().Get("url") != share.URL {
+			t.Fatal("wrong compose destination")
+		}
+		path := strings.TrimPrefix(share.URL, origin)
+		other := "pro"
+		if mode == other {
+			other = "standard"
+		}
+		for _, tampered := range []string{strings.Replace(path, "/17/", "/16/", 1), strings.Replace(path, "/"+mode+"/", "/"+other+"/", 1), path + "a"} {
+			for _, suffix := range []string{"", "/card.png"} {
+				w := httptest.NewRecorder()
+				mux.ServeHTTP(w, httptest.NewRequest("GET", tampered+suffix, nil))
+				if w.Code != 404 {
+					t.Fatalf("modified %s returned %d", suffix, w.Code)
+				}
+			}
+		}
 		req := httptest.NewRequest("GET", "http://untrusted.example"+path, nil)
 		req.Header.Set("X-Forwarded-Host", "other.example")
 		w := httptest.NewRecorder()
 		mux.ServeHTTP(w, req)
-		for _, want := range []string{origin + path, origin + path + "/card.png", `name="twitter:card" content="summary_large_image"`, `property="og:image:type" content="image/png"`, "17–0", "S+"} {
+		for _, want := range []string{origin + path, origin + path + "/card.png", `name="twitter:card" content="summary_large_image"`, `property="og:image:type" content="image/png"`, "17–0", "S+", "Verified result", `class="button primary" href="/"`, `/assets/bulma.min.css?v=`, `/assets/draft.css?v=`} {
 			if w.Code != 200 || !strings.Contains(html.UnescapeString(w.Body.String()), want) || strings.Contains(w.Body.String(), ".example") {
 				t.Fatalf("metadata missing %q (status %d)", want, w.Code)
 			}
@@ -47,5 +82,32 @@ func TestShareCardAndMetadata(t *testing.T) {
 		if w.Code != 404 {
 			t.Errorf("%s: got %d", path, w.Code)
 		}
+	}
+}
+
+func TestShareKeySurvivesRestartWithoutSharingDraftKey(t *testing.T) {
+	mount := t.TempDir()
+	first, err := loadShareKey(mount, true)
+	if err != nil || first == (shareKey{}) {
+		t.Fatalf("first setup: %v", err)
+	}
+	again, err := loadShareKey(mount, true)
+	if err != nil || first != again {
+		t.Fatalf("restart: %v", err)
+	}
+	draftKey, err := loadQueueSigningKey(mount)
+	if err != nil || draftKey == first {
+		t.Fatalf("draft key must be separate: %v", err)
+	}
+	if _, err := loadShareKey("", true); err == nil {
+		t.Fatal("Railway must not silently use a temporary key")
+	}
+	mux := http.NewServeMux()
+	registerShare(mux, "https://example.test", shareKey{})
+	w := httptest.NewRecorder()
+	card := makeResultShare(first, "https://example.test", "standard", 16)
+	mux.ServeHTTP(w, httptest.NewRequest("GET", card.URL, nil))
+	if w.Code != 404 {
+		t.Fatalf("missing signing key returned %d", w.Code)
 	}
 }

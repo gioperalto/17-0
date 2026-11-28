@@ -73,6 +73,16 @@ func startupHandlerWithSeason(factory seasonRunnerFactory) http.Handler {
 func (app *application) handler() http.Handler {
 	mux := http.NewServeMux()
 	origin := shareOrigin()
+	mount := os.Getenv("RAILWAY_VOLUME_MOUNT_PATH")
+	railway := os.Getenv("RAILWAY_ENVIRONMENT_ID") != "" || os.Getenv("RAILWAY_PUBLIC_DOMAIN") != ""
+	var key shareKey
+	if app.runSeason != nil {
+		var err error
+		key, err = loadShareKey(mount, railway)
+		if err != nil {
+			slog.Warn("verified sharing unavailable: signing key unavailable")
+		}
+	}
 	var game *gameAPI
 	if app.catalog != nil {
 		var err error
@@ -82,6 +92,7 @@ func (app *application) handler() http.Handler {
 		} else {
 			game.seasonContext = app.seasonContext
 			game.shareOrigin = origin
+			game.shareKey = key
 			if app.seasonContext != nil {
 				for _, key := range app.catalog.Keys() {
 					if key.Season < draft.FirstSeason {
@@ -103,13 +114,13 @@ func (app *application) handler() http.Handler {
 			}
 			game.runSeason = app.runSeason
 			if game.runSeason != nil {
-				game.configureSeasonQueue(os.Getenv("REDIS_URL"), os.Getenv("RAILWAY_VOLUME_MOUNT_PATH"), os.Getenv("RAILWAY_ENVIRONMENT_ID") != "" || os.Getenv("RAILWAY_PUBLIC_DOMAIN") != "")
+				game.configureSeasonQueue(os.Getenv("REDIS_URL"), mount, railway)
 			}
 		}
 	}
 	registerGame(mux, game)
 	registerUI(mux)
-	registerShare(mux, origin)
+	registerShare(mux, origin, key)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		body := "ok\n"

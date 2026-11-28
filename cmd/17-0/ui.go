@@ -12,6 +12,19 @@ import (
 //go:embed web/index.html web/draft.css web/draft.js web/bulma.min.css web/field.svg
 var draftUI embed.FS
 
+func uiAssetURL(path string, body []byte) string {
+	sum := sha256.Sum256(body)
+	return fmt.Sprintf("%s?v=%x", path, sum[:8])
+}
+
+func versionedUIAsset(name string) string {
+	body, err := draftUI.ReadFile("web/" + name)
+	if err != nil {
+		panic(err)
+	}
+	return uiAssetURL("/assets/"+name, body)
+}
+
 func registerUI(mux *http.ServeMux) {
 	type uiAsset struct {
 		path, name, mime string
@@ -34,8 +47,7 @@ func registerUI(mux *http.ServeMux) {
 	}
 	// A browser may reuse a prior release's assets even after fetching new HTML.
 	for _, asset := range assets[1:] {
-		sum := sha256.Sum256(asset.body)
-		path := fmt.Sprintf(`"%s?v=%x"`, asset.path, sum[:8])
+		path := `"` + uiAssetURL(asset.path, asset.body) + `"`
 		assets[0].body = bytes.ReplaceAll(assets[0].body, []byte(`"`+asset.path+`"`), []byte(path))
 	}
 	for _, asset := range assets {

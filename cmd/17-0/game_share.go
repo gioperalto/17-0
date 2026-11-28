@@ -2,6 +2,10 @@ package main
 
 import (
 	"bytes"
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
 	"fmt"
 	"html/template"
 	"net/http"
@@ -67,18 +71,38 @@ func modeLabel(mode string) string {
 
 func sharePath(mode string, wins int) string { return fmt.Sprintf("/share/%s/%d", mode, wins) }
 
-func makeResultShare(origin, mode string, wins int) *resultShare {
-	if origin == "" {
+const shareKeyFile = ".17-0-share-signing-v1"
+
+type shareKey [32]byte
+
+func loadShareKey(mount string, railway bool) (shareKey, error) {
+	if mount != "" || railway {
+		return loadVolumeSigningKey(mount, shareKeyFile)
+	}
+	var key shareKey
+	rand.Read(key[:])
+	return key, nil
+}
+
+func (key shareKey) signature(path string) string {
+	mac := hmac.New(sha256.New, key[:])
+	mac.Write([]byte("17-0:result-card:v1\x00" + path))
+	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+}
+
+func makeResultShare(key shareKey, origin, mode string, wins int) *resultShare {
+	if key == (shareKey{}) || origin == "" || !validGameMode(mode) || wins < 0 || wins > simulation.Games {
 		return nil
 	}
-	link := origin + sharePath(mode, wins)
+	path := sharePath(mode, wins)
+	link := origin + path + "/" + key.signature(path)
 	grade, _ := resultGrade(wins)
 	q := url.Values{"url": {link}, "text": {fmt.Sprintf("My 17–0 draft: %d–%d, grade %s (%s).", wins, simulation.Games-wins, grade, modeLabel(mode))}}
 	return &resultShare{URL: link, Intent: "https://x.com/intent/tweet?" + q.Encode()}
 }
 
 var sharePage = template.Must(template.New("share").Parse(`<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="en" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Title}}</title><meta name="description" content="{{.Description}}">
 <link rel="canonical" href="{{.URL}}">
 <meta property="og:type" content="website"><meta property="og:title" content="{{.Title}}">
@@ -89,13 +113,15 @@ var sharePage = template.Must(template.New("share").Parse(`<!doctype html>
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{{.Title}}">
 <meta name="twitter:description" content="{{.Description}}"><meta name="twitter:image" content="{{.Image}}">
 <meta name="twitter:image:alt" content="{{.Title}}">
-<link rel="stylesheet" href="/assets/draft.css"></head>
-<body class="share-page"><main class="shell"><h1>{{.Title}}</h1><p>{{.Description}}</p>
+<link rel="stylesheet" href="{{.BulmaCSS}}"><link rel="stylesheet" href="{{.DraftCSS}}"></head>
+<body class="share-page"><header class="masthead"><div class="shell masthead-inner"><span class="wordmark">17–0</span><span class="eyebrow">Historical football draft</span></div></header>
+<main class="shell"><section class="box share-panel"><span class="share-verified">Verified result</span><h1>{{.Title}}</h1>
 <img src="{{.Path}}/card.png" width="1200" height="630" alt="{{.Title}}">
-<p>This public card shows the record, grade and difficulty only. It isn't a verified leaderboard entry and doesn't include the draft or recap.</p>
-<a class="button primary" href="/">Draft your roster</a></main></body></html>`))
+<p>17–0 verified this record and difficulty, not who played it.</p>
+<a class="button primary" href="/">Draft your roster</a></section></main></body></html>`))
 
-func registerShare(mux *http.ServeMux, origin string) {
+func registerShare(mux *http.ServeMux, origin string, key shareKey) {
+	bulmaCSS, draftCSS := versionedUIAsset("bulma.min.css"), versionedUIAsset("draft.css")
 	// Only 36 possible images; render each at most once per process.
 	type card struct {
 		once sync.Once
@@ -107,12 +133,15 @@ func registerShare(mux *http.ServeMux, origin string) {
 		return func(w http.ResponseWriter, r *http.Request) {
 			mode, raw := r.PathValue("mode"), r.PathValue("wins")
 			wins, err := strconv.Atoi(raw)
-			path := sharePath(mode, wins)
+			base := sharePath(mode, wins)
+			sig := r.PathValue("sig")
+			path := base + "/" + sig
 			expected := path
 			if image {
 				expected += "/card.png"
 			}
-			if err != nil || wins < 0 || wins > simulation.Games || !validGameMode(mode) || r.URL.EscapedPath() != expected || r.URL.RawQuery != "" || r.URL.ForceQuery {
+			if err != nil || wins < 0 || wins > simulation.Games || !validGameMode(mode) || r.URL.EscapedPath() != expected || r.URL.RawQuery != "" || r.URL.ForceQuery || key == (shareKey{}) || !hmac.Equal([]byte(sig), []byte(key.signature(base))) {
+				w.Header().Set("Cache-Control", "no-store")
 				http.NotFound(w, r)
 				return
 			}
@@ -135,9 +164,9 @@ func registerShare(mux *http.ServeMux, origin string) {
 				return
 			}
 			grade, _ := resultGrade(wins)
-			data := struct{ Title, Description, URL, Image, Path string }{
+			data := struct{ Title, Description, URL, Image, Path, BulmaCSS, DraftCSS string }{
 				fmt.Sprintf("%d–%d · Grade %s · %s", wins, simulation.Games-wins, grade, modeLabel(mode)),
-				"A season scorecard from the 17–0 historical football draft.", origin + path, origin + path + "/card.png", path,
+				"A verified result from the 17–0 historical football draft.", origin + path, origin + path + "/card.png", path, bulmaCSS, draftCSS,
 			}
 			var buf bytes.Buffer
 			if err := sharePage.Execute(&buf, data); err != nil {
@@ -150,6 +179,16 @@ func registerShare(mux *http.ServeMux, origin string) {
 			http.ServeContent(w, r, "share.html", time.Time{}, bytes.NewReader(buf.Bytes()))
 		}
 	}
-	mux.HandleFunc("GET /share/{mode}/{wins}", handler(false))
-	mux.HandleFunc("GET /share/{mode}/{wins}/card.png", handler(true))
+	mux.HandleFunc("GET /share/{mode}/{wins}", func(w http.ResponseWriter, r *http.Request) {
+		mode, raw := r.PathValue("mode"), r.PathValue("wins")
+		wins, err := strconv.Atoi(raw)
+		w.Header().Set("Cache-Control", "no-store")
+		if err != nil || wins < 0 || wins > simulation.Games || !validGameMode(mode) || r.URL.EscapedPath() != sharePath(mode, wins) || r.URL.RawQuery != "" || r.URL.ForceQuery {
+			http.NotFound(w, r)
+			return
+		}
+		http.Redirect(w, r, "/", http.StatusFound)
+	})
+	mux.HandleFunc("GET /share/{mode}/{wins}/{sig}", handler(false))
+	mux.HandleFunc("GET /share/{mode}/{wins}/{sig}/card.png", handler(true))
 }

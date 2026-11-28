@@ -34,6 +34,7 @@ type gameAPI struct {
 	engine                *draft.Engine
 	key                   [32]byte
 	shareOrigin           string
+	shareKey              shareKey
 	queue                 *resultQueue
 	syncSeasons           chan struct{}
 	seasonContext         *catalog.SeasonContextIndex
@@ -280,7 +281,7 @@ func (api *gameAPI) makeSeasonResults(s gameState, roster []gameSlot) *gameResul
 	}
 	result := &gameResults{Wins: season.Wins, Losses: season.Losses, Recap: simulation.Recap(season, names), Timeline: seasonTimeline(season, names)}
 	result.Grade, result.GradeTone = resultGrade(season.Wins)
-	result.Share = makeResultShare(api.shareOrigin, s.Mode, season.Wins)
+	result.Share = makeResultShare(api.shareKey, api.shareOrigin, s.Mode, season.Wins)
 	return result
 }
 

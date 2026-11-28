@@ -106,10 +106,13 @@ main.shell { padding-block: 1.5rem 3rem; }
 #results-share .results-actions { margin-top: .65rem; }
 .share-note { margin-top: .55rem; font-size: .9rem; }
 #manual-share-url { display: block; width: 100%; padding: .4rem; color: #15251b; background: #fff; }
-.share-page main { max-width: 56rem; margin: 2rem auto; padding: 0 1rem; }
-.share-page h1 { font-size: clamp(1.45rem, 4vw, 2.4rem); font-weight: 800; }
-.share-page img { display: block; width: 100%; height: auto; margin: 1rem 0; }
-.share-page a { display: inline-flex; margin-top: 1rem; }
+.share-page main { max-width: 56rem; }
+.share-panel { padding: clamp(1rem, 3vw, 1.75rem); border-radius: .6rem; }
+.share-panel h1 { margin-top: .45rem; font-size: clamp(1.45rem, 4vw, 2.4rem); line-height: 1.15; font-weight: 800; }
+.share-panel img { display: block; width: 100%; height: auto; margin: 1rem 0; border-radius: .35rem; }
+.share-panel p { color: var(--muted); }
+.share-verified { display: inline-block; padding: .3rem .55rem; border-radius: .25rem; background: var(--stamp); color: var(--end-zone); font: 700 .8rem/1.25 var(--mono); }
+.share-panel .button { margin-top: 1rem; text-decoration: none; }
 .score-chip, .record-grade {
   display: inline-block;
   padding: .06em .48em;
