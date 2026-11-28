@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
@@ -32,6 +33,8 @@ type gameAPI struct {
 	engine                *draft.Engine
 	key                   [32]byte
 	shareOrigin           string
+	queue                 *resultQueue
+	syncSeasons           chan struct{}
 	seasonContext         *catalog.SeasonContextIndex
 	franchiseRatingInputs map[catalog.TeamKey]franchiseRatingInputs // immutable after startup
 	// Configured only when the release has validated context and a win model.
@@ -43,7 +46,7 @@ func newGameAPI(index *catalog.Index) (*gameAPI, error) {
 	if err != nil {
 		return nil, err
 	}
-	api := &gameAPI{index: index, engine: engine}
+	api := &gameAPI{index: index, engine: engine, syncSeasons: make(chan struct{}, 8)}
 	rand.Read(api.key[:])
 	return api, nil
 }
@@ -150,6 +153,7 @@ type gameResponse struct {
 	Leadership       *catalog.LeadershipSummary `json:"leadership,omitempty"`
 	FranchiseRatings *gameFranchiseRatings      `json:"franchise_ratings,omitempty"`
 	Results          *gameResults               `json:"results,omitempty"`
+	SeasonQueue      *seasonQueueStatus         `json:"season_queue,omitempty"`
 }
 
 type gameResults struct {
@@ -227,26 +231,28 @@ func (api *gameAPI) view(s gameState) (gameResponse, error) {
 		}
 		v.Roster = append(v.Roster, entry)
 	}
-	if v.Complete && api.runSeason != nil {
-		season, err := api.runSeason(d, api.seasonSeed(s))
-		if err != nil {
-			log.Print("season results unavailable: simulator failed")
-			return v, nil
-		}
-		if season.Wins < 0 || season.Wins > simulation.Games || season.Losses != simulation.Games-season.Wins ||
-			season.FirstLoss < 0 || season.FirstLoss > simulation.Games || (season.FirstLoss == 0) != (season.Losses == 0) {
-			log.Print("season results unavailable: invalid simulated season")
-			return v, nil
-		}
-		names := make(map[string]string, len(v.Roster))
-		for _, slot := range v.Roster {
-			names[slot.Pick.Player.ID] = slot.Pick.Player.Name
-		}
-		v.Results = &gameResults{Wins: season.Wins, Losses: season.Losses, Recap: simulation.Recap(season, names), Timeline: seasonTimeline(season, names)}
-		v.Results.Grade, v.Results.GradeTone = resultGrade(season.Wins)
-		v.Results.Share = makeResultShare(api.shareOrigin, s.Mode, season.Wins)
-	}
 	return v, nil
+}
+
+func (api *gameAPI) makeSeasonResults(s gameState, roster []gameSlot) *gameResults {
+	season, err := api.runSeason(s.State, api.seasonSeed(s))
+	if err != nil {
+		log.Print("season results unavailable: simulator failed")
+		return nil
+	}
+	if season.Wins < 0 || season.Wins > simulation.Games || season.Losses != simulation.Games-season.Wins ||
+		season.FirstLoss < 0 || season.FirstLoss > simulation.Games || (season.FirstLoss == 0) != (season.Losses == 0) {
+		log.Print("season results unavailable: invalid simulated season")
+		return nil
+	}
+	names := make(map[string]string, len(roster))
+	for _, slot := range roster {
+		names[slot.Pick.Player.ID] = slot.Pick.Player.Name
+	}
+	result := &gameResults{Wins: season.Wins, Losses: season.Losses, Recap: simulation.Recap(season, names), Timeline: seasonTimeline(season, names)}
+	result.Grade, result.GradeTone = resultGrade(season.Wins)
+	result.Share = makeResultShare(api.shareOrigin, s.Mode, season.Wins)
+	return result
 }
 
 func writeGameJSON(w http.ResponseWriter, status int, v any) {
@@ -288,13 +294,56 @@ func readGameJSON(w http.ResponseWriter, r *http.Request, v any) bool {
 	return true
 }
 
-func (api *gameAPI) respond(w http.ResponseWriter, s gameState) {
+func (api *gameAPI) respond(w http.ResponseWriter, ctx context.Context, s gameState) {
 	v, err := api.view(s)
 	if err != nil {
 		gameError(w, http.StatusInternalServerError, "draft_error")
 		return
 	}
+	if v.Complete && api.runSeason != nil {
+		roster := v.Roster
+		work := func() *gameResults { return api.makeSeasonResults(s, roster) }
+		handled := false
+		if api.queue != nil {
+			id := tokenEncoding.EncodeToString(api.sign("17-0:season-work:v1\x00" + v.Token))
+			var busy bool
+			v.SeasonQueue, v.Results, handled, busy = api.queue.resolve(ctx, id, api.queuePriority(roster, s.State.Franchise), work)
+			if busy {
+				gameError(w, http.StatusServiceUnavailable, "season_busy")
+				return
+			}
+		}
+		if !handled {
+			select {
+			case api.syncSeasons <- struct{}{}:
+				defer func() { <-api.syncSeasons }()
+				v.Results = work()
+			default:
+				gameError(w, http.StatusServiceUnavailable, "season_busy")
+				return
+			}
+		}
+	}
 	writeGameJSON(w, http.StatusOK, v)
+}
+
+func (api *gameAPI) results(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Token string `json:"token"`
+	}
+	if !readGameJSON(w, r, &req) {
+		return
+	}
+	s, ok := api.open(req.Token)
+	if !ok {
+		gameError(w, http.StatusBadRequest, "invalid_token")
+		return
+	}
+	if !s.State.Complete() {
+		gameError(w, http.StatusConflict, "draft_incomplete")
+		return
+	}
+	api.respond(w, r.Context(), s)
 }
 
 func (api *gameAPI) start(w http.ResponseWriter, r *http.Request) {
@@ -315,13 +364,13 @@ func (api *gameAPI) start(w http.ResponseWriter, r *http.Request) {
 	}
 	var nonce [gameNonceBytes]byte
 	rand.Read(nonce[:])
-	api.respond(w, gameState{
+	api.respond(w, r.Context(), gameState{
 		Version: gameTokenVersion, Expires: time.Now().Add(gameLifetime).Unix(), Mode: req.Mode,
 		State: d, SeasonNonce: tokenEncoding.EncodeToString(nonce[:]),
 	})
 }
 
-func (api *gameAPI) advance(w http.ResponseWriter, token string, apply func(draft.State) (draft.State, string, int)) {
+func (api *gameAPI) advance(w http.ResponseWriter, ctx context.Context, token string, apply func(draft.State) (draft.State, string, int)) {
 	s, ok := api.open(token)
 	if !ok {
 		gameError(w, http.StatusBadRequest, "invalid_token")
@@ -337,7 +386,7 @@ func (api *gameAPI) advance(w http.ResponseWriter, token string, apply func(draf
 		return
 	}
 	s.State = next
-	api.respond(w, s)
+	api.respond(w, ctx, s)
 }
 
 func (api *gameAPI) pick(w http.ResponseWriter, r *http.Request) {
@@ -348,7 +397,7 @@ func (api *gameAPI) pick(w http.ResponseWriter, r *http.Request) {
 	if !readGameJSON(w, r, &req) {
 		return
 	}
-	api.advance(w, req.Token, func(s draft.State) (draft.State, string, int) {
+	api.advance(w, r.Context(), req.Token, func(s draft.State) (draft.State, string, int) {
 		for _, slot := range gameSlots {
 			if slot.name == req.Slot {
 				next, err := api.engine.Pick(s, slot.slot)
@@ -370,7 +419,7 @@ func (api *gameAPI) reroll(w http.ResponseWriter, r *http.Request) {
 	if !readGameJSON(w, r, &req) {
 		return
 	}
-	api.advance(w, req.Token, func(s draft.State) (draft.State, string, int) {
+	api.advance(w, r.Context(), req.Token, func(s draft.State) (draft.State, string, int) {
 		control, ok := gameControls[req.Control]
 		if !ok {
 			return s, "invalid_control", http.StatusBadRequest
@@ -414,9 +463,10 @@ func sameGameOrigin(r *http.Request) bool {
 
 func registerGame(mux *http.ServeMux, api *gameAPI) {
 	for path, handler := range map[string]http.HandlerFunc{
-		"/api/draft/start":  api.start,
-		"/api/draft/pick":   api.pick,
-		"/api/draft/reroll": api.reroll,
+		"/api/draft/start":   api.start,
+		"/api/draft/pick":    api.pick,
+		"/api/draft/reroll":  api.reroll,
+		"/api/draft/results": api.results,
 	} {
 		mux.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
 			if r.Method != http.MethodPost {

@@ -102,6 +102,9 @@ func (app *application) handler() http.Handler {
 				}
 			}
 			game.runSeason = app.runSeason
+			if game.runSeason != nil {
+				game.configureSeasonQueue(os.Getenv("REDIS_URL"), os.Getenv("RAILWAY_VOLUME_MOUNT_PATH"), os.Getenv("RAILWAY_ENVIRONMENT_ID") != "" || os.Getenv("RAILWAY_PUBLIC_DOMAIN") != "")
+			}
 		}
 	}
 	registerGame(mux, game)

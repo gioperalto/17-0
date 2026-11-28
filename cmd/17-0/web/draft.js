@@ -22,9 +22,11 @@ const errors = {
   reroll_used: "You’ve already used that reroll.",
   franchise_locked: "Your franchise locked when you filled your first slot.",
   draft_complete: "Your roster is already complete.",
+  season_busy: "Season processing is busy. Try again shortly.",
 };
 let view = null;
 let busy = false;
+let resultPoll = null;
 
 function el(tag, text = "", className = "") {
   const node = document.createElement(tag);
@@ -269,6 +271,75 @@ function render() {
   roster.replaceChildren(...view.roster.map(renderSlot));
 }
 
+function seasonProgress(message = "", position = "", retry = false) {
+  byID("season-progress").hidden = !message;
+  const text = byID("season-message"), line = byID("season-position");
+  if (text.textContent !== message) text.textContent = message;
+  if (line.textContent !== position) line.textContent = position;
+  byID("retry-season").hidden = !retry;
+}
+
+function showSeasonQueue(queue) {
+  const {state, rank, total} = queue;
+  const inLine = state === "waiting" && Number.isInteger(rank) && Number.isInteger(total) && rank > 0 && rank <= total;
+  seasonProgress("your season is being tabulated.", inLine ? `You are ${rank} of ${total} in line.` : "");
+}
+
+async function pollSeason(queue) {
+  resultPoll?.abort();
+  const poll = new AbortController();
+  resultPoll = poll;
+  const token = view.token;
+  if (queue) showSeasonQueue(queue);
+  else seasonProgress("Checking your season results…");
+  let failures = 0;
+  const deadline = Date.now() + 30000;
+  while (!poll.signal.aborted && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, failures ? failures * 650 : 400));
+    if (poll.signal.aborted) return;
+    try {
+      const response = await fetch("/api/draft/results", {
+        method: "POST", mode: "same-origin", credentials: "omit",
+        headers: {"Content-Type": "application/json"}, body: JSON.stringify({token}),
+        signal: AbortSignal.any([poll.signal, AbortSignal.timeout(5000)]),
+      });
+      const body = await response.json();
+      if (poll.signal.aborted) return;
+      if (!response.ok) {
+        if (body.error === "invalid_token") {
+          seasonProgress("This draft is no longer available. Choose New draft to start again.");
+          return;
+        }
+        throw new Error("Result status unavailable");
+      }
+      failures = 0;
+      if (body.season_queue) {
+        showSeasonQueue(body.season_queue);
+      } else {
+        view = body;
+        viewResults.hidden = !completedResults(view);
+        if (!viewResults.hidden) {
+          const wasRetry = document.activeElement === byID("retry-season");
+          seasonProgress();
+          if (wasRetry) viewResults.focus();
+          openResults();
+        } else seasonProgress("Season results are unavailable. You can retry or start a new draft.", "", true);
+        return;
+      }
+    } catch {
+      if (poll.signal.aborted) return;
+      if (++failures >= 3) break;
+      seasonProgress("Reconnecting to season results…");
+    }
+  }
+  if (!poll.signal.aborted) seasonProgress("Couldn’t retrieve season results. Retry to check again.", "", true);
+}
+byID("retry-season").addEventListener("click", () => {
+  if (!view?.complete) return;
+  byID("roster-title").focus();
+  void pollSeason();
+});
+
 async function command(action, payload, source, pending, success, nextFocus) {
   if (busy) return;
   busy = true;
@@ -307,7 +378,10 @@ async function command(action, payload, source, pending, success, nextFocus) {
     } else if (rebuilt && !focused.isConnected) {
       replacementFocus(focused.id, rebuilt, slotPick).focus();
     }
-    if (action === "pick" && view.complete) openResults();
+    if (action === "pick" && view.complete) {
+      if (view.season_queue) void pollSeason(view.season_queue);
+      else openResults();
+    }
   } catch {
     status.textContent = "";
     error.textContent = "Couldn’t complete that request. Check your connection and try again.";
@@ -323,6 +397,9 @@ for (const start of starts) {
   start.addEventListener("click", () => command("start", {mode: start === starts[0] ? "standard" : "pro"}, start, "Starting draft…", () => "Draft started.", () => byID("draft-title")));
 }
 function resetDraft() {
+  resultPoll?.abort();
+  resultPoll = null;
+  seasonProgress();
   view = null;
   resultsDialog.close();
   byID("results-record").textContent = "";

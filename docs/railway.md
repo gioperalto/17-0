@@ -8,7 +8,7 @@ The existing Railway service deploys from `main`. The repository's `railway.toml
 - `PORT`: Railway injects this. Leave it unset in service variables unless you deliberately configure a fixed port. The Go process already reads it (local fallback: `8080`).
 - `RAILWAY_VOLUME_MOUNT_PATH` and `RAILWAY_VOLUME_NAME`: Railway injects these after attaching a volume. Do not set them yourself. The loader uses `$RAILWAY_VOLUME_MOUNT_PATH/catalog.json`.
 - `CATALOG_SEED_PATH` and `CATALOG_SEED_SHA256`: the image supplies these defaults for its bundled seed at `/app/catalog.json`. Leave these unset in the Railway service settings to use the image defaults. Do not point them at a file inside `/data`. See [startup and recovery](catalog.md#startup-and-recovery).
-- No database URL or X API keys are planned. X sharing opens a composer link, and the volume holds only derived NFL data.
+- No X API keys are needed. X sharing opens a composer link. The optional private Redis reference and the one server signing key kept on the existing volume are documented in the [season queue runbook](season-queue.md). Do not add any public Redis access.
 
 ## Volume and readiness
 

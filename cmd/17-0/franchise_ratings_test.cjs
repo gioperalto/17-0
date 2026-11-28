@@ -140,3 +140,16 @@ test('copies only the card link, offers selectable fallback and resets share UI'
   assert.equal(ui.get('share-x').attrs.href, undefined);
   assert.equal(ui.get('manual-share-url').value,'');
 });
+
+test('announces atomic waiting position and never shows rank after claim or reset', () => {
+  const ui = board();
+  ui.run('showSeasonQueue({state:"waiting", rank:3, total:7})');
+  assert.equal(ui.get('season-message').textContent, 'your season is being tabulated.');
+  assert.equal(ui.get('season-position').textContent, 'You are 3 of 7 in line.');
+  ui.run('showSeasonQueue({state:"processing", rank:3, total:7})');
+  assert.equal(ui.get('season-position').textContent, '');
+  ui.run('showSeasonQueue({state:"waiting", rank:4, total:3})');
+  assert.equal(ui.get('season-position').textContent, '');
+  ui.run('resetDraft()');
+  assert.equal(ui.get('season-progress').hidden, true);
+});

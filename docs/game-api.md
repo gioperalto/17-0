@@ -7,6 +7,7 @@ All commands are same-origin `POST` requests with `Content-Type: application/jso
 | `/api/draft/start` | `{"mode":"standard"}` or `{"mode":"pro"}` |
 | `/api/draft/pick` | `{"token":"…","slot":"WR1"}` |
 | `/api/draft/reroll` | `{"token":"…","control":"player_year"}` |
+| `/api/draft/results` | `{"token":"…"}` (completed draft only) |
 
 Slots: `QB`, `RB`, `WR1`, `WR2`, `TE`, `D/ST`, `K`. Reroll controls: `franchise_team`, `franchise_year`, `player_team`, `player_year`. Each successful reroll changes only its own axis and can be used once per draft history. Both Franchise controls lock after the first successful pick. A pick automatically takes the highest-ranked eligible player for that slot; the two WR slots share a candidate pool, and stable player IDs prevent duplicates even across seasons.
 
@@ -31,19 +32,21 @@ With the playable simulation enabled, completed drafts include `results`: `wins`
 
 Errors have shape `{"error":"invalid_token"}`. A rejected command does not return a new token; retain the current token if retrying a legal action.
 
+When the private queue is available, final pick or result lookup can return a completed view with `season_queue` instead of `results`. `waiting` includes one-based `rank` and waiting `total` from the same snapshot. `processing` omits rank and total. Poll `POST /api/draft/results` with the completed token, not a public share link. The endpoint can resubmit after a restart when the same signing key is available. On Redis failure or missing configuration result generation can be synchronous. A `season_busy` response is retryable; `draft_incomplete` on result lookup requires finishing the draft first. See the [queue runbook](season-queue.md) for transient memory and restart behavior.
+
 | Status | Codes |
 | --- | --- |
 | 400 | `invalid_json`, `invalid_mode`, `invalid_token`, `invalid_slot`, `invalid_control` |
 | 403 | `cross_origin` |
 | 405 | `method_not_allowed` (`Allow: POST`) |
-| 409 | `pick_unavailable`, `reroll_used`, `franchise_locked`, `no_reroll_alternative`, `draft_complete` |
+| 409 | `pick_unavailable`, `reroll_used`, `franchise_locked`, `no_reroll_alternative`, `draft_complete`, `draft_incomplete` |
 | 413 | `body_too_large` |
 | 415 | `json_required` |
-| 503 | `draft_unavailable` |
+| 503 | `draft_unavailable`, `season_busy` |
 | 500 | `draft_error` |
 
 ## State and startup
 
-The server keeps the immutable historical catalog in memory, but no per-user drafts, sessions or results. The client carries a versioned, HMAC-authenticated token in the JSON body. Treat it as opaque: it is signed, not encrypted, and contains only version and expiry, draft mode, team/year axes, selected IDs with their team/year, reroll usage, and a random per-draft nonce. Picks and rerolls preserve the nonce. The server derives the season seed from that nonce and its private key; the seed is not sent to the client. There are no unpicked candidates or stats in the token. Tokens expire 24 hours after start and are invalid after a process restart or on another instance. An older issued token can be replayed or used to fork a draft; there is no single-use token enforcement or anti-cheat guarantee. Clients should serialize commands and replace the token only on success.
+The server keeps the immutable historical catalog in memory. It does not durably store drafts, sessions or results; the optional queue temporarily holds active work and results in bounded process memory. The client carries a versioned, HMAC-authenticated token in the JSON body. Treat it as opaque: it is signed, not encrypted, and contains only version and expiry, draft mode, team/year axes, selected IDs with their team/year, reroll usage, and a random per-draft nonce. Picks and rerolls preserve the nonce. The server derives the season seed from that nonce and its private key; the seed is not sent to the client. There are no unpicked candidates or stats in the token. Tokens expire 24 hours after start and are invalid if the server key changes. Without a queue-enabled signing key on the existing app volume, this includes process restart. An older issued token can be replayed or used to fork a draft; there is no single-use token enforcement or anti-cheat guarantee. Clients should serialize commands and replace the token only on success.
 
 See [Railway startup and catalog configuration](railway.md) for the pinned seed and mounted snapshot. Without catalog configuration, `/healthz` still returns 200 for local development and all draft commands return 503. When a catalog is configured but cannot be loaded or initialized for drafting, `/healthz` and draft commands return 503. The same-origin browser client at `/` keeps its draft in memory, not in browser storage. Results simulation and deployment packaging are separate milestones.

@@ -1,6 +1,6 @@
 # 17-0 milestone tracker
 
-**Resume here:** M20 verified on the existing Railway pre-launch test target. M21 share-card checkpoint; verify exact-SHA CI and fetch a real hosted result page and PNG before M26. See the [draft API](game-api.md), [franchise and modes](franchise-and-modes.md), and [Railway guide](railway.md).
+**Resume here:** M20 and M21 verified on the existing Railway pre-launch test target. M26 private queue checkpoint; verify exact-SHA CI and whether the deployed app actually queues or falls back. See the [queue runbook](season-queue.md) and [Railway guide](railway.md). Launch remains open.
 
 ## Working agreement
 
@@ -33,6 +33,7 @@ One minor milestone per commit on `main`; push each independently to `origin/mai
 - [x] **M23 – Railway packaging.** Built Linux AMD64 and ARM64 images with a pinned catalog seed; verified empty-volume startup, unchanged restart, failure readiness, and corrupt-snapshot recovery in local Docker. Hosted staging remains M24.
 - [ ] **M24 – Railway staging.** After Railway target/cost approval, validate volume retention through redeploy, rollback, and share behavior.
 - [ ] **M25 – Production launch.** After launch approval, deploy, verify the public URL and seven-pick flow, and publish catalog refresh/recovery instructions.
+- [x] **M26 – Prioritized season ingress.** Private Redis orders opaque work IDs, while a single local worker generates seasons and stories. Exact rank/total snapshots, bounded FIFO aging, signed retries, and synchronous fallback are tested separately from hosted activation.
 
 ## Confirmed decisions
 
