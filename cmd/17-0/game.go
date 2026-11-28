@@ -31,6 +31,7 @@ type gameAPI struct {
 	index                 *catalog.Index
 	engine                *draft.Engine
 	key                   [32]byte
+	shareOrigin           string
 	seasonContext         *catalog.SeasonContextIndex
 	franchiseRatingInputs map[catalog.TeamKey]franchiseRatingInputs // immutable after startup
 	// Configured only when the release has validated context and a win model.
@@ -152,10 +153,13 @@ type gameResponse struct {
 }
 
 type gameResults struct {
-	Wins     int                 `json:"wins"`
-	Losses   int                 `json:"losses"`
-	Recap    string              `json:"recap"`
-	Timeline []gameTimelineEntry `json:"timeline"`
+	Wins      int                 `json:"wins"`
+	Losses    int                 `json:"losses"`
+	Recap     string              `json:"recap"`
+	Timeline  []gameTimelineEntry `json:"timeline"`
+	Grade     string              `json:"grade"`
+	GradeTone string              `json:"grade_tone"`
+	Share     *resultShare        `json:"share,omitempty"`
 }
 
 var gameSlots = [...]struct {
@@ -239,6 +243,8 @@ func (api *gameAPI) view(s gameState) (gameResponse, error) {
 			names[slot.Pick.Player.ID] = slot.Pick.Player.Name
 		}
 		v.Results = &gameResults{Wins: season.Wins, Losses: season.Losses, Recap: simulation.Recap(season, names), Timeline: seasonTimeline(season, names)}
+		v.Results.Grade, v.Results.GradeTone = resultGrade(season.Wins)
+		v.Results.Share = makeResultShare(api.shareOrigin, s.Mode, season.Wins)
 	}
 	return v, nil
 }

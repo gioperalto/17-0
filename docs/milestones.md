@@ -1,6 +1,6 @@
 # 17-0 milestone tracker
 
-**Resume here:** M20 results timeline and recap checkpoint. Verify exact-SHA CI and the actual season flow on the existing Railway pre-launch test target before M21. See the [draft API](game-api.md), [franchise and modes](franchise-and-modes.md), and [Railway guide](railway.md).
+**Resume here:** M20 verified on the existing Railway pre-launch test target. M21 share-card checkpoint; verify exact-SHA CI and fetch a real hosted result page and PNG before M26. See the [draft API](game-api.md), [franchise and modes](franchise-and-modes.md), and [Railway guide](railway.md).
 
 ## Working agreement
 
@@ -28,7 +28,7 @@ One minor milestone per commit on `main`; push each independently to `origin/mai
 - [x] **M18 – Stateless game interface.** Verified full drafts against the historical catalog in both modes: Standard receives eligible previews; Pro reveals only locked picks and their stats. Signed continuation state requires no server-side user storage.
 - [x] **M19 – Draft UI.** Same-origin mobile-first Bulma Draft Room with Standard/Pro, grouped rerolls, and upfront Franchise warning. Verified seven-pick flows, keyboard focus, and responsive layout locally. Post-push smoke target: [existing Railway endpoint](https://17-0-production-3fa30efe.up.railway.app/).
 - [x] **M20 – Results.** 17 chronological games from the approved simulation, with opponent, fictional venue, running record, and modeled injuries. The recap names drafted players and availability spans and distinguishes individual same-draw flips from other absences. Existing record and grades are unchanged.
-- [ ] **M21 – X sharing.** Include record and rating in the prefilled composer and copy fallback without automatic posting or persisted results.
+- [x] **M21 – X sharing.** Standard and Pro have distinct modals and public PNG scorecards. Copy the public result link or use the X composer; no automatic post, guaranteed preview, or stored draft data.
 - [ ] **M22 – Release QA and performance.** GitHub Actions checks draft JavaScript syntax and runs the Node renderer regressions alongside the Go suite. Full release QA and performance sign-off remain open.
 - [x] **M23 – Railway packaging.** Built Linux AMD64 and ARM64 images with a pinned catalog seed; verified empty-volume startup, unchanged restart, failure readiness, and corrupt-snapshot recovery in local Docker. Hosted staging remains M24.
 - [ ] **M24 – Railway staging.** After Railway target/cost approval, validate volume retention through redeploy, rollback, and share behavior.
@@ -38,7 +38,7 @@ One minor milestone per commit on `main`; push each independently to `origin/mai
 
 - **Draft:** Independent Franchise and Player Draw pairs, with a team and year reroll for each. Standard previews candidates; Pro hides the pool before selection. Both auto-select the highest-ranked eligible player, prohibit duplicate NFL players across seasons, and use the same WR pool. See [Franchise, schedule, and modes](franchise-and-modes.md).
 - **Persistence:** Keep the compact derived team/year catalog on the Railway volume. Do not persist raw season files, full rosters, or user draft data in the app.
-- **Results and sharing:** Launch with a roster rating and a projected 17-game record; include both when sharing on X.
+- **Results and sharing:** The public link carries only mode and wins; losses and the existing grade are derived. No roster or recap is shared.
 - **Injury history:** Use it to calibrate fictional in-season injuries and availability, not to check active injury status or change player ranking. See the [season simulation brief](season-simulation.md).
 - **Design:** Use [Bulma](https://bulma.io/documentation/start/responsiveness/) for a mobile-first layout. Verify draft and results on phone, tablet, and desktop.
 

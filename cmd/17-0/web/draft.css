@@ -98,6 +98,18 @@ main.shell { padding-block: 1.5rem 3rem; }
 .results-close { min-width: 44px; font-size: 1.3rem; }
 .results-record { font: 800 clamp(2.5rem, 12vw, 4.5rem)/1.1 var(--mono); }
 .record-line { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; }
+.difficulty-badge { border: 1px solid #799481; border-radius: 999px; padding: .15rem .55rem; font-weight: 750; }
+#results-dialog.results-pro { --card: #211827; --ink: #fff3e4; --line: #a46572; --accent: #ffbd7e; }
+#results-dialog.results-pro .button.primary, #results-dialog.results-pro .button.secondary:hover { color: #221521; }
+#results-dialog.results-pro .button.primary:hover:not(:disabled) { background: #ffddae; }
+.results-pro .difficulty-badge { background: #ffbd7e; color: #221521; border-color: #ffbd7e; }
+#results-share .results-actions { margin-top: .65rem; }
+.share-note { margin-top: .55rem; font-size: .9rem; }
+#manual-share-url { display: block; width: 100%; padding: .4rem; color: #15251b; background: #fff; }
+.share-page main { max-width: 56rem; margin: 2rem auto; padding: 0 1rem; }
+.share-page h1 { font-size: clamp(1.45rem, 4vw, 2.4rem); font-weight: 800; }
+.share-page img { display: block; width: 100%; height: auto; margin: 1rem 0; }
+.share-page a { display: inline-flex; margin-top: 1rem; }
 .score-chip, .record-grade {
   display: inline-block;
   padding: .06em .48em;

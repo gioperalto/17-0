@@ -43,8 +43,7 @@ const pairText = (pair) => `${pair.season} ${pair.name}`;
 const number = new Intl.NumberFormat("en-US", {maximumFractionDigits: 1});
 
 const scoreBands = [[96, "dark-green"], [80, "light-green"], [70, "yellow"], [60, "orange"], [0, "red"]];
-const recordGrades = [[17, "S+", "gold"], [16, "S", "dark-green"], [12, "A", "emerald"],
-  [10, "B", "light-green"], [7, "C", "yellow"], [5, "D", "orange"], [0, "F", "red"]];
+
 
 function validScore(score) {
   return Number.isFinite(score) && score >= 0 && score <= 100;
@@ -208,13 +207,45 @@ function openResults() {
   if (!results || resultsDialog.open) return;
   clearResultsRecap();
   byID("results-record").textContent = `${results.wins}–${results.losses}`;
-  const [, grade, tone] = recordGrades.find(([minWins]) => results.wins >= minWins);
   const chip = byID("results-grade");
-  chip.textContent = grade;
-  chip.className = `record-grade tone-${tone}`;
+  chip.textContent = results.grade;
+  chip.className = `record-grade tone-${results.grade_tone}`;
+  resultsDialog.className = view.mode === "pro" ? "results-pro" : "";
+  byID("results-difficulty").textContent = view.mode === "pro" ? "Pro · Hard" : "Standard";
+  clearShare();
+  if (results.share) {
+    byID("share-x").setAttribute("href", results.share.intent_url);
+    byID("results-share").hidden = false;
+  }
   resultsDialog.showModal();
   resultsDialog.scrollTop = 0;
 }
+
+function clearShare() {
+  byID("results-share").hidden = true;
+  byID("share-x").removeAttribute("href");
+  byID("share-status").textContent = "";
+  byID("manual-share").hidden = true;
+  byID("manual-share-url").value = "";
+}
+
+byID("copy-result").addEventListener("click", async () => {
+  const share = completedResults(view)?.share;
+  if (!share || !resultsDialog.open) return;
+  const stillOpen = () => resultsDialog.open && completedResults(view)?.share === share;
+  try {
+    await navigator.clipboard.writeText(share.url);
+    if (stillOpen()) byID("share-status").textContent = "Link copied.";
+  } catch {
+    if (!stillOpen()) return;
+    const input = byID("manual-share-url");
+    byID("manual-share").hidden = false;
+    input.value = share.url;
+    input.focus();
+    input.select();
+    byID("share-status").textContent = "Copy the selected result link.";
+  }
+});
 
 function render() {
   setup.hidden = view !== null;
@@ -298,6 +329,9 @@ function resetDraft() {
   const grade = byID("results-grade");
   grade.textContent = "";
   grade.className = "record-grade";
+  resultsDialog.className = "";
+  byID("results-difficulty").textContent = "";
+  clearShare();
   clearResultsRecap();
   status.textContent = "";
   error.textContent = "";
@@ -314,6 +348,7 @@ viewResults.addEventListener("click", openResults);
 function dismissResults() {
   resultsDialog.close();
   clearResultsRecap();
+  clearShare();
   viewResults.focus();
 }
 byID("close-results").addEventListener("click", dismissResults);

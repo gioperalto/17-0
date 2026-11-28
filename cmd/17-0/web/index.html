@@ -90,7 +90,7 @@
       </footer>
     </section>
   </main>
-  <dialog id="results-dialog" aria-labelledby="results-title" aria-describedby="results-record results-grade-label results-grade">
+  <dialog id="results-dialog" aria-labelledby="results-title" aria-describedby="results-record results-grade-label results-grade results-difficulty">
     <div class="results-heading">
       <h2 id="results-title" class="eyebrow" tabindex="-1" autofocus>Projected record</h2>
       <button type="button" class="button secondary results-close" id="close-results" aria-label="Close results">×</button>
@@ -99,11 +99,21 @@
       <p id="results-record" class="results-record"></p>
       <span id="results-grade-label" class="is-sr-only">Grade</span>
       <span id="results-grade" class="record-grade"></span>
+      <span id="results-difficulty" class="difficulty-badge"></span>
     </div>
     <div class="results-actions">
       <button type="button" class="button primary" id="see-results" aria-controls="results-recap">See results</button>
       <button type="button" class="button secondary" id="restart-results">Start over</button>
     </div>
+    <section id="results-share" hidden aria-label="Share result">
+      <div class="results-actions">
+        <a id="share-x" class="button secondary" target="_blank" rel="noopener noreferrer">Share on X</a>
+        <button id="copy-result" type="button" class="button secondary">Copy link</button>
+      </div>
+      <p class="share-note">The public card includes only your record, grade, and difficulty—not your roster or recap. X opens a composer; preview display is up to X.</p>
+      <p id="share-status" role="status"></p>
+      <label id="manual-share" hidden>Result link <input id="manual-share-url" type="url" readonly></label>
+    </section>
     <section id="results-recap" hidden aria-labelledby="results-recap-title">
       <h3 id="results-recap-title" tabindex="-1">Season recap</h3>
       <div id="results-recap-text"></div>

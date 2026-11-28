@@ -11,7 +11,12 @@ function board() {
     children = [];
     hidden = false;
     open = false;
-    addEventListener() {}
+    attrs = {};
+    listeners = {};
+    addEventListener(event, handler) { this.listeners[event] = handler; }
+    setAttribute(key, val) { this.attrs[key] = val; }
+    removeAttribute(key) { delete this.attrs[key]; }
+    select() { this.selected = true; }
     showModal() { this.open = true; }
     close() { this.open = false; }
     focus() {}
@@ -23,7 +28,7 @@ function board() {
     if (!elements.has(id)) elements.set(id, new Element());
     return elements.get(id);
   };
-  const context = vm.createContext({document: {getElementById: get, createElement: () => new Element()}});
+  const context = vm.createContext({navigator:{}, document: {getElementById: get, createElement: () => new Element()}});
   vm.runInContext(fs.readFileSync(`${__dirname}/web/draft.js`, 'utf8'), context);
   const render = (state) => {
     context.state = state;
@@ -79,10 +84,11 @@ test('grades every valid final record, never an incomplete draft', () => {
   ui.run('view = {complete:false, results:{wins:17, losses:0, recap:"Recap"}}; openResults()');
   assert.equal(ui.get('results-dialog').open, false);
   const grades = ['F','F','F','F','F','D','D','C','C','C','B','B','A','A','A','A','S','S+'];
+  const gradeTones = {'F':'red','D':'orange','C':'yellow','B':'light-green','A':'emerald','S':'dark-green','S+':'gold'};
   const tones = new Map();
   for (const [wins, grade] of grades.entries()) {
     ui.get('results-dialog').open = false;
-    ui.run(`view = {complete:true, results:{wins:${wins}, losses:${17-wins}, recap:"Recap"}}; openResults()`);
+    ui.run(`view = {complete:true, results:{wins:${wins}, losses:${17-wins}, recap:"Recap", grade:'${grade}', grade_tone:'${gradeTones[grade]}'}}; openResults()`);
     assert.equal(ui.get('results-record').textContent, `${wins}–${17-wins}`);
     const chip = ui.get('results-grade');
     assert.equal(chip.textContent, grade);
@@ -113,4 +119,24 @@ test('shows all played games, distinguishes flips and clears results on reset', 
     assert.equal(ui.get('results-grade').textContent, '');
     assert.equal(ui.get('results-dialog').open, false);
   }
+});
+
+test('copies only the card link, offers selectable fallback and resets share UI', async () => {
+  const ui = board();
+  ui.run(`view = {mode:'pro',complete:true,results:{wins:17,losses:0,recap:'Recap',grade:'S+',grade_tone:'gold',
+    share:{url:'https://game.example/share/pro/17',intent_url:'https://x.com/intent/tweet?url=share'}}}; openResults()`);
+  assert.equal(ui.get('results-difficulty').textContent, 'Pro · Hard');
+  assert.equal(ui.get('results-dialog').className, 'results-pro');
+  assert.equal(ui.get('share-x').attrs.href,'https://x.com/intent/tweet?url=share');
+  await ui.get('copy-result').listeners.click();
+  assert.equal(ui.get('manual-share').hidden,false);
+  assert.equal(ui.get('manual-share-url').value,'https://game.example/share/pro/17');
+  assert.ok(ui.get('manual-share-url').selected);
+  ui.run('let copied; navigator.clipboard={writeText: async (text) => {copied=text;}}');
+  await ui.get('copy-result').listeners.click();
+  assert.equal(ui.run('copied'),'https://game.example/share/pro/17');
+  assert.equal(ui.get('share-status').textContent,'Link copied.');
+  ui.run('resetDraft()');
+  assert.equal(ui.get('share-x').attrs.href, undefined);
+  assert.equal(ui.get('manual-share-url').value,'');
 });

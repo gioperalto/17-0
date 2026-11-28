@@ -72,6 +72,7 @@ func startupHandlerWithSeason(factory seasonRunnerFactory) http.Handler {
 
 func (app *application) handler() http.Handler {
 	mux := http.NewServeMux()
+	origin := shareOrigin()
 	var game *gameAPI
 	if app.catalog != nil {
 		var err error
@@ -80,6 +81,7 @@ func (app *application) handler() http.Handler {
 			slog.Error("draft unavailable", "error", err)
 		} else {
 			game.seasonContext = app.seasonContext
+			game.shareOrigin = origin
 			if app.seasonContext != nil {
 				for _, key := range app.catalog.Keys() {
 					if key.Season < draft.FirstSeason {
@@ -104,6 +106,7 @@ func (app *application) handler() http.Handler {
 	}
 	registerGame(mux, game)
 	registerUI(mux)
+	registerShare(mux, origin)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		body := "ok\n"
