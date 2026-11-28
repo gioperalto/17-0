@@ -5,10 +5,14 @@ const vm = require('node:vm');
 
 function board() {
   class Element {
-    textContent = '';
+    text = '';
+    get textContent() { return this.text + this.children.map((el) => el.textContent).join(''); }
+    set textContent(text) { this.text = text; this.children = []; }
     children = [];
     hidden = false;
+    open = false;
     addEventListener() {}
+    showModal() { this.open = true; }
     append(...nodes) { this.children.push(...nodes); }
     replaceChildren() { this.children = []; }
   }
@@ -19,12 +23,13 @@ function board() {
   };
   const context = vm.createContext({document: {getElementById: get, createElement: () => new Element()}});
   vm.runInContext(fs.readFileSync(`${__dirname}/web/draft.js`, 'utf8'), context);
-  return (state) => {
+  const render = (state) => {
     context.state = state;
     vm.runInContext('view = state; renderFranchiseHistory()', context);
     const scores = get('franchise-ratings');
     return {hidden: scores.hidden, lines: scores.children.map((el) => el.textContent)};
   };
+  return Object.assign(render, {get, run: (code) => vm.runInContext(code, context)});
 }
 const franchise_ratings = {overall: 62.5, ownership: 50, talent: 0, coaching: 90, ownership_estimated: true};
 
@@ -49,4 +54,39 @@ test('replaces ratings on each render and clears an absent or invalid payload', 
   assert.match(render({mode: 'standard', franchise_ratings: {...franchise_ratings, overall: 70}}).lines[0], /70 \/ 100/);
   assert.deepEqual(render({mode: 'standard', franchise_ratings: {...franchise_ratings, coaching: 101}}), {hidden: true, lines: []});
   assert.deepEqual(render({mode: 'standard'}), {hidden: true, lines: []});
+});
+
+test('colors all score ranges, keeps missing scores neutral and preserves the 96 cutoff', () => {
+  const ui = board();
+  for (const [score, tone] of [[0, 'red'], [59.99, 'red'], [60, 'orange'], [69.99, 'orange'], [70, 'yellow'], [79.99, 'yellow'], [80, 'light-green'], [95.99, 'light-green'], [96, 'dark-green'], [100, 'dark-green']]) {
+    ui.run(`{const c = byID('test-player'); c.replaceChildren(); playerDetails(c, {name:'Player',rating:${score}}, '');}`);
+    const row = ui.get('test-player').children[1];
+    assert.equal(row.children[0]?.className, `score-chip tone-${tone}`, String(score));
+  }
+  ui.run('playerDetails(byID("unrated"), {name:"Player"}, "")');
+  assert.equal(ui.get('unrated').children[1].textContent, 'Not scored');
+  assert.equal(ui.get('unrated').children[1].children.length, 0);
+  ui({mode: 'standard', franchise_ratings: {overall: 95.99, ownership: 49, talent: 65, coaching: 96, ownership_estimated: true}});
+  const lines = ui.get('franchise-ratings').children;
+  assert.equal(lines[0].textContent, 'Overall: 95.9 / 100 (estimate)');
+  assert.deepEqual(lines.map((line) => line.children[0].className), ['score-chip tone-light-green', 'score-chip tone-red', 'score-chip tone-orange', 'score-chip tone-dark-green']);
+});
+
+test('grades every valid final record, never an incomplete draft', () => {
+  const ui = board();
+  ui.run('view = {complete:false, results:{wins:17, losses:0, recap:"Recap"}}; openResults()');
+  assert.equal(ui.get('results-dialog').open, false);
+  const grades = ['F','F','F','F','F','D','D','C','C','C','B','B','A','A','A','A','S','S+'];
+  const tones = new Map();
+  for (const [wins, grade] of grades.entries()) {
+    ui.get('results-dialog').open = false;
+    ui.run(`view = {complete:true, results:{wins:${wins}, losses:${17-wins}, recap:"Recap"}}; openResults()`);
+    assert.equal(ui.get('results-record').textContent, `${wins}–${17-wins}`);
+    const chip = ui.get('results-grade');
+    assert.equal(chip.textContent, grade);
+    assert.match(chip.className, /tone-/);
+    if (tones.has(grade)) assert.equal(chip.className, tones.get(grade));
+    tones.set(grade, chip.className);
+  }
+  assert.equal(new Set(tones.values()).size, 7);
 });

@@ -42,6 +42,23 @@ function button(text, className) {
 const pairText = (pair) => `${pair.season} ${pair.name}`;
 const number = new Intl.NumberFormat("en-US", {maximumFractionDigits: 1});
 
+const scoreBands = [[96, "dark-green"], [80, "light-green"], [70, "yellow"], [60, "orange"], [0, "red"]];
+const recordGrades = [[17, "S+", "gold"], [16, "S", "dark-green"], [12, "A", "emerald"],
+  [10, "B", "light-green"], [7, "C", "yellow"], [5, "D", "orange"], [0, "F", "red"]];
+
+function validScore(score) {
+  return Number.isFinite(score) && score >= 0 && score <= 100;
+}
+
+function scoreChip(score) {
+  const band = (value) => scoreBands.find((entry) => value >= entry[0]);
+  const actual = band(score);
+  const rounded = number.format(score);
+  // A rounded label must not claim the next color band (e.g. 95.99 → 96).
+  const label = band(Number(rounded)) === actual ? rounded : number.format(Math.floor(score * 10) / 10);
+  return el("span", `${label} / 100`, `score-chip tone-${actual[1]}`);
+}
+
 function renderFranchiseHistory() {
   const disclosed = view && (view.mode === "standard" || view.complete);
   const leadership = disclosed ? view.leadership : null;
@@ -70,22 +87,27 @@ function renderFranchiseHistory() {
   const scores = byID("franchise-ratings");
   const fields = [["overall", "Overall"], ["ownership", "Ownership"], ["talent", "Talent"], ["coaching", "Coaching"]];
   scores.replaceChildren();
-  scores.hidden = !ratings || !fields.every(([key]) => Number.isFinite(ratings[key]) && ratings[key] >= 0 && ratings[key] <= 100);
+  scores.hidden = !ratings || !fields.every(([key]) => validScore(ratings[key]));
   if (scores.hidden) return;
   const ownershipEstimated = ratings.ownership_estimated === true;
   const coachingEstimated = ratings.coaching_estimated === true;
   for (const [key, label] of fields) {
     const estimate = (key === "overall" && (ownershipEstimated || coachingEstimated)) ||
       (key === "ownership" && ownershipEstimated) || (key === "coaching" && coachingEstimated);
-    scores.append(el("li", `${label}: ${number.format(ratings[key])} / 100${estimate ? " (estimate)" : ""}`));
+    const row = el("li", `${label}: `);
+    row.append(scoreChip(ratings[key]));
+    if (estimate) row.append(el("span", " (estimate)"));
+    scores.append(row);
   }
 }
 
 function playerDetails(container, player, heading, draw) {
   container.append(el("strong", `${heading}${player.name}`));
   if (draw) container.append(el("p", pairText(draw), "slot-note"));
-  const score = player.rating == null ? "Not scored" : `${number.format(player.rating)} / 100`;
-  container.append(el("p", score, "stats"));
+  const score = el("p", "", "stats");
+  if (validScore(player.rating)) score.append(scoreChip(player.rating));
+  else score.textContent = "Not scored";
+  container.append(score);
 }
 
 function renderControls(group) {
@@ -186,6 +208,10 @@ function openResults() {
   if (!results || resultsDialog.open) return;
   clearResultsRecap();
   byID("results-record").textContent = `${results.wins}–${results.losses}`;
+  const [, grade, tone] = recordGrades.find(([minWins]) => results.wins >= minWins);
+  const chip = byID("results-grade");
+  chip.textContent = grade;
+  chip.className = `record-grade tone-${tone}`;
   resultsDialog.showModal();
   resultsDialog.scrollTop = 0;
 }
@@ -269,6 +295,9 @@ function resetDraft() {
   view = null;
   resultsDialog.close();
   byID("results-record").textContent = "";
+  const grade = byID("results-grade");
+  grade.textContent = "";
+  grade.className = "record-grade";
   clearResultsRecap();
   status.textContent = "";
   error.textContent = "";

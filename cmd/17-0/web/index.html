@@ -90,12 +90,16 @@
       </footer>
     </section>
   </main>
-  <dialog id="results-dialog" aria-labelledby="results-title" aria-describedby="results-record">
+  <dialog id="results-dialog" aria-labelledby="results-title" aria-describedby="results-record results-grade-label results-grade">
     <div class="results-heading">
       <h2 id="results-title" class="eyebrow" tabindex="-1" autofocus>Projected record</h2>
       <button type="button" class="button secondary results-close" id="close-results" aria-label="Close results">×</button>
     </div>
-    <p id="results-record" class="results-record"></p>
+    <div class="record-line">
+      <p id="results-record" class="results-record"></p>
+      <span id="results-grade-label" class="is-sr-only">Grade</span>
+      <span id="results-grade" class="record-grade"></span>
+    </div>
     <section id="results-recap" hidden aria-labelledby="results-recap-title">
       <h3 id="results-recap-title" tabindex="-1">Season recap</h3>
       <p id="results-recap-text"></p>

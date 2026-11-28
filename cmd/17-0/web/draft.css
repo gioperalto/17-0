@@ -97,6 +97,25 @@ main.shell { padding-block: 1.5rem 3rem; }
 .results-heading .eyebrow { color: var(--accent); }
 .results-close { min-width: 44px; font-size: 1.3rem; }
 .results-record { font: 800 clamp(2.5rem, 12vw, 4.5rem)/1.1 var(--mono); }
+.record-line { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; }
+.score-chip, .record-grade {
+  display: inline-block;
+  padding: .06em .48em;
+  border: 1px solid var(--chip-border);
+  border-radius: 999px;
+  background: var(--chip-bg);
+  color: var(--chip-ink);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.record-grade { min-width: 2.2em; text-align: center; font: 800 1.15rem/1.5 var(--mono); }
+.tone-red { --chip-bg: #ffe7e7; --chip-ink: #831d25; --chip-border: #e6b4b7; }
+.tone-orange { --chip-bg: #ffebd6; --chip-ink: #79320d; --chip-border: #e7bc91; }
+.tone-yellow { --chip-bg: #fff2b5; --chip-ink: #604600; --chip-border: #d9c367; }
+.tone-light-green { --chip-bg: #e5f4c6; --chip-ink: #31520f; --chip-border: #bdcf91; }
+.tone-emerald { --chip-bg: #b8e6cd; --chip-ink: #104930; --chip-border: #87bc9d; }
+.tone-dark-green { --chip-bg: #176438; --chip-ink: #fff; --chip-border: #14522e; }
+.tone-gold { --chip-bg: #f3cb62; --chip-ink: #4a3300; --chip-border: #d0a742; }
 .results-actions { justify-content: flex-start; flex-wrap: wrap; margin-top: 1rem; }
 #results-recap { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); }
 #results-recap-title { font-weight: 700; margin-bottom: .35rem; }
