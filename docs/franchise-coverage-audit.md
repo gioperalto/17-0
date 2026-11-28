@@ -35,6 +35,8 @@ The rerun leaves 67 Ownership flags and increases Coaching flags from 227 to 234
 
 The follow-up adds 69 cited tenure rows across 171 franchise-seasons. Row-level sources are linked in the personnel CSV. Every season has a named personnel assignment; 9 are partial. The remaining 53 sides are ATL 2003 (1), 2020 (11); CAR 2020 (2); CLE 2004 (5), 2009 (8); DET 2020 (5); LV 2011 (12); NO 2012 (8); PHI 2015 (1). These intervals need more boundary or role evidence, or an explicit sourced account of shared or vacant authority; unassigned does not mean vacant.
 
+The draft view now explains five documented shared arrangements (Raiders 2011, Saints 2012, Eagles 2015, Falcons 2020 and Lions 2020) covering 37 of the 53 sides without a named lead. These do not count as individual assignments. The four other intervals still lack a verified staffing account. Source links and exact stint boundaries are in `cmd/17-0/game_staffing.go`.
+
 Reproduce using the checksum-pinned schedule and standings in [season-context.md](season-context.md) and run `TestHistoricalLeadershipAudit`, `TestHistoricalLeadershipProjectionAudit`, `TestHistoricalRatedSeasonContextArtifact`, and `TestBundledRatedSeasonContextLoad`. The last test opens the shipped artifact with its trusted digest and the actual release catalog's playable keys.
 
 ## Sources

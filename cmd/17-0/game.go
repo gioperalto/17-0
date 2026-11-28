@@ -168,19 +168,19 @@ type gameSlot struct {
 }
 
 type gameResponse struct {
-	Mode             string                     `json:"mode"`
-	Token            string                     `json:"token"`
-	Franchise        gamePair                   `json:"franchise"`
-	Draw             *gamePair                  `json:"draw"`
-	Roster           []gameSlot                 `json:"roster"`
-	Complete         bool                       `json:"complete"`
-	FranchiseLocked  bool                       `json:"franchise_locked"`
-	Rerolls          map[string]bool            `json:"rerolls_used"`
-	Previews         map[string][]gamePlayer    `json:"previews,omitempty"`
-	Leadership       *catalog.LeadershipSummary `json:"leadership,omitempty"`
-	FranchiseRatings *gameFranchiseRatings      `json:"franchise_ratings,omitempty"`
-	Results          *gameResults               `json:"results,omitempty"`
-	SeasonQueue      *seasonQueueStatus         `json:"season_queue,omitempty"`
+	Mode             string                  `json:"mode"`
+	Token            string                  `json:"token"`
+	Franchise        gamePair                `json:"franchise"`
+	Draw             *gamePair               `json:"draw"`
+	Roster           []gameSlot              `json:"roster"`
+	Complete         bool                    `json:"complete"`
+	FranchiseLocked  bool                    `json:"franchise_locked"`
+	Rerolls          map[string]bool         `json:"rerolls_used"`
+	Previews         map[string][]gamePlayer `json:"previews,omitempty"`
+	Leadership       *gameLeadership         `json:"leadership,omitempty"`
+	FranchiseRatings *gameFranchiseRatings   `json:"franchise_ratings,omitempty"`
+	Results          *gameResults            `json:"results,omitempty"`
+	SeasonQueue      *seasonQueueStatus      `json:"season_queue,omitempty"`
 }
 
 type gameResults struct {
@@ -223,7 +223,7 @@ func (api *gameAPI) view(s gameState) (gameResponse, error) {
 	if s.Mode == "standard" || v.Complete {
 		if api.seasonContext != nil {
 			if row, ok := api.seasonContext.Lookup(d.Franchise); ok {
-				v.Leadership = &row.Leadership
+				v.Leadership = leadershipView(d.Franchise, row.Leadership)
 			}
 		}
 		v.FranchiseRatings = api.franchiseRatings(d.Franchise)
