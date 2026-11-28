@@ -12,6 +12,9 @@ type RatedPlayer struct {
 	Rating float64
 }
 
+// EliteRating is the inclusive cutoff for the game-changer tier.
+const EliteRating = 95
+
 // Matchup describes an opponent and physical site in fictional game order.
 // OpponentMargin is historical points scored minus points allowed per completed
 // game, not the season total. Zero represents a league-average opponent.
@@ -31,8 +34,13 @@ func NewWinModel(roster []RatedPlayer, ownership, coaching float64, matchups [Ga
 	if !(ownership >= 0 && ownership <= 100) || !(coaching >= 0 && coaching <= 100) {
 		return nil, fmt.Errorf("ownership and coaching must be in [0, 100]")
 	}
-	var sum float64
+	var sum, rosterImpact float64
 	penaltyByID := make(map[string]int, len(roster))
+	type elitePlayer struct {
+		id    string
+		bonus float64
+	}
+	var elite []elitePlayer
 	for _, player := range roster {
 		if player.ID == "" {
 			return nil, fmt.Errorf("missing simulation player ID")
@@ -49,6 +57,21 @@ func NewWinModel(roster []RatedPlayer, ownership, coaching float64, matchups [Ga
 		}
 		sum += player.Rating
 		penaltyByID[player.ID] = penalty
+		if player.Rating >= EliteRating {
+			bonus := .012 + .018*(player.Rating-EliteRating)
+			rosterImpact += bonus
+			elite = append(elite, elitePlayer{player.ID, bonus})
+		}
+		if gap := 65 - player.Rating; gap > 0 {
+			switch player.Role {
+			case "QB":
+				rosterImpact -= .012 * gap
+			case "D/ST":
+				rosterImpact -= .008 * gap
+			case "K":
+				rosterImpact -= .006 * gap
+			}
+		}
 	}
 	// Ownership acts through the organization: coaching gets five times its weight.
 	// Equal inputs land on their common score, including the three anchors.
@@ -61,7 +84,7 @@ func NewWinModel(roster []RatedPlayer, ownership, coaching float64, matchups [Ga
 	}
 	// Provisional: each roster mean point shifts log odds by 0.04 relative to
 	// the healthy elite reference (95). This is not the displayed draft rating.
-	baseline := coachingLogOdds + 0.04*(sum/float64(len(roster))-95)
+	baseline := coachingLogOdds + 0.04*(sum/float64(len(roster))-95) + rosterImpact
 	var logOdds [Games]float64
 	for i, matchup := range matchups {
 		field, ok := matchup.Field.logOdds()
@@ -91,7 +114,14 @@ func NewWinModel(roster []RatedPlayer, ownership, coaching float64, matchups [Ga
 				seen[id] = true
 			}
 		}
-		return 1 / (1 + math.Exp(float64(penalty)/100-logOdds[game-1]))
+		// Sum bonuses in roster order so the absence set has a stable result.
+		var lostElite float64
+		for _, player := range elite {
+			if seen[player.id] {
+				lostElite += player.bonus
+			}
+		}
+		return 1 / (1 + math.Exp(float64(penalty)/100+lostElite-logOdds[game-1]))
 	}, nil
 }
 

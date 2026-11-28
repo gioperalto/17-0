@@ -22,7 +22,7 @@ var achievementCatalog = [...]achievement{
 	{ID: "injured", Name: "Full Waiting Room", Criteria: "Have at least three different drafted players miss a game due to injury in one season.", Mark: "IR"},
 	{ID: "homecoming", Name: "Homecoming", Criteria: "Complete a draft with a QB from the exact franchise and year you are running.", Mark: "QB"},
 	{ID: "winless", Name: "The Reverse Sweep", Criteria: "Finish a season 0–17.", Mark: "0–17", Theme: "reverse"},
-	{ID: "elite", Name: "All-Pro Assembly", Criteria: "Complete a draft with ratings of 96 or higher in all seven slots.", Mark: "96+", Theme: "emerald"},
+	{ID: "elite", Name: "All-Pro Assembly", Criteria: "Complete a draft with ratings of 95 or higher in all seven slots.", Mark: "95+", Theme: "emerald"},
 	{ID: "hospital", Name: "Walking Wounded", Criteria: "Complete a Standard draft with high injury risk in all six modeled slots (excludes D/ST).", Mark: "HIGH", Theme: "triage"},
 	{ID: "first", Name: "On the Board", Criteria: "Finish a season.", Mark: "17"},
 	{ID: "pro", Name: "No Cheat Sheet", Criteria: "Finish a season in Pro mode.", Mark: "PRO"},
@@ -51,7 +51,7 @@ func rosterAchievements(s gameState, roster []gameSlot) []achievement {
 			return nil
 		}
 		p := slot.Pick.Player
-		elite = elite && p.Rating != nil && *p.Rating >= 96 && *p.Rating <= 100
+		elite = elite && p.Rating != nil && *p.Rating >= simulation.EliteRating && *p.Rating <= 100
 		if slot.Slot != "D/ST" {
 			hospital = hospital && p.InjuryRisk == "high"
 		}

@@ -15,7 +15,7 @@ A shared link verifies that the game issued the achievement, not who earned it. 
 - **Full Waiting Room:** At least three distinct drafted players are injured during one season. Multiple absences for the same player count once.
 - **Homecoming:** The draft QB’s team and year both match the selected franchise.
 - **The Reverse Sweep:** Finish 0–17. Unlocks **Wrong End Zone**, which changes the masthead wordmark to 0–17 when equipped.
-- **All-Pro Assembly:** All seven slots, including kicker and D/ST, have a raw rating of at least 96. Unlocks **Emerald Club**.
+- **All-Pro Assembly:** All seven slots, including kicker and D/ST, have a raw rating of at least 95. Unlocks **Emerald Club**.
 - **Walking Wounded:** Every player except D/ST has high injury risk. Standard only, so Pro does not reveal hidden risk information. Unlocks **Blue Tent**.
 - **On the Board:** Finish a season.
 - **No Cheat Sheet:** Finish a season in Pro.

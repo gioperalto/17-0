@@ -14,7 +14,7 @@ func TestHealthyEliteWeakDivisionTargets(t *testing.T) {
 	for i := range 6 {
 		slate[i].OpponentMargin = -4
 	}
-	for _, tt := range []struct{ org, perfect, min15 float64 }{{20, .01, .20}, {50, .04, .50}, {80, .10, .75}} {
+	for _, tt := range []struct{ org, perfect, min15 float64 }{{20, .0142, .25}, {50, .0497, .55}, {80, .1144, .80}} {
 		model, err := NewSeasonWinModel(roster, tt.org, tt.org, slate)
 		if err != nil {
 			t.Fatal(err)
@@ -24,7 +24,7 @@ func TestHealthyEliteWeakDivisionTargets(t *testing.T) {
 		if math.Abs(p[0]-tt.perfect) > .001 || p[0]+p[1]+p[2] < tt.min15 {
 			t.Errorf("organization %.0f outside targets", tt.org)
 		}
-		if tt.org == 80 && math.Abs(p[1]-.50) > .01 {
+		if tt.org == 80 && math.Abs(p[1]-.526) > .01 {
 			t.Error("16–1 outside target")
 		}
 		injured := recordDistribution(model, []string{"qb"})

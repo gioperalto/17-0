@@ -146,7 +146,7 @@ func TestRosterAchievements(t *testing.T) {
 		{"standard", "standard", nil, []string{"homecoming", "elite", "hospital"}},
 		{"pro", "pro", nil, []string{"homecoming", "elite"}},
 		{"different year", "standard", func(d *draft.State, _ []gameSlot) { d.Roster[draft.QB].Draw.Season++ }, []string{"elite", "hospital"}},
-		{"raw rating threshold", "standard", func(_ *draft.State, roster []gameSlot) { *roster[draft.DST].Pick.Player.Rating = 95.99 }, []string{"homecoming", "hospital"}},
+		{"raw rating threshold", "standard", func(_ *draft.State, roster []gameSlot) { *roster[draft.DST].Pick.Player.Rating = 94.99 }, []string{"homecoming", "hospital"}},
 		{"missing risk", "standard", func(_ *draft.State, roster []gameSlot) { roster[draft.K].Pick.Player.InjuryRisk = "" }, []string{"homecoming", "elite"}},
 		{"incomplete", "standard", func(d *draft.State, _ []gameSlot) { d.Roster[draft.QB].ID = "" }, nil},
 	} {
@@ -156,7 +156,7 @@ func TestRosterAchievements(t *testing.T) {
 			roster := make([]gameSlot, len(gameSlots))
 			for i, slot := range gameSlots {
 				d.Roster[slot.slot] = draft.Selection{Draw: team, ID: slot.name}
-				rating, risk := 96.0, "high"
+				rating, risk := 95.0, "high"
 				if slot.slot == draft.DST {
 					risk = ""
 				}

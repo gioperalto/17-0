@@ -47,7 +47,7 @@ function button(text, className) {
 const pairText = (pair) => `${pair.season} ${pair.name}`;
 const number = new Intl.NumberFormat("en-US", {maximumFractionDigits: 1});
 
-const scoreBands = [[96, "dark-green"], [80, "light-green"], [70, "yellow"], [60, "orange"], [0, "red"]];
+const scoreBands = [[95, "dark-green"], [80, "light-green"], [70, "yellow"], [60, "orange"], [0, "red"]];
 
 
 function validScore(score) {
