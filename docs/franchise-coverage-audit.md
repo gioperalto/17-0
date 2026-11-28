@@ -7,8 +7,8 @@ The checksum-pinned 2002–2025 schedule has 768 franchise-seasons and 12,446 co
 | Evidence | Before | After |
 | --- | ---: | ---: |
 | Personnel, any game | 316 / 768 | 768 / 768 |
-| Personnel, every played game | 312 / 768 | 756 / 768 |
-| Unassigned personnel game sides | 7,332 | 76 |
+| Personnel, every played game | 312 / 768 | 758 / 768 |
+| Unassigned personnel game sides | 7,332 | 54 |
 | Sourced interim/acting coaching sides | 36 | 323 |
 | Coach names corrected versus raw feed | 24 | 87 |
 
@@ -23,13 +23,15 @@ The checksum-pinned 2002–2025 schedule has 768 franchise-seasons and 12,446 co
 
 Miami identifies Chris Grier as its GM for 2016–2018, even though he reported to football operations EVP Mike Tannenbaum until the 2018 season ended. The named role here is GM, not the ultimate decision-maker. [Club announcement](https://www.miamidolphins.com/news/miami-dolphins-announce-general-manager-chris-grier-to-oversee-football-operatio); [AP reporting on the original appointment](https://www.foxsports.com/stories/nfl/dolphins-finalize-hiring-of-chris-grier-as-general-manager).
 
+Washington’s 2002 records document Joe Mendes as the football operations lead before Cerrato took over personnel. In 2005, Charley Armey was the Rams’ titled GM while Mike Martz was on leave; this does not assert interim coach Joe Vitt inherited personnel authority. Both sources are in the tenure CSV.
+
 ## Ratings and remaining gaps
 
 The UI shows one game-ratings note, with the affected components named where evidence is thin. The existing API flags stay intact. Ownership and Coaching require prior games on the same franchise under the matched tenure, looking back up to three seasons. A short sample is pulled toward 50; no match is 50. The flag means at least one played side has fewer than 16 matched prior games. A known incoming coach or owner can therefore still have limited data. Personnel is displayed independently and is not a score input.
 
 The rerun leaves 67 Ownership flags and increases Coaching flags from 227 to 234. The corrections split previously conflated appointments; 25 Coaching rating inputs change, while all Ownership ratings, ownership terms, and opponent rows are unchanged. No formula, threshold, API shape, or Pro disclosure rule changed.
 
-The follow-up adds 66 cited tenure rows across 171 franchise-seasons. Row-level sources are linked in the personnel CSV. Every season has a named personnel assignment; 12 are partial. The remaining 76 sides are ATL 2003 (1), 2020 (11); CAR 2020 (2); CLE 2004 (5), 2009 (8); DET 2020 (5); LA 2005 (11); LV 2011 (12); MIA 2015 (1); NO 2012 (8); PHI 2015 (1); WAS 2002 (11). These intervals need more boundary or role evidence, or an explicit sourced account of shared or vacant authority; unassigned does not mean vacant.
+The follow-up adds 68 cited tenure rows across 171 franchise-seasons. Row-level sources are linked in the personnel CSV. Every season has a named personnel assignment; 10 are partial. The remaining 54 sides are ATL 2003 (1), 2020 (11); CAR 2020 (2); CLE 2004 (5), 2009 (8); DET 2020 (5); LV 2011 (12); MIA 2015 (1); NO 2012 (8); PHI 2015 (1). These intervals need more boundary or role evidence, or an explicit sourced account of shared or vacant authority; unassigned does not mean vacant.
 
 Reproduce using the checksum-pinned schedule and standings in [season-context.md](season-context.md) and run `TestHistoricalLeadershipAudit`, `TestHistoricalLeadershipProjectionAudit`, `TestHistoricalRatedSeasonContextArtifact`, and `TestBundledRatedSeasonContextLoad`. The last test opens the shipped artifact with its trusted digest and the actual release catalog's playable keys.
 
