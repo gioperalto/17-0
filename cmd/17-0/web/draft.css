@@ -190,3 +190,32 @@ main.shell { padding-block: 1.5rem 3rem; }
   .slot { display: grid; grid-template-columns: 12rem minmax(0, 1fr); gap: 1.25rem; align-items: start; }
   .slot-content:not(:empty) { margin-top: .3rem; }
 }
+
+/* Content, focus and controls are already in their final state while these play. */
+@media (prefers-reduced-motion: no-preference) {
+  #draft:not([hidden]) .pair {
+    animation: reveal-draw 320ms cubic-bezier(.2, .8, .25, 1);
+  }
+  #draft:not([hidden]) #draw-pair { animation-delay: 55ms; animation-fill-mode: backwards; }
+  .slot-just-picked { animation: lock-pick 480ms ease-out; }
+  #results-dialog[open] .results-record {
+    transform-origin: left center;
+    animation: reveal-record 380ms cubic-bezier(.16, 1, .3, 1);
+  }
+  #results-dialog[open] #results-recap:not([hidden]) #results-recap-text {
+    animation: reveal-draw 240ms ease-out;
+  }
+
+  @keyframes reveal-draw {
+    from { transform: translateY(5px); }
+    to { transform: translateY(0); }
+  }
+  @keyframes lock-pick {
+    from { box-shadow: inset 4px 0 var(--accent); }
+    to { box-shadow: inset 0 0 transparent; }
+  }
+  @keyframes reveal-record {
+    from { transform: translateY(5px) scale(.9); }
+    to { transform: translateY(0) scale(1); }
+  }
+}

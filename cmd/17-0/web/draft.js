@@ -133,8 +133,8 @@ function renderControls(group) {
   }
 }
 
-function renderSlot({slot, pick}) {
-  const row = el("li", "", "slot");
+function renderSlot({slot, pick}, pickedSlot) {
+  const row = el("li", "", pick && slot === pickedSlot ? "slot slot-just-picked" : "slot");
   const head = el("div", "", "slot-head");
   const content = el("div", "", "slot-content");
   head.append(el("h4", slot, "slot-code"));
@@ -249,7 +249,7 @@ byID("copy-result").addEventListener("click", async () => {
   }
 });
 
-function render() {
+function render(pickedSlot) {
   setup.hidden = view !== null;
   byID("welcome").hidden = setup.hidden;
   board.hidden = view === null;
@@ -268,7 +268,7 @@ function render() {
   renderControls("player");
   byID("progress").textContent = `${view.roster.filter(({pick}) => pick).length} / ${view.roster.length} locked`;
   byID("complete").hidden = !view.complete;
-  roster.replaceChildren(...view.roster.map(renderSlot));
+  roster.replaceChildren(...view.roster.map((entry) => renderSlot(entry, pickedSlot)));
 }
 
 function seasonProgress(message = "", position = "", retry = false) {
@@ -371,7 +371,7 @@ async function command(action, payload, source, pending, success, nextFocus) {
     const hidingSetup = !view && setup.contains(focused);
     const slotPick = focused.closest(".slot")?.querySelector(".pick")?.id;
     view = body;
-    render();
+    render(action === "pick" ? payload.slot : undefined);
     status.textContent = success();
     if (focused === source || hidingSetup) {
       nextFocus().focus();
