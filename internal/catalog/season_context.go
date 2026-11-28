@@ -38,6 +38,15 @@ type SeasonRatingInputs struct {
 // BuildSeasonContextArtifact joins the modern opponent plans to historical
 // leadership summaries using the same local schedule bytes for both projections.
 func BuildSeasonContextArtifact(games, divisionStandings io.Reader) (SeasonContextArtifact, error) {
+	return buildSeasonContextArtifact(games, divisionStandings, false)
+}
+
+// BuildRatedSeasonContextArtifact adds derived display inputs, without shipping game evidence.
+func BuildRatedSeasonContextArtifact(games, divisionStandings io.Reader) (SeasonContextArtifact, error) {
+	return buildSeasonContextArtifact(games, divisionStandings, true)
+}
+
+func buildSeasonContextArtifact(games, divisionStandings io.Reader, rated bool) (SeasonContextArtifact, error) {
 	data, err := io.ReadAll(games)
 	if err != nil {
 		return SeasonContextArtifact{}, fmt.Errorf("games: %w", err)
@@ -50,7 +59,23 @@ func BuildSeasonContextArtifact(games, divisionStandings io.Reader) (SeasonConte
 	if err != nil {
 		return SeasonContextArtifact{}, err
 	}
-	return assembleSeasonContexts(plans, leaders)
+	artifact, err := assembleSeasonContexts(plans, leaders)
+	if err != nil || !rated {
+		return artifact, err
+	}
+	for i := range artifact.Seasons {
+		row := &artifact.Seasons[i]
+		projection, err := leaders.ProjectLeadership(row.Season, row.Franchise)
+		if err != nil {
+			return SeasonContextArtifact{}, fmt.Errorf("%d %s: rating inputs: %w", row.Season, row.Franchise, err)
+		}
+		row.RatingInputs = &SeasonRatingInputs{
+			Ownership: projection.Ownership.Score, Coaching: projection.Coaching.Score,
+			OwnershipEstimated: projection.Ownership.Estimated, CoachingEstimated: projection.Coaching.Estimated,
+		}
+	}
+	artifact.Version = 2
+	return artifact, nil
 }
 
 func assembleSeasonContexts(plans map[OpponentContextKey][]OpponentContext, leaders *nfldata.LeadershipIndex) (SeasonContextArtifact, error) {

@@ -27,6 +27,7 @@ func run(args []string, log io.Writer) error {
 	flags.SetOutput(log)
 	gamesPath := flags.String("games", "", "local nflverse games CSV")
 	standingsPath := flags.String("standings", "", "local published division standings CSV")
+	ratings := flags.Bool("ratings", false, "include derived Ownership and Coaching display scores (version 2)")
 	out := flags.String("out", "", "new output file (.json.gz); existing files are not replaced")
 	if err := flags.Parse(args); err != nil {
 		return err
@@ -49,7 +50,11 @@ func run(args []string, log io.Writer) error {
 		return err
 	}
 	defer standings.Close()
-	artifact, err := catalog.BuildSeasonContextArtifact(games, standings)
+	build := catalog.BuildSeasonContextArtifact
+	if *ratings {
+		build = catalog.BuildRatedSeasonContextArtifact
+	}
+	artifact, err := build(games, standings)
 	if err != nil {
 		return err
 	}

@@ -31,6 +31,47 @@ fixture,2022,REG,1,BUF,10,CIN,13,2022-09-10,A,B
 	}
 }
 
+func TestHistoricalRatedSeasonContextArtifact(t *testing.T) {
+	games := pinnedOpponentInput(t, "NFLDATA_ROTATION_AUDIT", "5cf67472d410197feacffa390a1c694f1a8e410305be02d4f6a2e13b117750b8")
+	standings := pinnedOpponentInput(t, "NFLDATA_STANDINGS_AUDIT", "83c32db289bb11de3355475769154bb2d5cf92ebad5be55c466519f198ccb6fa")
+	artifact, err := BuildRatedSeasonContextArtifact(bytes.NewReader(games), bytes.NewReader(standings))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if artifact.Version != 2 || len(artifact.Seasons) != 768 {
+		t.Fatalf("unexpected version or coverage: %d, %d", artifact.Version, len(artifact.Seasons))
+	}
+	keyset := make([]TeamKey, 0, len(artifact.Seasons))
+	for _, row := range artifact.Seasons {
+		keyset = append(keyset, TeamKey{row.Season, row.Franchise})
+	}
+	path, pin := writeContext(t, contextGzip(t, contextJSON(t, artifact)))
+	idx, err := LoadSeasonContext(path, pin, keyset)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ownersEstimated, coachesEstimated int
+	for i, key := range keyset {
+		row, ok := idx.Lookup(key)
+		if !ok || row.RatingInputs == nil || !reflect.DeepEqual(row, artifact.Seasons[i]) {
+			t.Fatalf("ratings did not round-trip for %+v", key)
+		}
+		if row.RatingInputs.OwnershipEstimated {
+			ownersEstimated++
+		}
+		if row.RatingInputs.CoachingEstimated {
+			coachesEstimated++
+		}
+		if key.Season == 2002 && *row.RatingInputs != (SeasonRatingInputs{Ownership: 50, Coaching: 50, OwnershipEstimated: true, CoachingEstimated: true}) {
+			t.Fatalf("no-history score is not neutral for %+v", key)
+		}
+	}
+	if ownersEstimated != 67 || coachesEstimated != 227 {
+		t.Fatalf("unexpected estimate coverage: ownership %d, coaching %d", ownersEstimated, coachesEstimated)
+	}
+	t.Logf("round-tripped %d v2 contexts (%d Ownership and %d Coaching estimates)", len(keyset), ownersEstimated, coachesEstimated)
+}
+
 func TestHistoricalSeasonContextArtifact(t *testing.T) {
 	games := pinnedOpponentInput(t, "NFLDATA_ROTATION_AUDIT", "5cf67472d410197feacffa390a1c694f1a8e410305be02d4f6a2e13b117750b8")
 	standings := pinnedOpponentInput(t, "NFLDATA_STANDINGS_AUDIT", "83c32db289bb11de3355475769154bb2d5cf92ebad5be55c466519f198ccb6fa")
