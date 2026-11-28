@@ -50,8 +50,15 @@ func TestHistoricalSeasonContextLoad(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	gaps := 0
+	gaps, talentCount := 0, 0
 	for _, key := range keys {
+		if key.Season >= draft.FirstSeason {
+			talent, ok := draft.FranchiseTalent(draftCatalog, key)
+			if !ok || !(talent >= 0 && talent <= 100) {
+				t.Fatalf("invalid historical talent for %+v: %v, %t", key, talent, ok)
+			}
+			talentCount++
+		}
 		row, ok := idx.Lookup(key)
 		if ok != (key.Season >= draft.FirstSeason) {
 			t.Fatalf("unexpected coverage for %+v: %t", key, ok)
@@ -81,5 +88,5 @@ func TestHistoricalSeasonContextLoad(t *testing.T) {
 	}) {
 		t.Fatal("lost sourced DEN interim stint")
 	}
-	t.Logf("loaded all %d playable keys from the pinned release catalog; retained %d unassigned personnel game sides", len(playable), gaps)
+	t.Logf("loaded all %d playable keys from the pinned release catalog; scored %d historical talent lineups; retained %d unassigned personnel game sides", len(playable), talentCount, gaps)
 }
