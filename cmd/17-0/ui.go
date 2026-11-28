@@ -26,6 +26,7 @@ func versionedUIAsset(name string) string {
 }
 
 func registerUI(mux *http.ServeMux) {
+	registerHomePreview(mux)
 	type uiAsset struct {
 		path, name, mime string
 		body             []byte
