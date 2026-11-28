@@ -15,6 +15,9 @@ type RatedPlayer struct {
 // EliteRating is the inclusive cutoff for the game-changer tier.
 const EliteRating = 95
 
+const rosterWeight = 1.20
+const organizationWeight = 0.80
+
 // Matchup describes an opponent and physical site in fictional game order.
 // OpponentMargin is historical points scored minus points allowed per completed
 // game, not the season total. Zero represents a league-average opponent.
@@ -76,15 +79,15 @@ func NewWinModel(roster []RatedPlayer, ownership, coaching float64, matchups [Ga
 	// Ownership acts through the organization: coaching gets five times its weight.
 	// Equal inputs land on their common score, including the three anchors.
 	effectiveCoaching := (coaching + 0.20*ownership) / 1.20
-	coachingLogOdds := EliteAverageCoachingLogOdds
+	var organizationImpact float64
 	if effectiveCoaching < 50 {
-		coachingLogOdds += (effectiveCoaching - 50) / 30 * (EliteAverageCoachingLogOdds - EliteWeakerCoachingLogOdds)
+		organizationImpact = (effectiveCoaching - 50) / 30 * (EliteAverageCoachingLogOdds - EliteWeakerCoachingLogOdds)
 	} else {
-		coachingLogOdds += (effectiveCoaching - 50) / 30 * (EliteStrongCoachingLogOdds - EliteAverageCoachingLogOdds)
+		organizationImpact = (effectiveCoaching - 50) / 30 * (EliteStrongCoachingLogOdds - EliteAverageCoachingLogOdds)
 	}
-	// Provisional: each roster mean point shifts log odds by 0.04 relative to
-	// the healthy elite reference (95). This is not the displayed draft rating.
-	baseline := coachingLogOdds + 0.04*(sum/float64(len(roster))-95) + rosterImpact
+	// Scale the organization's deviation, not the average-organization intercept.
+	rosterImpact += .04 * (sum/float64(len(roster)) - EliteRating)
+	baseline := EliteAverageCoachingLogOdds + organizationWeight*organizationImpact + rosterWeight*rosterImpact
 	var logOdds [Games]float64
 	for i, matchup := range matchups {
 		field, ok := matchup.Field.logOdds()
@@ -121,7 +124,7 @@ func NewWinModel(roster []RatedPlayer, ownership, coaching float64, matchups [Ga
 				lostElite += player.bonus
 			}
 		}
-		return 1 / (1 + math.Exp(float64(penalty)/100+lostElite-logOdds[game-1]))
+		return 1 / (1 + math.Exp(rosterWeight*(float64(penalty)/100+lostElite)-logOdds[game-1]))
 	}, nil
 }
 
