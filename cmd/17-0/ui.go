@@ -45,6 +45,7 @@ func registerUI(mux *http.ServeMux) {
 		}
 		asset.body = body
 	}
+	assets[0].body = bytes.Replace(assets[0].body, []byte("<!-- tip-jar -->"), tipJarMarkup(), 1)
 	// A browser may reuse a prior release's assets even after fetching new HTML.
 	for _, asset := range assets[1:] {
 		path := `"` + uiAssetURL(asset.path, asset.body) + `"`
