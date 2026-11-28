@@ -76,7 +76,7 @@ function renderFranchiseHistory() {
         const games = `${stint.games} ${stint.games === 1 ? "game" : "games"}`;
         const note = key === "personnel" && !stint.name && leadership.personnel_notes?.find((entry) =>
           entry.first_week === stint.first_week && entry.last_week === stint.last_week && entry.games === stint.games);
-        item.append(el("strong", stint.name || (note ? "Shared personnel duties" : "No lead confirmed")));
+        item.append(el("strong", stint.name || (note ? note.label : "No lead confirmed")));
         if (note) item.append(el("p", note.detail, "stats"));
         const title = stint.interim ? "Interim head coach" : stint.title;
         if (title) item.append(el("p", title, "stats"));

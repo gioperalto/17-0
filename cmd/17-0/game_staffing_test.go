@@ -23,19 +23,36 @@ func TestDocumentedStaffingOnlyExplainsExactUnnamedStint(t *testing.T) {
 	}
 }
 
-func TestSharedStaffingMatchesPackagedStints(t *testing.T) {
-	keys := make([]catalog.TeamKey, 0, len(sharedStaffing))
-	for key := range sharedStaffing {
-		keys = append(keys, key)
+func TestDocumentedStaffingMatchesPackagedStints(t *testing.T) {
+	var keys []catalog.TeamKey
+	for _, key := range bundledNamingCatalog(t).Keys() {
+		if key.Season >= 2002 {
+			keys = append(keys, key)
+		}
 	}
 	ctx, err := catalog.LoadSeasonContext("../../release/season-context-v2.json.gz", "9d58913e51526d5c8367364bb78c32177329032c3ecc3748affcd2c3861fe73d", keys)
 	if err != nil {
 		t.Fatal(err)
 	}
+	total, notes := 0, 0
 	for _, key := range keys {
 		row, ok := ctx.Lookup(key)
-		if !ok || len(leadershipView(key, row.Leadership).PersonnelNotes) != 1 {
-			t.Errorf("no packaged stint for %+v", key)
+		if !ok {
+			t.Fatalf("missing %+v", key)
 		}
+		v := leadershipView(key, row.Leadership)
+		for _, stint := range v.Personnel {
+			if stint.Name != "" {
+				continue
+			}
+			total += stint.Games
+			if len(v.PersonnelNotes) != 1 || v.PersonnelNotes[0].Label == "" || v.PersonnelNotes[0].Games != stint.Games {
+				t.Errorf("unexplained staffing for %+v: %+v", key, stint)
+			}
+		}
+		notes += len(v.PersonnelNotes)
+	}
+	if len(keys) != 768 || total != 53 || notes != len(documentedStaffing) || notes != 9 {
+		t.Fatalf("coverage: %d seasons, %d games, %d notes", len(keys), total, notes)
 	}
 }
