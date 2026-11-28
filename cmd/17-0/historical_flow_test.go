@@ -27,8 +27,8 @@ func TestInvalidSeasonContextKeepsDraftReady(t *testing.T) {
 	srv := httptest.NewServer(handler)
 	defer srv.Close()
 	v, _ := postGame(t, srv.URL, "start", map[string]string{"mode": "standard"}, 200)
-	if v["leadership"] != nil || v["results"] != nil || v["previews"] == nil {
-		t.Fatal("invalid optional context should omit leadership and preserve the Standard draft")
+	if v["leadership"] != nil || v["franchise_ratings"] != nil || v["results"] != nil || v["previews"] == nil {
+		t.Fatal("invalid optional context should omit leadership and ratings and preserve the Standard draft")
 	}
 }
 

@@ -32,7 +32,7 @@ func startupHandler() http.Handler {
 	return startupHandlerWithSeason(nil)
 }
 
-// Historical leadership can be displayed without a season model.
+// Historical leadership and ratings can be displayed without a season model.
 func startupHandlerWithSeason(factory seasonRunnerFactory) http.Handler {
 	mount := os.Getenv("RAILWAY_VOLUME_MOUNT_PATH")
 	seed := os.Getenv("CATALOG_SEED_PATH")
@@ -77,6 +77,25 @@ func (app *application) handler() http.Handler {
 			slog.Error("draft unavailable", "error", err)
 		} else {
 			game.seasonContext = app.seasonContext
+			if app.seasonContext != nil {
+				for _, key := range app.catalog.Keys() {
+					if key.Season < draft.FirstSeason {
+						continue
+					}
+					row, ok := app.seasonContext.Lookup(key)
+					if !ok || row.RatingInputs == nil {
+						continue
+					}
+					if game.franchiseRatingInputs == nil {
+						game.franchiseRatingInputs = make(map[catalog.TeamKey]franchiseRatingInputs)
+					}
+					input := row.RatingInputs
+					game.franchiseRatingInputs[key] = franchiseRatingInputs{
+						ownership: input.Ownership, coaching: input.Coaching,
+						ownershipEstimated: input.OwnershipEstimated, coachingEstimated: input.CoachingEstimated,
+					}
+				}
+			}
 			game.runSeason = app.runSeason
 		}
 	}
