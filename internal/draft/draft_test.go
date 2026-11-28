@@ -86,6 +86,28 @@ func TestPickRejectsFilledAndSkipsDuplicateAcrossYears(t *testing.T) {
 	}
 }
 
+func TestExplicitPickRejectsAlreadyDraftedPlayerAcrossYears(t *testing.T) {
+	e := testEngine(t)
+	s, err := e.Start()
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err = e.Pick(s, WR1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Draw = catalog.TeamKey{Season: 2003, Franchise: "BUF"}
+	if next, err := e.PickPlayer(s, WR2, "wr-a"); err == nil || next != s {
+		t.Fatal("explicit selection must reject a duplicate even if it appears in the current draw")
+	}
+	if next, err := e.PickPlayer(s, WR2, "wr-b"); err == nil || next != s {
+		t.Fatal("explicit selection must reject a candidate from the previous draw")
+	}
+	if next, err := e.PickPlayer(s, WR2, "wr-c"); err != nil || next.Roster[WR2].ID != "wr-c" {
+		t.Fatalf("eligible player could not be selected: %+v, %v", next, err)
+	}
+}
+
 func TestPickRejectsPre2002DrawEvenWhenCatalogHasCandidates(t *testing.T) {
 	e := testEngine(t)
 	s, err := e.Start()

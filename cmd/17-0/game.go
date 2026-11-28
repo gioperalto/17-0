@@ -404,7 +404,7 @@ func (api *gameAPI) start(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (api *gameAPI) advance(w http.ResponseWriter, ctx context.Context, token string, apply func(draft.State) (draft.State, string, int)) {
+func (api *gameAPI) advance(w http.ResponseWriter, ctx context.Context, token string, apply func(gameState) (draft.State, string, int)) {
 	s, ok := api.open(token)
 	if !ok {
 		gameError(w, http.StatusBadRequest, "invalid_token")
@@ -414,7 +414,7 @@ func (api *gameAPI) advance(w http.ResponseWriter, ctx context.Context, token st
 		gameError(w, http.StatusConflict, "draft_complete")
 		return
 	}
-	next, code, status := apply(s.State)
+	next, code, status := apply(s)
 	if code != "" {
 		gameError(w, status, code)
 		return
@@ -425,16 +425,27 @@ func (api *gameAPI) advance(w http.ResponseWriter, ctx context.Context, token st
 
 func (api *gameAPI) pick(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Token string `json:"token"`
-		Slot  string `json:"slot"`
+		Token    string  `json:"token"`
+		Slot     string  `json:"slot"`
+		PlayerID *string `json:"player_id"`
 	}
 	if !readGameJSON(w, r, &req) {
 		return
 	}
-	api.advance(w, r.Context(), req.Token, func(s draft.State) (draft.State, string, int) {
+	api.advance(w, r.Context(), req.Token, func(state gameState) (draft.State, string, int) {
+		s := state.State
+		if req.PlayerID != nil && state.Mode != "standard" {
+			return s, "player_choice_unavailable", http.StatusBadRequest
+		}
 		for _, slot := range gameSlots {
 			if slot.name == req.Slot {
-				next, err := api.engine.Pick(s, slot.slot)
+				var next draft.State
+				var err error
+				if req.PlayerID == nil {
+					next, err = api.engine.Pick(s, slot.slot)
+				} else {
+					next, err = api.engine.PickPlayer(s, slot.slot, *req.PlayerID)
+				}
 				if err != nil {
 					return s, "pick_unavailable", http.StatusConflict
 				}
@@ -453,7 +464,8 @@ func (api *gameAPI) reroll(w http.ResponseWriter, r *http.Request) {
 	if !readGameJSON(w, r, &req) {
 		return
 	}
-	api.advance(w, r.Context(), req.Token, func(s draft.State) (draft.State, string, int) {
+	api.advance(w, r.Context(), req.Token, func(state gameState) (draft.State, string, int) {
+		s := state.State
 		control, ok := gameControls[req.Control]
 		if !ok {
 			return s, "invalid_control", http.StatusBadRequest

@@ -18,6 +18,7 @@ const errors = {
   invalid_token: "This draft has expired or the server restarted. Choose New draft to start again.",
   draft_unavailable: "The historical catalog is unavailable. Try again later.",
   pick_unavailable: "No eligible player can fill that slot from this draw. Try another slot or a Player Draw reroll.",
+  player_choice_unavailable: "Pro picks automatically select the top eligible player.",
   no_reroll_alternative: "There’s no eligible alternative for that reroll. Your reroll was not spent.",
   reroll_used: "You’ve already used that reroll.",
   franchise_locked: "Your franchise locked when you filled your first slot.",
@@ -147,6 +148,15 @@ function renderControls(group) {
   }
 }
 
+function bindPick(control, slot, playerID) {
+  const payload = playerID === undefined ? {slot} : {slot, player_id: playerID};
+  control.addEventListener("click", (event) => command("pick", payload, control, `Picking ${slot}…`, () => {
+    const selected = view.roster.find((entry) => entry.slot === slot).pick.player.name;
+    const progress = view.complete ? " Draft complete." : view.roster.filter((entry) => entry.pick).length === 1 ? " Franchise locked." : "";
+    return `${slot} locked: ${selected}.${progress}`;
+  }, () => view.complete ? byID("roster-title") : firstPick(), event.detail > 0));
+}
+
 function renderSlot({slot, pick}, pickedSlot) {
   const row = el("li", "", pick && slot === pickedSlot ? "slot slot-just-picked" : "slot");
   const head = el("div", "", "slot-head");
@@ -160,27 +170,29 @@ function renderSlot({slot, pick}, pickedSlot) {
     const select = button(`Pick ${slot}`, "primary pick");
     select.id = `pick-${slot}`;
     head.append(select);
-    select.addEventListener("click", (event) => command("pick", {slot}, select, `Picking ${slot}…`, () => {
-      const selected = view.roster.find((entry) => entry.slot === slot).pick.player.name;
-      const progress = view.complete ? " Draft complete." : view.roster.filter((entry) => entry.pick).length === 1 ? " Franchise locked." : "";
-      return `${slot} locked: ${selected}.${progress}`;
-    }, () => view.complete ? byID("roster-title") : firstPick(), event.detail > 0));
+    bindPick(select, slot);
     if (view.mode === "standard") {
       const [top, ...others] = view.previews?.[slot] ?? [];
       if (!top) {
         content.append(el("p", "No eligible player in this draw.", "slot-note"));
         select.disabled = true;
       } else {
-        playerDetails(content, top, "Auto-pick: ");
+        playerDetails(content, top, "Top choice: ");
+        select.setAttribute("aria-label", `Pick ${slot}: ${top.name}`);
         if (others.length) {
           const details = el("details", "", "alternatives");
           const list = el("ul");
           for (const option of others) {
             const item = el("li");
             playerDetails(item, option, "");
+            const choice = button(`Pick ${option.name}`, "secondary pick-alternative");
+            choice.id = `pick-alternative-${slot}-${option.id}`;
+            choice.setAttribute("aria-label", `Pick ${option.name} for ${slot}`);
+            bindPick(choice, slot, option.id);
+            item.append(choice);
             list.append(item);
           }
-          const summary = el("summary", `${others.length} more eligible`);
+          const summary = el("summary", `See ${others.length} more ${others.length === 1 ? "player" : "players"}`);
           summary.id = `alternatives-${slot}`;
           details.append(summary, list);
           content.append(details);
@@ -197,7 +209,11 @@ function firstPick() {
 
 function replacementFocus(id, region, pickID) {
   const replacement = byID(id);
-  if (replacement && !replacement.disabled) return replacement;
+  if (replacement && !replacement.disabled) {
+    const alternatives = replacement.closest("details.alternatives");
+    if (alternatives) alternatives.open = true;
+    return replacement;
+  }
   if (view.complete) return byID("roster-title");
   if (region !== roster) return region.querySelector("button:enabled") || firstPick();
   const pick = pickID && byID(pickID);

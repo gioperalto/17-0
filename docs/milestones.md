@@ -41,7 +41,7 @@ One minor milestone per commit on `main`; push each independently to `origin/mai
 
 ## Confirmed decisions
 
-- **Draft:** Independent Franchise and Player Draw pairs, with a team and year reroll for each. Standard previews candidates; Pro hides the pool before selection. Both auto-select the highest-ranked eligible player, prohibit duplicate NFL players across seasons, and use the same WR pool. See [Franchise, schedule, and modes](franchise-and-modes.md).
+- **Draft:** Independent Franchise and Player Draw pairs, with a team and year reroll for each. Standard allows any eligible candidate; Pro hides the pool and auto-selects the highest-ranked eligible player. Both prohibit duplicate NFL players across seasons and use the same WR pool. See [Franchise, schedule, and modes](franchise-and-modes.md).
 - **Persistence:** Keep the compact derived team/year catalog on the Railway volume. Do not persist raw season files, full rosters, or user draft data in the app.
 - **Results and sharing:** The public link carries only mode and wins; losses and the existing grade are derived. No roster or recap is shared.
 - **Injury history:** Use it to calibrate fictional in-season injuries and availability, not to check active injury status or change player ranking. See the [season simulation brief](season-simulation.md).
@@ -56,3 +56,4 @@ One minor milestone per commit on `main`; push each independently to `origin/mai
 - [x] **M36 – Dated verified scorecards.** Sign the server generation time, display it in UTC, and preserve existing signed links without inventing a date.
 - [x] **M37 – Perfect season celebration.** Confetti on the first 17–0 reveal, a static perfect-season label with reduced motion, and clearer draft, pick, and record motion on mobile.
 - [x] **M43 – Trophy Room.** Catalog of 12 shareable awards and four earnable themes. Verify seven-day browser expiry, signed public achievement links, accessible mobile unlocks, and reachability of the 0–17 and roster theme awards. See [Trophy Room](trophy-room.md).
+- [x] **M44 – Standard player choice.** Draft any previewed eligible candidate, retain the top-choice shortcut, and reject wrong-slot or duplicate candidates without disclosing the Pro pool.

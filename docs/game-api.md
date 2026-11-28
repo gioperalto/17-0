@@ -5,11 +5,11 @@ All commands are same-origin `POST` requests with `Content-Type: application/jso
 | Path | JSON body |
 | --- | --- |
 | `/api/draft/start` | `{"mode":"standard"}` or `{"mode":"pro"}` |
-| `/api/draft/pick` | `{"token":"…","slot":"WR1"}` |
+| `/api/draft/pick` | `{"token":"…","slot":"WR1"}`; add `"player_id":"…"` to select a specific candidate in Standard |
 | `/api/draft/reroll` | `{"token":"…","control":"player_year"}` |
 | `/api/draft/results` | `{"token":"…"}` (completed draft only) |
 
-Slots: `QB`, `RB`, `WR1`, `WR2`, `TE`, `D/ST`, `K`. Reroll controls: `franchise_team`, `franchise_year`, `player_team`, `player_year`. Each successful reroll changes only its own axis and can be used once per draft history. Both Franchise controls lock after the first successful pick. A pick automatically takes the highest-ranked eligible player for that slot; the two WR slots share a candidate pool, and stable player IDs prevent duplicates even across seasons.
+Slots: `QB`, `RB`, `WR1`, `WR2`, `TE`, `D/ST`, `K`. Reroll controls: `franchise_team`, `franchise_year`, `player_team`, `player_year`. Each successful reroll changes only its own axis and can be used once per draft history. Both Franchise controls lock after the first successful pick. Without a player ID, a pick takes the highest-ranked eligible candidate. In Standard, an explicit ID must be eligible for the requested slot in the current draw. The two WR slots share a candidate pool, and stable player IDs prevent duplicates even across seasons.
 
 ## Responses
 
@@ -37,7 +37,7 @@ When the private queue is available, final pick or result lookup can return a co
 
 | Status | Codes |
 | --- | --- |
-| 400 | `invalid_json`, `invalid_mode`, `invalid_token`, `invalid_slot`, `invalid_control` |
+| 400 | `invalid_json`, `invalid_mode`, `invalid_token`, `invalid_slot`, `invalid_control`, `player_choice_unavailable` (explicit player choice in Pro) |
 | 403 | `cross_origin` |
 | 405 | `method_not_allowed` (`Allow: POST`) |
 | 409 | `pick_unavailable`, `reroll_used`, `franchise_locked`, `no_reroll_alternative`, `draft_complete`, `draft_incomplete` |

@@ -75,6 +75,8 @@ main.shell { padding-block: 1.5rem 3rem; }
 .alternatives { margin-top: .25rem; }
 .alternatives summary { cursor: pointer; min-height: 44px; padding-block: .65rem; width: fit-content; color: var(--accent); font-weight: bold; }
 .alternatives li { padding-block: .35rem; }
+.alternatives li + li { border-top: 1px solid var(--line); }
+.pick-alternative { margin-top: .35rem; max-width: 100%; height: auto; white-space: normal; text-align: start; }
 .draft-footer { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem 1rem; margin-top: 1rem; }
 .completion { padding: .8rem; background: var(--signal); border-radius: .35rem; font-weight: 700; }
 

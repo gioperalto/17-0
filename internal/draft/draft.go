@@ -152,10 +152,30 @@ func (e *Engine) hasOpenCandidate(s State, k catalog.TeamKey) bool {
 // Pick selects by role using the catalog's order and stable player IDs. On an
 // error the previous state is returned unchanged for an explicit retry.
 func (e *Engine) Pick(s State, slot Slot) (State, error) {
+	return e.pick(s, slot, "")
+}
+
+// PickPlayer locks a named candidate from the current draw in the specified slot.
+func (e *Engine) PickPlayer(s State, slot Slot, id string) (State, error) {
+	if id == "" {
+		return s, fmt.Errorf("missing player ID")
+	}
+	return e.pick(s, slot, id)
+}
+
+func (e *Engine) pick(s State, slot Slot, selected string) (State, error) {
 	if slot >= slotCount || s.Roster[slot].ID != "" || !slices.Contains(e.keys, s.Franchise) || !slices.Contains(e.keys, s.Draw) {
 		return s, fmt.Errorf("slot or draft state is not eligible")
 	}
-	id := eligible(e.source.Candidates(s.Draw, roles[slot]), s.Roster)
+	candidates := e.source.Candidates(s.Draw, roles[slot])
+	if selected != "" {
+		at := slices.IndexFunc(candidates, func(c catalog.Candidate) bool { return c.ID == selected })
+		if at < 0 {
+			return s, fmt.Errorf("player is not in the current draw for this slot")
+		}
+		candidates = candidates[at : at+1]
+	}
+	id := eligible(candidates, s.Roster)
 	if id == "" {
 		return s, fmt.Errorf("no available player for this slot")
 	}
