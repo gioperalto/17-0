@@ -86,7 +86,7 @@ func TestHistoricalLeadershipProjection(t *testing.T) {
 			}
 		}
 	}
-	if seasons != 768 || gaps != 2778 {
+	if seasons != 768 || gaps != 124 {
 		t.Fatalf("audited %d franchise-seasons and %d unassigned personnel game sides", seasons, gaps)
 	}
 	t.Logf("verified %d compact leadership summaries; preserved %d unassigned personnel game sides", seasons, gaps)

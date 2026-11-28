@@ -6,9 +6,9 @@ The checksum-pinned 2002–2025 schedule has 768 franchise-seasons and 12,446 co
 
 | Evidence | Before | After |
 | --- | ---: | ---: |
-| Personnel, any game | 316 / 768 | 598 / 768 |
-| Personnel, every played game | 312 / 768 | 592 / 768 |
-| Unassigned personnel game sides | 7,332 | 2,778 |
+| Personnel, any game | 316 / 768 | 765 / 768 |
+| Personnel, every played game | 312 / 768 | 753 / 768 |
+| Unassigned personnel game sides | 7,332 | 124 |
 | Sourced interim/acting coaching sides | 36 | 323 |
 | Coach names corrected versus raw feed | 24 | 87 |
 
@@ -27,7 +27,7 @@ The UI shows one game-ratings note, with the affected components named where evi
 
 The rerun leaves 67 Ownership flags and increases Coaching flags from 227 to 234. The corrections split previously conflated appointments; 25 Coaching rating inputs change, while all Ownership ratings, ownership terms, and opponent rows are unchanged. No formula, threshold, API shape, or Pro disclosure rule changed.
 
-170 franchise-seasons have no personnel assignment and six have a partial assignment. The highest-yield remaining research is Cincinnati, Miami, the Jets, and the Raiders (24 seasons each), followed by pre-2021 Washington, early Cleveland, and the pre-2013 Chargers. Those are gaps in the current evidence, not claims of vacancy. In particular, a draft-room participant, owner, or president is not automatically the sole personnel lead.
+The follow-up adds 65 cited tenure rows across 168 franchise-seasons. Row-level sources are linked in the personnel CSV. Three seasons have no named personnel assignment; 12 are partial. The remaining 124 sides are ATL 2003 (1), 2020 (11); CAR 2020 (2); CLE 2004 (5), 2009 (8); DET 2020 (5); LA 2005 (11); LV 2011 (12); MIA 2015 (1), 2016–2018 (16 each); NO 2012 (8); PHI 2015 (1); WAS 2002 (11). These intervals need more boundary or role evidence, or an explicit sourced account of shared or vacant authority; unassigned does not mean vacant.
 
 Reproduce using the checksum-pinned schedule and standings in [season-context.md](season-context.md) and run `TestHistoricalLeadershipAudit`, `TestHistoricalLeadershipProjectionAudit`, `TestHistoricalRatedSeasonContextArtifact`, and `TestBundledRatedSeasonContextLoad`. The last test opens the shipped artifact with its trusted digest and the actual release catalog's playable keys.
 

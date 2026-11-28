@@ -240,7 +240,7 @@ func TestHistoricalLeadershipAudit(t *testing.T) {
 	if len(ne.Personnel) != 1 || ne.Personnel[0].Title != "Executive Vice President of Player Personnel" {
 		t.Fatalf("bad Patriots 2024 title: %+v", ne.Personnel)
 	}
-	if want := (coverage{seasonAny: 598, seasonAll: 592, games: 9668}); personnel != want {
+	if want := (coverage{seasonAny: 765, seasonAll: 753, games: 12322}); personnel != want {
 		t.Errorf("personnel coverage: got %+v, want %+v", personnel, want)
 	}
 	for _, tc := range []struct {

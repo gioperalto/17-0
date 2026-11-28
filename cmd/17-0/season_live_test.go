@@ -14,7 +14,7 @@ func TestPlayableSeasonFromBundledContext(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("SEASON_CONTEXT_PATH", path)
-	t.Setenv("SEASON_CONTEXT_SHA256", "76bf314944190d96ff657e4552211ad44cb78efbdd04aa8eb2b0e617ed807bf2")
+	t.Setenv("SEASON_CONTEXT_SHA256", "a021a594d8b692dd6967d49530e9c19b799d328653f0499272650c9d7da8c97b")
 	t.Setenv("SEASON_RESULTS_ENABLED", "true")
 	srv := httptest.NewServer(startupHandler())
 	defer srv.Close()
