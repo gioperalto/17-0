@@ -29,6 +29,16 @@ func TestFranchiseOverallRejectsInvalidComponent(t *testing.T) {
 	}
 }
 
+func TestFranchiseOverallDisplayScale(t *testing.T) {
+	for _, tc := range []struct{ raw, want float64 }{
+		{0, 45}, {36, 45}, {37, 45}, {57.75, 72.5}, {78.5, 100}, {82, 100}, {100, 100},
+	} {
+		if got := FranchiseOverallDisplay(tc.raw); got != tc.want {
+			t.Errorf("raw %v: got %v, want %v", tc.raw, got, tc.want)
+		}
+	}
+}
+
 func TestFranchiseTalentUsesDistinctRatedCandidatesInDraftOrder(t *testing.T) {
 	key := catalog.TeamKey{Season: 2025, Franchise: "BUF"}
 	rated := func(id string, score float64) catalog.Candidate { return catalog.Candidate{ID: id, Rating: &score} }

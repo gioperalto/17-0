@@ -2,11 +2,13 @@ package main
 
 import (
 	"encoding/json"
+	"math"
 	"net/http/httptest"
 	"path/filepath"
 	"testing"
 
 	"github.com/gioperalto/17-0/internal/catalog"
+	"github.com/gioperalto/17-0/internal/draft"
 )
 
 func TestRatedContextStartup(t *testing.T) {
@@ -53,7 +55,7 @@ func TestRatedContextStartup(t *testing.T) {
 				inputs := row.RatingInputs
 				if got.Ownership != inputs.Ownership || got.Coaching != inputs.Coaching || got.Talent != 80 ||
 					got.OwnershipEstimated != inputs.OwnershipEstimated || got.CoachingEstimated != inputs.CoachingEstimated ||
-					got.Overall != (20*got.Ownership+35*got.Talent+45*got.Coaching)/100 {
+					math.Abs(got.Overall-draft.FranchiseOverallDisplay((20*inputs.Ownership+35*80+45*inputs.Coaching)/100)) > 1e-9 {
 					t.Fatalf("wrong ratings for %+v: %+v", pair, got)
 				}
 			}

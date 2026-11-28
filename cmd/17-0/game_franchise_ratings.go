@@ -33,7 +33,7 @@ func (api *gameAPI) franchiseRatings(key catalog.TeamKey) *gameFranchiseRatings 
 		return nil
 	}
 	return &gameFranchiseRatings{
-		Overall: overall, Ownership: input.ownership, Talent: talent, Coaching: input.coaching,
+		Overall: draft.FranchiseOverallDisplay(overall), Ownership: input.ownership, Talent: talent, Coaching: input.coaching,
 		OwnershipEstimated: input.ownershipEstimated, CoachingEstimated: input.coachingEstimated,
 	}
 }

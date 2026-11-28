@@ -62,6 +62,8 @@ func auditReleaseSeasonContext(t *testing.T, path, contextPin string, rated bool
 	}
 	gaps, talentCount := 0, 0
 	var ownershipEstimates, coachingEstimates, overallCount int
+	var overallScores []float64
+	var perfect []catalog.TeamKey
 	for _, key := range keys {
 		row, ok := idx.Lookup(key)
 		if ok != (key.Season >= draft.FirstSeason) {
@@ -85,6 +87,14 @@ func auditReleaseSeasonContext(t *testing.T, path, contextPin string, rated bool
 				t.Fatalf("invalid Overall for %+v: %v, %t", key, overall, ok)
 			}
 			overallCount++
+			shown := draft.FranchiseOverallDisplay(overall)
+			if !(shown >= 45 && shown <= 100) {
+				t.Fatalf("displayed Overall out of bounds for %+v: %v", key, shown)
+			}
+			overallScores = append(overallScores, shown)
+			if shown == 100 {
+				perfect = append(perfect, key)
+			}
 			if inputs.OwnershipEstimated {
 				ownershipEstimates++
 			}
@@ -106,6 +116,12 @@ func auditReleaseSeasonContext(t *testing.T, path, contextPin string, rated bool
 			t.Fatalf("rated coverage: %d overall, %d ownership estimates, %d coaching estimates", overallCount, ownershipEstimates, coachingEstimates)
 		}
 		t.Logf("verified %d complete franchise ratings, %d ownership estimates, %d coaching estimates", overallCount, ownershipEstimates, coachingEstimates)
+		if len(perfect) < 2 || len(perfect) > len(playable)/20 {
+			t.Fatalf("expected a small set of teams at 100 Overall, got %d", len(perfect))
+		}
+		slices.Sort(overallScores)
+		n := len(overallScores)
+		t.Logf("displayed Overall min %.1f, median %.1f, max %.1f; %d at 100: %v", overallScores[0], (overallScores[n/2-1]+overallScores[n/2])/2, overallScores[n-1], len(perfect), perfect)
 	}
 	for _, tc := range []struct {
 		team, opponent string

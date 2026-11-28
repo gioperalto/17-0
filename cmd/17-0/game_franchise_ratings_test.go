@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -60,10 +61,14 @@ func TestFranchiseRatingsDisclosure(t *testing.T) {
 				if err := json.Unmarshal(v["franchise_ratings"], &got); err != nil {
 					t.Fatal(err)
 				}
-				want := gameFranchiseRatings{Overall: 65, Ownership: 50, Talent: 80, Coaching: 60, OwnershipEstimated: true}
+				want := gameFranchiseRatings{Overall: 45 + 55*(28.0/41.5), Ownership: 50, Talent: 80, Coaching: 60, OwnershipEstimated: true}
 				if pair.Season == 2003 {
-					want.Overall, want.Coaching = 74, 80
+					want.Overall, want.Coaching = 45+55*(37.0/41.5), 80
 				}
+				if math.Abs(got.Overall-want.Overall) > 1e-9 {
+					t.Fatalf("Overall for %+v: got %v, want %v", pair, got.Overall, want.Overall)
+				}
+				got.Overall = want.Overall
 				if got != want {
 					t.Fatalf("ratings for %+v: got %+v, want %+v", pair, got, want)
 				}

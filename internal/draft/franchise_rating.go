@@ -11,6 +11,14 @@ func FranchiseOverall(ownership, talent, coaching float64) (float64, bool) {
 	return (20*ownership + 35*talent + 45*coaching) / 100, true
 }
 
+// FranchiseOverallDisplay maps the validated blend to the presentation scale.
+// Fixed anchors keep scores stable across catalog updates: 37 is near the
+// shipped pool's minimum and 78.5 near its 99th percentile. Do not use for odds.
+func FranchiseOverallDisplay(raw float64) float64 {
+	const floor, ceiling = 37.0, 78.5
+	return 45 + 55*min(1, max(0, (raw-floor)/(ceiling-floor)))
+}
+
 // FranchiseTalent averages a historical team's seven distinct rated players,
 // filling slots in draft order and respecting the catalog's candidate order.
 // It does not use the user's drafted roster or injury evidence.
