@@ -76,7 +76,7 @@ func (app *application) handler() http.Handler {
 	mount := os.Getenv("RAILWAY_VOLUME_MOUNT_PATH")
 	railway := os.Getenv("RAILWAY_ENVIRONMENT_ID") != "" || os.Getenv("RAILWAY_PUBLIC_DOMAIN") != ""
 	var key shareKey
-	if app.runSeason != nil {
+	if app.catalog != nil {
 		var err error
 		key, err = loadShareKey(mount, railway)
 		if err != nil {
@@ -119,8 +119,9 @@ func (app *application) handler() http.Handler {
 		}
 	}
 	registerGame(mux, game)
-	registerUI(mux)
+	registerUI(mux, origin)
 	registerShare(mux, origin, key)
+	registerAchievements(mux, origin, key)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		body := "ok\n"

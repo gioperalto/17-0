@@ -183,16 +183,18 @@ type gameResponse struct {
 	FranchiseRatings *gameFranchiseRatings   `json:"franchise_ratings,omitempty"`
 	Results          *gameResults            `json:"results,omitempty"`
 	SeasonQueue      *seasonQueueStatus      `json:"season_queue,omitempty"`
+	Achievements     []achievement           `json:"achievements,omitempty"`
 }
 
 type gameResults struct {
-	Wins      int                 `json:"wins"`
-	Losses    int                 `json:"losses"`
-	Recap     string              `json:"recap"`
-	Timeline  []gameTimelineEntry `json:"timeline"`
-	Grade     string              `json:"grade"`
-	GradeTone string              `json:"grade_tone"`
-	Share     *resultShare        `json:"share,omitempty"`
+	Wins         int                 `json:"wins"`
+	Losses       int                 `json:"losses"`
+	Recap        string              `json:"recap"`
+	Timeline     []gameTimelineEntry `json:"timeline"`
+	Grade        string              `json:"grade"`
+	GradeTone    string              `json:"grade_tone"`
+	Share        *resultShare        `json:"share,omitempty"`
+	Achievements []achievement       `json:"achievements,omitempty"`
 }
 
 var gameSlots = [...]struct {
@@ -261,6 +263,7 @@ func (api *gameAPI) view(s gameState) (gameResponse, error) {
 		}
 		v.Roster = append(v.Roster, entry)
 	}
+	v.Achievements = signAchievements(api.shareKey, api.shareOrigin, rosterAchievements(s, v.Roster))
 	return v, nil
 }
 
@@ -282,6 +285,7 @@ func (api *gameAPI) makeSeasonResults(s gameState, roster []gameSlot) *gameResul
 	result := &gameResults{Wins: season.Wins, Losses: season.Losses, Recap: simulation.Recap(season, names), Timeline: seasonTimeline(season, names)}
 	result.Grade, result.GradeTone = resultGrade(season.Wins)
 	result.Share = makeResultShare(api.shareKey, api.shareOrigin, s.Mode, season.Wins, time.Now())
+	result.Achievements = signAchievements(api.shareKey, api.shareOrigin, seasonAchievements(s.Mode, season))
 	return result
 }
 

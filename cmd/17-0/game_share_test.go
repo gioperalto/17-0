@@ -31,6 +31,23 @@ func TestConfiguredShareOrigin(t *testing.T) {
 	}
 }
 
+func TestLoopbackShareOrigin(t *testing.T) {
+	t.Setenv("PUBLIC_GAME_URL", "")
+	t.Setenv("RAILWAY_PUBLIC_DOMAIN", "")
+	t.Setenv("RAILWAY_ENVIRONMENT_ID", "")
+
+	for _, tc := range []struct{ port, want string }{
+		{"80", "http://127.0.0.1"},
+		{"080", "http://127.0.0.1"},
+		{"8080", "http://127.0.0.1:8080"},
+	} {
+		t.Setenv("PORT", tc.port)
+		if got := shareOrigin(); got != tc.want {
+			t.Errorf("PORT %q: got %q, want %q", tc.port, got, tc.want)
+		}
+	}
+}
+
 func TestShareRecordGrade(t *testing.T) {
 	grades := []string{"F", "F", "F", "F", "F", "D", "D", "C", "C", "C", "B", "B", "A", "A", "A", "A", "S", "S+"}
 	for wins, want := range grades {

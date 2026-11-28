@@ -38,4 +38,5 @@ jobs:
       - name: Test draft browser code
         run: |
           node --check cmd/17-0/web/draft.js
+          node --check cmd/17-0/web/trophies.js
           node --test cmd/17-0/*_test.cjs

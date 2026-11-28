@@ -27,6 +27,7 @@ const errors = {
 let view = null;
 let busy = false;
 let resultPoll = null;
+let pendingSeasonAwards;
 let celebratedPerfect = false;
 
 function el(tag, text = "", className = "") {
@@ -211,6 +212,11 @@ function completedResults(draft) {
     wins + losses === 17 && typeof recap === "string" && recap.trim() ? results : null;
 }
 
+function collectSeasonAwards() {
+  globalThis.trophies?.collect(pendingSeasonAwards);
+  pendingSeasonAwards = undefined;
+}
+
 function clearResultsRecap() {
   resultsRecap.hidden = true;
   for (const id of ["results-recap-text", "results-roster", "results-timeline"]) byID(id).replaceChildren();
@@ -244,6 +250,7 @@ confetti.addEventListener("animationend", (event) => {
 function openResults() {
   const results = completedResults(view);
   if (!results || resultsDialog.open) return;
+  if (globalThis.trophies?.whenRoomCloses(openResults)) return;
   clearResultsRecap();
   const perfect = results.wins === 17 && results.losses === 0;
   byID("perfect-season").hidden = !perfect;
@@ -345,6 +352,7 @@ function showSeasonQueue(queue) {
 
 async function pollSeason(queue) {
   resultPoll?.abort();
+  globalThis.trophies?.deferUnlock();
   const poll = new AbortController();
   resultPoll = poll;
   const token = view.token;
@@ -366,6 +374,7 @@ async function pollSeason(queue) {
       if (!response.ok) {
         if (body.error === "invalid_token") {
           seasonProgress("This draft is no longer available. Choose New draft to start again.");
+          globalThis.trophies?.showUnlock();
           return;
         }
         throw new Error("Result status unavailable");
@@ -375,13 +384,19 @@ async function pollSeason(queue) {
         showSeasonQueue(body.season_queue);
       } else {
         view = body;
-        viewResults.hidden = !completedResults(view);
+        if (view.complete) globalThis.trophies?.collect(view.achievements);
+        const results = completedResults(view);
+        pendingSeasonAwards = results?.achievements;
+        viewResults.hidden = !results;
         if (!viewResults.hidden) {
           const wasRetry = document.activeElement === byID("retry-season");
           seasonProgress();
           if (wasRetry) viewResults.focus();
           openResults();
-        } else seasonProgress("Season results are unavailable. You can retry or start a new draft.", "", true);
+        } else {
+          seasonProgress("Season results are unavailable. You can retry or start a new draft.", "", true);
+          globalThis.trophies?.showUnlock();
+        }
         return;
       }
     } catch {
@@ -390,7 +405,10 @@ async function pollSeason(queue) {
       seasonProgress("Reconnecting to season results…");
     }
   }
-  if (!poll.signal.aborted) seasonProgress("Couldn’t retrieve season results. Retry to check again.", "", true);
+  if (!poll.signal.aborted) {
+    seasonProgress("Couldn’t retrieve season results. Retry to check again.", "", true);
+    globalThis.trophies?.showUnlock();
+  }
 }
 byID("retry-season").addEventListener("click", () => {
   if (!view?.complete) return;
@@ -437,8 +455,12 @@ async function command(action, payload, source, pending, success, nextFocus, kee
       replacementFocus(focused.id, rebuilt, slotPick).focus();
     }
     if (action === "pick" && view.complete) {
+      globalThis.trophies?.collect(view.achievements);
+      const results = completedResults(view);
+      pendingSeasonAwards = results?.achievements;
       if (view.season_queue) void pollSeason(view.season_queue);
-      else openResults();
+      else if (results) openResults();
+      else globalThis.trophies?.showUnlock();
     }
   } catch {
     status.textContent = "";
@@ -457,6 +479,7 @@ for (const start of starts) {
 function resetDraft() {
   resultPoll?.abort();
   resultPoll = null;
+  collectSeasonAwards();
   celebratedPerfect = false;
   clearConfetti();
   byID("perfect-season").hidden = true;
@@ -475,6 +498,7 @@ function resetDraft() {
   error.textContent = "";
   render();
   byID("setup-title").focus();
+  globalThis.trophies?.showUnlock();
 }
 
 newDraft.addEventListener("click", () => {
@@ -485,10 +509,12 @@ newDraft.addEventListener("click", () => {
 viewResults.addEventListener("click", openResults);
 function dismissResults() {
   resultsDialog.close();
+  collectSeasonAwards();
   clearConfetti();
   clearResultsRecap();
   clearShare();
   viewResults.focus();
+  globalThis.trophies?.showUnlock();
 }
 byID("close-results").addEventListener("click", dismissResults);
 resultsDialog.addEventListener("cancel", (event) => {

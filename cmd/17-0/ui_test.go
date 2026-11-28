@@ -18,6 +18,8 @@ func TestDraftUIRoutes(t *testing.T) {
 		{"/", "text/html", `name="viewport"`},
 		{"/assets/draft.js", "text/javascript", "/api/draft/"},
 		{"/assets/draft.css", "text/css", ".draft-board"},
+		{"/assets/trophies.js", "text/javascript", "/api/achievements"},
+		{"/assets/trophies.css", "text/css", ".trophy-panel"},
 		{"/assets/bulma.min.css", "text/css", "bulma.io"},
 		{"/assets/field.svg", "image/svg+xml", "<svg"},
 	} {
@@ -58,7 +60,7 @@ func TestDraftUIReferencesContentVersionedAssets(t *testing.T) {
 	app := (&application{}).handler()
 	home := httptest.NewRecorder()
 	app.ServeHTTP(home, httptest.NewRequest("GET", "/", nil))
-	for _, path := range []string{"/assets/field.svg", "/assets/bulma.min.css", "/assets/draft.css", "/assets/draft.js"} {
+	for _, path := range []string{"/assets/field.svg", "/assets/bulma.min.css", "/assets/draft.css", "/assets/draft.js", "/assets/trophies.css", "/assets/trophies.js"} {
 		asset := httptest.NewRecorder()
 		app.ServeHTTP(asset, httptest.NewRequest("GET", path, nil))
 		sum := sha256.Sum256(asset.Body.Bytes())
@@ -74,6 +76,15 @@ func TestDraftUIReferencesContentVersionedAssets(t *testing.T) {
 	}
 	if home.Header().Get("Cache-Control") != "no-cache" {
 		t.Error("home document must be revalidated")
+	}
+}
+
+func TestDraftUIUsesConfiguredAchievementShareOrigin(t *testing.T) {
+	t.Setenv("PUBLIC_GAME_URL", "https://17-0.example/")
+	res := httptest.NewRecorder()
+	(&application{}).handler().ServeHTTP(res, httptest.NewRequest("GET", "https://alternate.example/", nil))
+	if !strings.Contains(res.Body.String(), `<meta name="achievement-share-origin" content="https://17-0.example">`) {
+		t.Fatal("Trophy Room must use the configured share origin, not the request host")
 	}
 }
 

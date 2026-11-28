@@ -23,15 +23,19 @@
   <meta name="twitter:image" content="https://17-0.top/assets/home-playboard.png">
   <meta name="twitter:image:alt" content="Build a 17–0 roster, with the green and white football play board from the homepage.">
   <link rel="icon" href="/assets/field.svg" type="image/svg+xml">
+  <!-- achievement-share-origin -->
   <link rel="stylesheet" href="/assets/bulma.min.css">
   <link rel="stylesheet" href="/assets/draft.css">
+  <link rel="stylesheet" href="/assets/trophies.css">
+  <script src="/assets/trophies.js" defer></script>
   <script src="/assets/draft.js" defer></script>
 </head>
 <body>
   <header class="masthead">
     <div class="shell masthead-inner">
-      <span class="wordmark">17–0</span>
+      <span class="wordmark" id="game-wordmark">17–0</span>
       <span class="eyebrow">Historical football draft</span>
+      <button type="button" class="button" id="trophy-open" aria-haspopup="dialog" hidden>Trophy Room</button>
     </div>
     <div id="welcome" class="welcome shell">
       <h1>Build a 17–0 roster</h1>
@@ -166,6 +170,35 @@
       </section>
     </section>
     <!-- tip-jar -->
+  </dialog>
+  <dialog id="trophy-room" aria-labelledby="trophy-title">
+    <div class="trophy-panel">
+      <header class="trophy-heading">
+        <div><p class="eyebrow">The locker room</p><h2 id="trophy-title">Trophy Room</h2></div>
+        <button class="button secondary" id="trophy-close" type="button" aria-label="Close Trophy Room" autofocus>×</button>
+      </header>
+      <div class="trophy-switch" role="group" aria-label="Trophy Room view">
+        <button class="button secondary" type="button" id="trophy-tab" aria-pressed="true">Achievements</button>
+        <button class="button secondary" type="button" id="theme-tab" aria-pressed="false">Themes</button>
+      </div>
+      <p id="trophy-progress" role="status"></p>
+      <ol id="trophy-list" class="trophy-list" role="list"></ol>
+      <div id="theme-list" class="theme-list" hidden></div>
+      <p id="trophy-share-status" role="status"></p>
+      <label id="trophy-manual" hidden>Achievement link <input id="trophy-url" type="url" readonly></label>
+      <p class="trophy-footnote">Each unlock lasts seven days in this browser. Shared links don’t include your roster.</p>
+    </div>
+  </dialog>
+  <dialog id="unlock-dialog" aria-labelledby="unlock-title">
+    <div class="unlock-panel">
+      <p class="eyebrow">Trophy Room / New hardware</p>
+      <h2 id="unlock-title">Unlocked</h2>
+      <ul id="unlock-list" class="unlock-list" role="list"></ul>
+      <div class="unlock-actions">
+        <button class="button primary" id="unlock-continue" type="button" autofocus>Continue</button>
+        <button class="button secondary" id="unlock-room" type="button">Trophy Room</button>
+      </div>
+    </div>
   </dialog>
 </body>
 </html>

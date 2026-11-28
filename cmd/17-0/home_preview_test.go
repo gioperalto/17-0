@@ -10,7 +10,7 @@ import (
 
 func TestHomepageSharePreview(t *testing.T) {
 	mux := http.NewServeMux()
-	registerUI(mux)
+	registerUI(mux, "https://example.test")
 	w := httptest.NewRecorder()
 	mux.ServeHTTP(w, httptest.NewRequest("GET", "https://example.test/", nil))
 	for _, tag := range []string{

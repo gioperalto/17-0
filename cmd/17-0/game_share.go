@@ -42,6 +42,10 @@ func shareOrigin() string {
 	if err != nil {
 		port = ":8080"
 	}
+	// The browser's URL.origin serialization omits the default HTTP port.
+	if port == ":80" {
+		port = ""
+	}
 	return "http://127.0.0.1" + port
 }
 

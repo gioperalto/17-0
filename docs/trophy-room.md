@@ -1,0 +1,28 @@
+# Trophy Room
+
+The Trophy Room is available from the masthead before or during a draft. It lists the rule for each achievement and lets players equip unlocked themes. New awards in the same draft appear together after the results dialog closes, without spoiling the record or replaying the existing perfect-season effect. If no season result is available, roster awards can still appear. Reduced motion keeps the award and theme names visible without the reveal animation.
+
+## Progress and sharing
+
+Each award expires seven days after it is first earned in that browser. Repeating the feat during the same seven days does not extend the timer or replay the notification. If the equipped theme expires, the game returns to Classic. Progress does not follow the player to another browser. Storage contains only achievement IDs, expiry times, optional signed public links, and the chosen theme. No draft continuation, roster, or play history is stored there.
+
+A shared link verifies that the game issued the achievement, not who earned it. The link contains no roster, run ID, or user data. Sharing is separate from the seven-day local unlock and does not change the existing dated scorecard format. Opening a public link does not grant the achievement to its recipient.
+
+## Rules
+
+- **The Perfect Script:** Finish 17–0. Unlocks **Gold Standard**.
+- **One More Sunday:** Win the first 16 games. This is a checkpoint, not a final record; a 17–0 finish also qualifies.
+- **Full Waiting Room:** At least three distinct drafted players are injured during one season. Multiple absences for the same player count once.
+- **Homecoming:** The draft QB’s team and year both match the selected franchise.
+- **The Reverse Sweep:** Finish 0–17. Unlocks **Wrong End Zone**, which changes the masthead wordmark to 0–17 when equipped.
+- **All-Pro Assembly:** All seven slots, including kicker and D/ST, have a raw rating of at least 96. Unlocks **Emerald Club**.
+- **Walking Wounded:** Every player except D/ST has high injury risk. Standard only, so Pro does not reveal hidden risk information. Unlocks **Blue Tent**.
+- **On the Board:** Finish a season.
+- **No Cheat Sheet:** Finish a season in Pro.
+- **Heater:** Win at least five consecutive games in one season.
+- **Road Warriors:** Win all eight away games. The neutral-site game does not count.
+- **Clean Bill:** Finish a season without an injury.
+
+## Reachability
+
+The pinned catalog contains valid pick sequences for both roster themes. The strict high-risk rule includes the kicker: 2009 Indianapolis (Adam Vinatieri) supplies the only high-risk kicker in this catalog. The current season engine produced a 0–17 finish for a legal 2002 Cincinnati draft in a deterministic replay sweep. This confirms reachability, not the frequency for any given draft strategy. None of these achievements changes the draft or season odds.

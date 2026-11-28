@@ -55,3 +55,4 @@ One minor milestone per commit on `main`; push each independently to `origin/mai
 - [x] **M35 – Verified scorecards.** Reuse one signed URL per record and mode, retire unsigned cards, and verify the styled homepage button on mobile and desktop.
 - [x] **M36 – Dated verified scorecards.** Sign the server generation time, display it in UTC, and preserve existing signed links without inventing a date.
 - [x] **M37 – Perfect season celebration.** Confetti on the first 17–0 reveal, a static perfect-season label with reduced motion, and clearer draft, pick, and record motion on mobile.
+- [x] **M43 – Trophy Room.** Catalog of 12 shareable awards and four earnable themes. Verify seven-day browser expiry, signed public achievement links, accessible mobile unlocks, and reachability of the 0–17 and roster theme awards. See [Trophy Room](trophy-room.md).

@@ -1,0 +1,327 @@
+/* Classic uses draft.css unchanged. Theme IDs are set on the document root. */
+html[data-theme="dynasty"] {
+  color-scheme: dark;
+  --paper: #101624;
+  --card: #192236;
+  --ink: #fbf2de;
+  --muted: #c7c2bd;
+  --line: #515972;
+  --control-line: #8589a0;
+  --accent: #f1d18b;
+  --accent-hover: #ffe4a9;
+  --on-accent: #241c14;
+  --turf: #19233b;
+  --end-zone: #111a2d;
+  --signal: #f2d797;
+  --mode-tag-ink: var(--on-accent);
+  --quiet: #242d43;
+  --stamp: #353343;
+  --mode-surface: #202a40;
+  --field: #745721;
+  --theme-backdrop: rgb(6 9 18 / 76%);
+  --masthead-detail: radial-gradient(ellipse at 50% 0%, rgb(255 224 155 / 24%), transparent 65%),
+    linear-gradient(112deg, transparent 62%, rgb(255 224 155 / 9%) 62%, transparent 88%),
+    linear-gradient(248deg, transparent 62%, rgb(255 224 155 / 9%) 62%, transparent 88%);
+}
+
+html[data-theme="reverse"] {
+  color-scheme: dark;
+  --paper: #1b151b;
+  --card: #281e29;
+  --ink: #fff0f6;
+  --muted: #dbc2cf;
+  --line: #64465a;
+  --control-line: #a0748e;
+  --accent: #ffadd1;
+  --accent-hover: #ffd0e3;
+  --on-accent: #301121;
+  --turf: #492338;
+  --end-zone: #301628;
+  --signal: #f7c6dc;
+  --mode-tag-ink: var(--on-accent);
+  --quiet: #342435;
+  --stamp: #49293d;
+  --mode-surface: #2e2230;
+  --field: #843d63;
+  --theme-backdrop: rgb(21 9 18 / 76%);
+  --masthead-detail: linear-gradient(102deg, rgb(15 12 18 / 55%) 32%, transparent 32% 69%, rgb(255 173 209 / 14%) 69%),
+    repeating-linear-gradient(90deg, transparent 0 3.95rem, rgb(255 173 209 / 13%) 3.95rem 4rem);
+}
+
+html[data-theme="emerald"] {
+  color-scheme: dark;
+  --paper: #0c211b;
+  --card: #132f26;
+  --ink: #e8fcf2;
+  --muted: #b2d4c5;
+  --line: #3e6a59;
+  --control-line: #6f9e8c;
+  --accent: #8be7bb;
+  --accent-hover: #bcf8d8;
+  --on-accent: #0b281e;
+  --turf: #164436;
+  --end-zone: #0e2e24;
+  --signal: #c1f2d3;
+  --mode-tag-ink: var(--on-accent);
+  --quiet: #204135;
+  --stamp: #1f4938;
+  --mode-surface: #18382d;
+  --field: #1e704e;
+  --theme-backdrop: rgb(4 20 14 / 76%);
+  --masthead-detail: radial-gradient(ellipse at 50% 85%, rgb(117 245 185 / 15%), transparent 68%),
+    linear-gradient(170deg, transparent 46%, rgb(170 255 215 / 12%) 46.3% 47%, transparent 47.3%),
+    linear-gradient(190deg, transparent 46%, rgb(170 255 215 / 12%) 46.3% 47%, transparent 47.3%);
+}
+
+html[data-theme="triage"] {
+  color-scheme: light;
+  --paper: #edf7fc;
+  --card: #fcfeff;
+  --ink: #132e47;
+  --muted: #425f75;
+  --line: #b3cad8;
+  --control-line: #618598;
+  --accent: #00645f;
+  --accent-hover: #094b49;
+  --on-accent: #fff;
+  --turf: #173751;
+  --end-zone: #0d263f;
+  --signal: #c8f2f2;
+  --mode-tag-ink: var(--ink);
+  --quiet: #e4eff5;
+  --stamp: #d9f0ef;
+  --mode-surface: #eaf4fa;
+  --field: #18717c;
+  --theme-backdrop: rgb(9 31 49 / 68%);
+  --masthead-detail: linear-gradient(90deg, rgb(159 223 235 / 9%) 1px, transparent 1px),
+    linear-gradient(rgb(159 223 235 / 9%) 1px, transparent 1px);
+}
+
+:where(html:is([data-theme="dynasty"], [data-theme="reverse"], [data-theme="emerald"], [data-theme="triage"])) {
+  /* Apply the palette to app surfaces; semantic grades and injury bands keep their own colors. */
+  & .masthead { background-color: var(--turf); background-image: var(--masthead-detail); }
+  & .mode-option { background: var(--mode-surface); }
+  & strong { color: inherit; }
+  & .button.primary:not(:disabled) { color: var(--on-accent); }
+  & .button.primary:not(:disabled):hover { background-color: var(--accent-hover); }
+  & .button.secondary:not(:disabled):hover { color: #14251c; }
+  & body .button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  & .welcome-field [fill="#176900"] { fill: var(--field); }
+  & .welcome-field [fill="#113423"] { fill: var(--end-zone); }
+  & .welcome-field [stroke="#176900"] { stroke: var(--field); }
+  & .welcome-field [fill="#ffdb63"] { fill: var(--signal); }
+  & .welcome-field [stroke="#ffdb63"] { stroke: var(--signal); }
+  & #results-dialog:not(.results-pro)::backdrop { background: var(--theme-backdrop); }
+  & #results-dialog:not(.results-pro):has(#results-recap:not([hidden])) {
+    --report-bg: var(--paper);
+    border-block-start-color: var(--accent);
+  }
+  & #perfect-season { color: #14251c; }
+
+  /* Pro results retain the existing plum/orange colors under every skin. */
+  & #results-dialog.results-pro {
+    --control-line: #70917a;
+    --muted: #e1c6ca;
+    --quiet: #34283d;
+    --signal: #ffeb9f;
+    --on-accent: #221521;
+    --accent-hover: #ffddae;
+    color-scheme: dark;
+  }
+}
+
+html[data-theme="reverse"] .welcome-field { transform: translate(-50%, 54%) scaleX(-1); }
+html[data-theme="triage"] .masthead { background-size: 1.5rem 1.5rem; }
+
+/* Keep decorative field markings behind the masthead content. */
+:where(html:is([data-theme="emerald"], [data-theme="triage"])) .masthead { position: relative; isolation: isolate; }
+:where(html:is([data-theme="emerald"], [data-theme="triage"])) .masthead::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+html[data-theme="emerald"] .masthead::before {
+  background: rgb(170 255 215 / 23%);
+  clip-path: polygon(3% 50%, 3.5% 45%, 4% 50%, 3.5% 55%, 3% 50%,
+    16% 50%, 16.5% 45%, 17% 50%, 16.5% 55%, 16% 50%,
+    29% 50%, 29.5% 45%, 30% 50%, 29.5% 55%, 29% 50%,
+    70% 50%, 70.5% 45%, 71% 50%, 70.5% 55%, 70% 50%,
+    83% 50%, 83.5% 45%, 84% 50%, 83.5% 55%, 83% 50%,
+    96% 50%, 96.5% 45%, 97% 50%, 96.5% 55%, 96% 50%);
+}
+html[data-theme="triage"] .masthead::before {
+  background: rgb(115 247 231 / 22%);
+  clip-path: polygon(0 69%, 54% 69%, 58% 63%, 62% 71%, 68% 32%, 73% 84%, 78% 61%, 82% 69%, 100% 69%,
+    100% 72%, 82% 72%, 78% 64%, 73% 88%, 68% 38%, 62% 75%, 58% 66%, 54% 72%, 0 72%);
+}
+
+/* Trophy room: an inspectable shelf, with actions that wrap on small screens. */
+#trophy-open {
+  margin-inline-start: auto;
+  border-color: rgb(255 255 255 / 75%);
+  background: var(--end-zone);
+  color: #fff;
+}
+#trophy-open:hover { background: var(--signal); color: #14251c; }
+#trophy-open:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+
+#trophy-room, #unlock-dialog {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  width: min(42rem, calc(100% - 1.5rem));
+  max-height: calc(100% - 1.5rem);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  border-radius: .45rem;
+  background: var(--card);
+  color: var(--ink);
+}
+
+#trophy-room::backdrop, #unlock-dialog::backdrop { background: var(--theme-backdrop, rgb(16 36 21 / 68%)); }
+:is(#trophy-room, #unlock-dialog) :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.trophy-panel, .unlock-panel { padding: clamp(1rem, 4vw, 1.75rem); overflow-wrap: anywhere; }
+.trophy-panel strong, .unlock-panel strong { color: inherit; }
+#trophy-title, #unlock-title {
+  font: 800 clamp(1.5rem, 5vw, 2.25rem)/1.15 var(--mono);
+  letter-spacing: -.045em;
+}
+.trophy-heading .eyebrow, .unlock-panel > .eyebrow { margin-block-end: .3rem; color: var(--accent); }
+
+.trophy-heading, .trophy-switch, .unlock-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem .75rem;
+}
+.trophy-heading { justify-content: space-between; }
+.trophy-heading .button { min-width: 44px; }
+.trophy-switch { margin-block: 1rem; padding-block-end: .75rem; border-block-end: 1px solid var(--line); }
+.trophy-switch .button[aria-pressed="true"], .theme-choice[aria-pressed="true"]:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--stamp);
+  color: var(--ink);
+  box-shadow: inset 0 -.2rem var(--accent);
+}
+
+.trophy-list, .theme-list, .unlock-list { display: grid; gap: .65rem; list-style: none; }
+#trophy-progress { margin-block: .75rem; color: var(--muted); }
+.trophy-footnote { margin-block-start: 1rem; color: var(--muted); font-size: .85rem; }
+#trophy-share-status:not(:empty), #trophy-manual { display: block; margin-block-start: .75rem; }
+#trophy-url { display: block; width: 100%; padding: .4rem; border: 1px solid var(--control-line); background: var(--card); color: var(--ink); }
+.trophy-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: .5rem .75rem;
+  align-items: start;
+  padding: .8rem;
+  border: 1px solid var(--line);
+  border-radius: .3rem;
+  background: var(--mode-surface, #f5faf4);
+}
+.trophy-item > *, .theme-choice > * { min-width: 0; }
+.trophy-mark {
+  display: grid;
+  place-items: center;
+  min-width: 2.25rem;
+  min-height: 2.25rem;
+  padding: .25rem;
+  border: 1px solid #b28b30;
+  border-radius: .25rem;
+  background: #f4d482;
+  color: #42310a;
+  font: 800 .9rem/1 var(--mono);
+}
+.trophy-item.is-locked .trophy-mark { border-color: var(--line); background: var(--quiet); color: var(--muted); }
+.trophy-copy p, .trophy-copy small, .theme-copy { color: var(--muted); }
+.trophy-copy small, .theme-copy small { display: block; margin-block-start: .25rem; font: 700 .75rem/1.3 var(--mono); }
+.trophy-share { grid-column: 2; justify-self: start; }
+.trophy-item .button, .trophy-panel .button, .unlock-panel .button { height: auto; max-width: 100%; white-space: normal; }
+
+.theme-choice {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: .65rem;
+  width: 100%;
+  min-height: 44px;
+  padding: .6rem .75rem;
+  border: 1px solid var(--control-line);
+  border-radius: .3rem;
+  background: var(--card);
+  color: var(--ink);
+  cursor: pointer;
+  text-align: start;
+}
+.theme-choice:not(:disabled):hover { border-color: var(--accent); background: var(--stamp); }
+.theme-choice:disabled { border-color: var(--line); background: var(--quiet); cursor: not-allowed; }
+.theme-copy > strong, .theme-copy > span { display: block; }
+.theme-copy > strong { color: var(--ink); }
+.theme-swatches { display: flex; flex: none; gap: .14rem; }
+.theme-swatches > * {
+  inline-size: .72rem;
+  block-size: 1.1rem;
+  border: 1px solid var(--control-line);
+  border-radius: .12rem;
+}
+.theme-swatches > :nth-child(1) { background: var(--swatch-1, #fff); }
+.theme-swatches > :nth-child(2) { background: var(--swatch-2, #208500); }
+.theme-swatches > :nth-child(3) { background: var(--swatch-3, #ffeb9f); }
+.theme-choice[data-preview="dynasty"] { --swatch-1: #101624; --swatch-2: #19233b; --swatch-3: #f1d18b; }
+.theme-choice[data-preview="reverse"] { --swatch-1: #1b151b; --swatch-2: #492338; --swatch-3: #ffadd1; }
+.theme-choice[data-preview="emerald"] { --swatch-1: #0c211b; --swatch-2: #164436; --swatch-3: #8be7bb; }
+.theme-choice[data-preview="triage"] { --swatch-1: #edf7fc; --swatch-2: #173751; --swatch-3: #00645f; }
+
+@media (min-width: 32rem) {
+  .trophy-item:has(> .trophy-share) { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
+  .trophy-item > .trophy-share { grid-column: auto; }
+}
+
+/* A gold foil seal remains readable without motion. The burst is decorative. */
+#unlock-dialog { width: min(30rem, calc(100% - 1.5rem)); border-block-start: .3rem solid #c5a34d; }
+.unlock-panel { position: relative; isolation: isolate; }
+.unlock-panel::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  width: min(9rem, 50%);
+  aspect-ratio: 1;
+  background: repeating-conic-gradient(from 10deg, #dab95a 0deg 7deg, transparent 7deg 26deg);
+  mask-image: radial-gradient(circle at center, transparent 21%, #000 45%, transparent 69%);
+  opacity: .2;
+  pointer-events: none;
+}
+.unlock-list { margin-block: 1rem; }
+.unlock-list > li {
+  padding: .65rem .85rem;
+  border: 1px solid #b28b30;
+  border-radius: .25rem;
+  background: #f7e3af;
+  color: #42310a;
+  font-weight: 800;
+}
+.unlock-list > li :is(strong, p, small) { color: inherit; }
+.unlock-actions { justify-content: flex-end; }
+
+@media (prefers-reduced-motion: no-preference) {
+  #unlock-dialog[open] .unlock-panel::before { animation: trophy-burst 680ms ease-out; }
+  #unlock-dialog[open] .unlock-list > li { animation: trophy-stamp 450ms cubic-bezier(.16, 1, .3, 1); }
+
+  @keyframes trophy-burst {
+    from { opacity: 0; transform: scale(.55) rotate(-16deg); }
+    40% { opacity: .45; }
+    to { opacity: .2; transform: scale(1) rotate(0); }
+  }
+  @keyframes trophy-stamp {
+    from { transform: translateY(-.3rem) scale(.98); }
+    55% { transform: scale(1.015); }
+    to { transform: none; }
+  }
+}
