@@ -10,7 +10,7 @@ import (
 func TestInjuryRiskBandBoundaries(t *testing.T) {
 	for _, tt := range []struct {
 		onset float64
-		band string
+		band  string
 	}{{.006, "low"}, {.01299, "low"}, {.013, "moderate"}, {.02099, "moderate"}, {.021, "high"}, {.03, "high"}} {
 		if got := injuryRiskBand(tt.onset); got != tt.band {
 			t.Errorf("onset %v: got %q, want %q", tt.onset, got, tt.band)
