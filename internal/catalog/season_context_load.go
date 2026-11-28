@@ -27,6 +27,10 @@ func (i *SeasonContextIndex) Lookup(key TeamKey) (SeasonContext, bool) {
 	row.Leadership.Owners = slices.Clone(row.Leadership.Owners)
 	row.Leadership.Personnel = slices.Clone(row.Leadership.Personnel)
 	row.Leadership.Coaches = slices.Clone(row.Leadership.Coaches)
+	if row.RatingInputs != nil {
+		inputs := *row.RatingInputs
+		row.RatingInputs = &inputs
+	}
 	return row, ok
 }
 
@@ -80,8 +84,8 @@ func loadSeasonContext(path, pin string, playableKeys []TeamKey) (*SeasonContext
 }
 
 func buildSeasonContextIndex(artifact seasonContextWire, playableKeys []TeamKey) (*SeasonContextIndex, error) {
-	if artifact.Version != 1 {
-		return nil, fmt.Errorf("unsupported version %d (want 1)", artifact.Version)
+	if artifact.Version != 1 && artifact.Version != 2 {
+		return nil, fmt.Errorf("unsupported version %d (want 1 or 2)", artifact.Version)
 	}
 	if len(playableKeys) == 0 {
 		return nil, fmt.Errorf("no playable catalog keys supplied")
@@ -106,6 +110,10 @@ func buildSeasonContextIndex(artifact seasonContextWire, playableKeys []TeamKey)
 			return nil, fmt.Errorf("%d %s: %w", key.Season, key.Franchise, err)
 		}
 		if err := validateContextLeadership(row); err != nil {
+			return nil, fmt.Errorf("%d %s: %w", key.Season, key.Franchise, err)
+		}
+		row.RatingInputs, err = validateContextRatings(artifact.Version, wire.Ratings)
+		if err != nil {
 			return nil, fmt.Errorf("%d %s: %w", key.Season, key.Franchise, err)
 		}
 		idx.rows[key] = row

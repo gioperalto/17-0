@@ -97,7 +97,7 @@ func TestLoadSeasonContextRejectsInvalidRows(t *testing.T) {
 		name, want string
 		mutate     func(*SeasonContextArtifact)
 	}{
-		{"version", "unsupported version", func(a *SeasonContextArtifact) { a.Version++ }},
+		{"version", "unsupported version", func(a *SeasonContextArtifact) { a.Version = 3 }},
 		{"duplicate", "duplicate context", func(a *SeasonContextArtifact) { a.Seasons = append(a.Seasons, a.Seasons[0]) }},
 		{"season", "invalid key", func(a *SeasonContextArtifact) { a.Seasons[0].Season = 2001 }},
 		{"future season", "invalid key", func(a *SeasonContextArtifact) { a.Seasons[0].Season = 2026 }},

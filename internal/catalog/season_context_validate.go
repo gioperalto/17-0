@@ -15,7 +15,29 @@ type opponentContextWire struct {
 
 type seasonContextRowWire struct {
 	SeasonContext
-	Slots []opponentContextWire `json:"opponents"`
+	Slots   []opponentContextWire   `json:"opponents"`
+	Ratings *seasonRatingInputsWire `json:"rating_inputs"`
+}
+
+type seasonRatingInputsWire struct {
+	Ownership          *float64 `json:"ownership"`
+	Coaching           *float64 `json:"coaching"`
+	OwnershipEstimated *bool    `json:"ownership_estimated"`
+	CoachingEstimated  *bool    `json:"coaching_estimated"`
+}
+
+func validateContextRatings(version int, w *seasonRatingInputsWire) (*SeasonRatingInputs, error) {
+	if version == 1 {
+		if w != nil {
+			return nil, fmt.Errorf("rating inputs require version 2")
+		}
+		return nil, nil
+	}
+	validScore := func(p *float64) bool { return p != nil && *p >= 0 && *p <= 100 }
+	if w == nil || !validScore(w.Ownership) || !validScore(w.Coaching) || w.OwnershipEstimated == nil || w.CoachingEstimated == nil {
+		return nil, fmt.Errorf("missing or invalid rating inputs")
+	}
+	return &SeasonRatingInputs{Ownership: *w.Ownership, Coaching: *w.Coaching, OwnershipEstimated: *w.OwnershipEstimated, CoachingEstimated: *w.CoachingEstimated}, nil
 }
 
 type seasonContextWire struct {

@@ -19,11 +19,20 @@ type SeasonContextArtifact struct {
 }
 
 type SeasonContext struct {
-	Season         int               `json:"season"`
-	Franchise      string            `json:"franchise"`
-	CompletedGames int               `json:"completed_games"`
-	Opponents      []OpponentContext `json:"opponents"`
-	Leadership     LeadershipSummary `json:"leadership"`
+	Season         int                 `json:"season"`
+	Franchise      string              `json:"franchise"`
+	CompletedGames int                 `json:"completed_games"`
+	Opponents      []OpponentContext   `json:"opponents"`
+	Leadership     LeadershipSummary   `json:"leadership"`
+	RatingInputs   *SeasonRatingInputs `json:"rating_inputs,omitempty"`
+}
+
+// SeasonRatingInputs are derived historical display inputs, not odds or a draft rating.
+type SeasonRatingInputs struct {
+	Ownership          float64 `json:"ownership"`
+	Coaching           float64 `json:"coaching"`
+	OwnershipEstimated bool    `json:"ownership_estimated"`
+	CoachingEstimated  bool    `json:"coaching_estimated"`
 }
 
 // BuildSeasonContextArtifact joins the modern opponent plans to historical
