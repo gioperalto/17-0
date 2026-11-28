@@ -42,4 +42,4 @@ SEASON_CONTEXT_AUDIT=/absolute/path/to/season-context.json.gz \
 
 ## Rated release
 
-Use the same two pinned inputs and add `-ratings` to the command above. Build twice to new paths and compare the gzip files byte for byte before updating the image and loader test pins. Go 1.26.2 produced identical v2 builds; the compressed artifact is 134,784 bytes, SHA-256 `a021a594d8b692dd6967d49530e9c19b799d328653f0499272650c9d7da8c97b`. The checked-in v1 artifact remains a frozen compatibility fixture; a new build without `-ratings` also incorporates the refreshed source rows and will not reproduce the frozen v1 digest.
+Use the same two pinned inputs and add `-ratings` to the command above. Build twice to new paths and compare the gzip files byte for byte before updating the image and loader test pins. Go 1.26.2 produced identical v2 builds; the compressed artifact is 134,943 bytes, SHA-256 `7c0700f058d5fa251a37e03fd0e3ab102d22b0df10d56054f91d894726f303af`. The checked-in v1 artifact remains a frozen compatibility fixture; a new build without `-ratings` also incorporates the refreshed source rows and will not reproduce the frozen v1 digest.
