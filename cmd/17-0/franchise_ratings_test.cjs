@@ -19,7 +19,7 @@ function board() {
     select() { this.selected = true; }
     showModal() { this.open = true; }
     close() { this.open = false; }
-    focus() {}
+    focus() { document.activeElement = this; }
     append(...nodes) { this.children.push(...nodes); }
     replaceChildren(...nodes) { this.children = nodes; this.text = ''; }
   }
@@ -28,7 +28,8 @@ function board() {
     if (!elements.has(id)) elements.set(id, new Element());
     return elements.get(id);
   };
-  const context = vm.createContext({navigator:{}, document: {getElementById: get, createElement: () => new Element()}});
+  const document = {getElementById: get, createElement: () => new Element()};
+  const context = vm.createContext({navigator:{}, document});
   vm.runInContext(fs.readFileSync(`${__dirname}/web/draft.js`, 'utf8'), context);
   const render = (state) => {
     context.state = state;
@@ -106,13 +107,33 @@ test('shows all played games, distinguishes flips and clears results on reset', 
       results:{wins:16, losses:1, recap:'Recap\\n\\nInjury details', timeline:Array.from({length:17}, (_, i) => ({
         number:i+1, opponent:'Opponent', venue:i===7?'neutral':'home', won:i!==7, wins:i+1-(i>=7), losses:+(i>=7),
         absences:i===7?[{player:'Casey',decisive:true},{player:'Taylor',decisive:false}]:[]
-      }))}}; openResults(); revealResults()`);
+      }))}}; openResults()`);
     const timeline = ui.get('results-timeline');
+    assert.equal(ui.get('results-recap').hidden, true);
+    assert.equal(timeline.children.length, 0);
+    ui.get('see-results').listeners.click();
+    assert.equal(ui.get('results-recap').hidden, false);
+    assert.equal(ui.get('see-results').hidden, true);
+    assert.equal(ui.run('document.activeElement'), ui.get('results-recap-title'));
     assert.equal(timeline.children.length, 17);
-    assert.match(timeline.children[7].textContent, /Neutral site · Loss · 7–1/);
+    const gameHeader = timeline.children[7].children[0];
+    assert.equal(gameHeader.className, 'game-card-header');
+    assert.equal(gameHeader.children[0].textContent, 'Game 8: OpponentNeutral site');
+    assert.equal(gameHeader.children[1].className, 'game-outcome game-loss');
+    assert.equal(gameHeader.children[1].textContent, 'Loss');
+    assert.equal(gameHeader.children[2].textContent, '7–1 overall');
+    assert.equal(timeline.children[0].children[0].children[1].className, 'game-outcome game-win');
     assert.match(timeline.children[7].textContent, /Casey out — returning alone would have flipped/);
     assert.match(timeline.children[7].textContent, /Taylor out — returning alone would not have flipped/);
     assert.equal(ui.get('results-roster').textContent, 'QB: Casey');
+    ui.get('close-results').listeners.click();
+    assert.equal(ui.get('results-recap').hidden, true);
+    assert.equal(timeline.children.length, 0);
+    assert.equal(ui.run('document.activeElement'), ui.get('view-results'));
+    ui.get('view-results').listeners.click();
+    assert.equal(ui.get('see-results').hidden, false);
+    ui.get('see-results').listeners.click();
+    assert.equal(timeline.children.length, 17);
     ui.run('resetDraft()');
     assert.equal(timeline.children.length, 0);
     assert.equal(ui.get('results-roster').textContent, '');

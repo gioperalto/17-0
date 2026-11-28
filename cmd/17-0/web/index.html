@@ -120,12 +120,20 @@
       <label id="manual-share" hidden>Result link <input id="manual-share-url" type="url" readonly></label>
     </section>
     <section id="results-recap" hidden aria-labelledby="results-recap-title">
-      <h3 id="results-recap-title" tabindex="-1">Season recap</h3>
-      <div id="results-recap-text"></div>
-      <h4>Drafted roster</h4>
-      <ul id="results-roster"></ul>
-      <h4 id="results-timeline-title">Game-by-game timeline</h4>
-      <ol id="results-timeline" aria-labelledby="results-timeline-title"></ol>
+      <div class="results-overview">
+        <div class="results-panel">
+          <h3 id="results-recap-title" tabindex="-1">Season recap</h3>
+          <div id="results-recap-text"></div>
+        </div>
+        <section class="results-panel" aria-labelledby="results-roster-title">
+          <h4 id="results-roster-title">Drafted roster</h4>
+          <ul id="results-roster" role="list"></ul>
+        </section>
+      </div>
+      <section class="results-games" aria-labelledby="results-timeline-title">
+        <h4 id="results-timeline-title">Game-by-game timeline</h4>
+        <ol id="results-timeline" role="list" aria-labelledby="results-timeline-title"></ol>
+      </section>
     </section>
   </dialog>
 </body>

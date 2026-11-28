@@ -129,15 +129,56 @@ main.shell { padding-block: 1.5rem 3rem; }
 .tone-dark-green { --chip-bg: #176438; --chip-ink: #fff; --chip-border: #14522e; }
 .tone-gold { --chip-bg: #f3cb62; --chip-ink: #4a3300; --chip-border: #d0a742; }
 .results-actions { justify-content: flex-start; flex-wrap: wrap; margin-top: 1rem; }
-#results-recap { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); }
-#results-recap-title { font-weight: 700; margin-bottom: .35rem; }
-#results-recap { overflow-wrap: anywhere; }
-#results-recap-text p + p { margin-top: .65rem; }
-#results-recap h4 { font-weight: 700; margin: 1rem 0 .35rem; }
-#results-roster { display: flex; flex-wrap: wrap; gap: .25rem .85rem; }
-#results-timeline { display: grid; gap: .45rem; }
-#results-timeline > li { border: 1px solid var(--line); border-radius: .4rem; padding: .55rem .7rem; }
-#results-timeline ul { list-style: disc; padding-inline-start: 1.15rem; margin-top: .25rem; }
+#results-dialog:has(#results-recap:not([hidden])) {
+  --report-bg: #f2f7ef;
+  --report-muted: var(--muted);
+  width: min(58rem, calc(100% - 1.5rem));
+  max-height: calc(100% - 1.5rem);
+  border-block-start: .35rem solid #d9b751;
+  background: var(--report-bg);
+}
+#results-dialog.results-pro:has(#results-recap:not([hidden])) {
+  --report-bg: #2b1e31;
+  --report-muted: #e1c6ca;
+  border-block-start-color: var(--accent);
+}
+#results-recap { margin-top: 1.25rem; overflow-wrap: anywhere; }
+.results-overview, #results-timeline { display: grid; gap: .75rem; }
+#results-timeline { list-style: none; }
+.results-panel, .game-card {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: .45rem;
+  background: var(--card);
+  padding: clamp(.85rem, 2.5vw, 1.4rem);
+}
+#results-recap-title, #results-roster-title, #results-timeline-title {
+  margin-bottom: .65rem;
+  font-size: 1.125rem;
+  font-weight: 800;
+}
+#results-recap-title { scroll-margin-block-start: 1rem; }
+#results-recap-text { max-width: 65ch; line-height: 1.6; }
+#results-recap-text p + p { margin-top: .75rem; }
+#results-roster li { padding-block: .4rem; }
+#results-roster li + li { border-top: 1px solid var(--line); }
+.results-roster-slot { display: inline-block; min-width: 4ch; color: var(--accent); font: 800 .85rem var(--mono); }
+.results-games { margin-top: 1.35rem; }
+.game-card-header { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .65rem; }
+.game-card-header > div { flex: 1 1 11rem; }
+.game-card-header strong { color: inherit; }
+.game-venue, .game-record { color: var(--report-muted); font-size: .85rem; }
+.game-record { font-family: var(--mono); }
+.game-outcome { padding: .15rem .5rem; border-radius: .25rem; font-weight: 800; font-size: .85rem; }
+.game-win { color: #104930; background: #b8e6cd; }
+.game-loss { color: #831d25; background: #ffe7e7; }
+.game-card ul { list-style: disc; padding: .65rem 0 0 1.15rem; margin-top: .65rem; border-top: 1px solid var(--line); }
+.game-card li + li { margin-top: .35rem; }
+
+@media (min-width: 48rem) {
+  .results-overview { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: start; }
+  #results-timeline { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 
 @media (max-width: 30rem) {
   .wide-break { display: none; }

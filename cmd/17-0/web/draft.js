@@ -437,12 +437,21 @@ function revealResults() {
   const results = completedResults(view);
   if (!resultsDialog.open || !results) return;
   byID("results-recap-text").replaceChildren(...results.recap.split("\n\n").map((paragraph) => el("p", paragraph)));
-  byID("results-roster").replaceChildren(...view.roster.map(({slot, pick}) => el("li", `${slot}: ${pick.player.name}`)));
+  byID("results-roster").replaceChildren(...view.roster.map(({slot, pick}) => {
+    const row = el("li");
+    row.append(el("strong", `${slot}:`, "results-roster-slot"), el("span", ` ${pick.player.name}`));
+    return row;
+  }));
   byID("results-timeline").replaceChildren(...results.timeline.map((game) => {
     const venue = {home: "Home", away: "Away", neutral: "Neutral site"}[game.venue];
-    const row = el("li");
-    row.append(el("strong", `Game ${game.number}: ${game.opponent}`),
-      el("p", `${venue} · ${game.won ? "Win" : "Loss"} · ${game.wins}–${game.losses} overall`));
+    const row = el("li", "", "game-card");
+    const header = el("div", "", "game-card-header");
+    const matchup = el("div");
+    matchup.append(el("strong", `Game ${game.number}: ${game.opponent}`), el("p", venue, "game-venue"));
+    header.append(matchup,
+      el("span", game.won ? "Win" : "Loss", `game-outcome ${game.won ? "game-win" : "game-loss"}`),
+      el("span", `${game.wins}–${game.losses} overall`, "game-record"));
+    row.append(header);
     if (game.absences?.length) {
       const list = el("ul");
       for (const {player, decisive} of game.absences) {
@@ -455,8 +464,8 @@ function revealResults() {
     return row;
   }));
   resultsRecap.hidden = false;
-  byID("results-recap-title").focus();
   seeResults.hidden = true;
+  byID("results-recap-title").focus();
 }
 seeResults.addEventListener("click", revealResults);
 byID("restart-results").addEventListener("click", resetDraft);
