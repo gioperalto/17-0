@@ -185,24 +185,24 @@
     <!-- tip-jar -->
   </dialog>
   <dialog id="h2h-lobby" aria-labelledby="h2h-title" aria-describedby="h2h-beta-notice">
-    <header class="trophy-heading">
+    <header class="h2h-heading">
       <div><p class="eyebrow">Online play</p><h2 id="h2h-title" class="title is-4">Head to Head Beta</h2></div>
-      <div class="h2h-header-actions">
+      <button class="button secondary" type="button" id="h2h-close" aria-label="Close Head to Head Beta" autofocus>×</button>
+    </header>
+    <p id="h2h-beta-notice">Accounts, ranked records, and trophies saved to your account may be reset during the beta.</p>
+    <div class="h2h-nav" role="group" aria-label="Head-to-head view">
+      <button class="button secondary" type="button" id="h2h-account-tab" aria-pressed="true">Profile &amp; contacts</button>
+      <button class="button secondary" type="button" id="h2h-match-tab" aria-pressed="false" hidden>Play</button>
+      <button class="button secondary" type="button" id="h2h-leaderboard-tab" aria-pressed="false">Leaderboard</button>
+    </div>
+    <section id="h2h-account-view" aria-label="Profile and contacts"></section>
+    <div id="h2h-play-tools" class="h2h-play-tools" hidden>
         <div id="h2h-mode-toggle" class="h2h-mode-toggle" role="group" aria-label="Ranked lobby mode" hidden>
           <button class="button secondary" type="button" id="h2h-mode-standard" aria-pressed="true">Standard</button>
           <button class="button secondary" type="button" id="h2h-mode-pro" aria-pressed="false">Pro</button>
         </div>
-        <button class="button secondary" type="button" id="h2h-close" aria-label="Close Head to Head Beta" autofocus>×</button>
-      </div>
-    </header>
-    <p id="h2h-beta-notice">Accounts, ranked records, and trophies saved to your account may be reset during the beta.</p>
-    <div class="h2h-nav" role="group" aria-label="Head-to-head view">
-      <button class="button secondary" type="button" id="h2h-account-tab" aria-pressed="true">Account</button>
-      <button class="button secondary" type="button" id="h2h-match-tab" aria-pressed="false" hidden>Match room</button>
-      <button class="button secondary" type="button" id="h2h-leaderboard-tab" aria-pressed="false">Leaderboard</button>
+      <p id="h2h-presence" class="h2h-presence" role="status" hidden><span id="h2h-presence-count"></span></p>
     </div>
-    <section id="h2h-account-view" aria-label="Player account"></section>
-    <p id="h2h-presence" class="h2h-presence" role="status" hidden><span id="h2h-presence-count"></span></p>
     <section id="h2h-match-view" aria-label="Match room" hidden></section>
     <section id="h2h-leaderboard-view" aria-labelledby="h2h-leaderboard-title" hidden>
       <h3 class="title is-5" id="h2h-leaderboard-title">Ranked leaderboard</h3>

@@ -72,7 +72,7 @@
   }
 
   function syncModes(locked = false) {
-    modeToggle.hidden = !handle;
+    modeToggle.hidden = !handle || match.hidden;
     for (const [key, option] of Object.entries(modes)) {
       option.setAttribute("aria-pressed", String(key === mode));
       option.disabled = locked;
@@ -174,6 +174,7 @@
     matchTab.setAttribute("aria-pressed", String(!match.hidden));
     accountTab.setAttribute("aria-pressed", String(!account.hidden));
     leaderboardTab.setAttribute("aria-pressed", String(!leaderboard.hidden));
+    modeToggle.hidden = by("h2h-play-tools").hidden = match.hidden || !handle;
     renderPresence();
     if (!match.hidden) {
       if (id) void game.openMatch(id);
@@ -191,12 +192,14 @@
     switchView("account", false);
     lobby.showModal();
     lobby.scrollTop = 0;
+    const initialView = generation;
     await identity.start();
     if (current !== visit || !lobby.open) return;
     if (handle) void game.start();
     // A refreshed session with the same handle does not emit onSession.
     startPresence();
-    if (profile && lobby.open) await identity.showProfile(profile);
+    if (profile && generation === initialView) await identity.showProfile(profile);
+    else if (!profile && handle && generation === initialView && identity.canOpenPlay()) switchView("match", false);
   }
 
   function close() {

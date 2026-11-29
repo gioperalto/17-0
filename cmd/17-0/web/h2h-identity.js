@@ -357,7 +357,7 @@ function initH2HIdentity(root, request, {onSession, onMatch} = {}) {
     });
   }
 
-  return {start, stop, showProfile};
+  return {start, stop, showProfile, canOpenPlay: () => Boolean(player && !recovery)};
 }
 
 if (typeof module !== 'undefined') module.exports = {initH2HIdentity};

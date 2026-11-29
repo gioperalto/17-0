@@ -14,7 +14,7 @@ test('reopening the lobby as the same player restores presence without queueing'
     return nodes.get(id);
   };
   const click = id => by(id).events.click();
-  let reported = false, status = "waiting";
+  let reported = false, sessionAvailable = true, status = "waiting";
   vm.runInNewContext(readFileSync(`${__dirname}/web/h2h-lobby.js`, 'utf8'), {
     document: {getElementById: by, querySelector: () => null},
     location: {href: 'https://example.test/'}, URL, AbortSignal, setTimeout, clearTimeout,
@@ -24,7 +24,7 @@ test('reopening the lobby as the same player restores presence without queueing'
       return {stop() {}, start() { onState({status}, status === "waiting"); }};
     },
     initH2HIdentity(_root, _request, {onSession}) {
-      return {stop() {}, async start() { if (!reported) { reported = true; onSession({handle: 'velvet-blitz'}); } }};
+      return {stop() {}, canOpenPlay: () => sessionAvailable, async start() { if (!reported) { reported = true; onSession({handle: 'velvet-blitz'}); } }};
     },
     WebSocket: class {
       constructor(url) { this.url = url; this.events = {}; sockets.push(this); }
@@ -34,6 +34,10 @@ test('reopening the lobby as the same player restores presence without queueing'
   });
   click('h2h-open');
   await new Promise(setImmediate);
+  assert.equal(by('h2h-account-view').hidden, true);
+  assert.equal(by('h2h-match-view').hidden, false);
+  click('h2h-account-tab');
+  assert.equal(by('h2h-mode-toggle').hidden, true);
   click('h2h-match-tab');
   assert.equal(sockets.length, 1);
   sockets[0].events.message({data: '{"online":1}'});
@@ -61,4 +65,10 @@ test('reopening the lobby as the same player restores presence without queueing'
   assert.equal(by('h2h-presence').hidden, true);
   sockets[2].events.message({data: '{"online":2}'});
   assert.equal(by('h2h-presence-count').textContent, '2 players online');
+  click('h2h-close');
+  sessionAvailable = false;
+  click('h2h-open');
+  await new Promise(setImmediate);
+  assert.equal(by('h2h-account-view').hidden, false);
+  assert.equal(by('h2h-match-view').hidden, true);
 });
