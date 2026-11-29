@@ -39,9 +39,12 @@ main.shell { padding-block: 1.5rem 3rem; }
 .section-heading .title { margin: 0; }
 .mode-tag { color: var(--mode-tag-ink); background: var(--signal); font: 700 .8rem var(--mono); }
 .mode-options, .draws { display: grid; gap: .85rem; }
+.mode-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .draws:has(#franchise-leadership:not([hidden])) { align-items: start; }
 .mode-option { background: #f5faf4; border: 1px solid var(--line); border-radius: .4rem; padding: 1rem; }
 .mode-option p { margin-top: .6rem; }
+.mode-options > .mode-option { padding: clamp(.55rem, 3vw, 1rem); overflow-wrap: anywhere; }
+.mode-options .button { max-width: 100%; min-height: 44px; height: auto; padding-inline: clamp(.35rem, 2vw, 1rem); white-space: normal; }
 .mode-group + .mode-group { margin-top: 1.25rem; }
 .mode-group > h3 { color: var(--accent); margin-bottom: .45rem; }
 .h2h-entry-action { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
@@ -207,7 +210,7 @@ main.shell { padding-block: 1.5rem 3rem; }
 }
 
 @media (min-width: 48rem) {
-  .mode-options, .draws { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .draws { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .slot { display: grid; grid-template-columns: 12rem minmax(0, 1fr); gap: 1.25rem; align-items: start; }
   .slot-content:not(:empty) { margin-top: .3rem; }
 }
