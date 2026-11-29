@@ -20,13 +20,13 @@ func LeagueName(score int) string {
 // League returns the one-based tier for a score, from lowest to highest.
 func League(score int) int {
 	switch {
-	case score < 1200:
+	case score < 1000:
 		return 1
-	case score < 1500:
+	case score < 1200:
 		return 2
-	case score < 1800:
+	case score < 1600:
 		return 3
-	case score < 2100:
+	case score < 2000:
 		return 4
 	default:
 		return 5

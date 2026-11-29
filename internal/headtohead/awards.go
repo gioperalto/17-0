@@ -15,8 +15,8 @@ const (
 	AwardFirst  = "h2h-first"
 	AwardTopTen = "h2h-top-ten"
 
-	proLeague   = 3 // Starting tier (1000).
-	eliteLeague = 5 // Highest tier (2100).
+	proLeague   = 3 // Pro League begins at 1200.
+	eliteLeague = 5 // Elite League begins at 2000.
 	winStreak   = 10
 	lossStreak  = 5
 )

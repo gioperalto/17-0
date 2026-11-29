@@ -341,7 +341,7 @@ func TestH2HPostgresUnrankedAcceptanceTransaction(t *testing.T) {
 	rankedTestTrophies(t, mux, bobCookie)
 	for _, handle := range []string{alice.Handle, bob.Handle} {
 		w := accountRequest(mux, "GET", "/api/h2h/profiles/"+handle, nil, nil)
-		if w.Code != 200 || !strings.Contains(w.Body.String(), `"score":1000,"tier":1,"league":"Garbage Time"`) {
+		if w.Code != 200 || !strings.Contains(w.Body.String(), `"score":1000,"tier":2,"league":"Rookie League"`) {
 			t.Fatalf("unranked game changed standings: %d %s", w.Code, w.Body)
 		}
 	}

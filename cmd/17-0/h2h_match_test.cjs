@@ -185,7 +185,7 @@ test('a zero local clock does not block picks or manufacture a result', async t 
       winner: 'Visitor-42', win_probability: 0,
       opponent_franchise: {franchise: 'MIA', name: 'Miami Dolphins', season: 1984},
       opponent_roster: roster.map((r,i) => i ? r : {...r, pick: {draw, player: candidates[0]}}),
-      score_before: 1000, score_after: 984, league_before: 'Garbage Time', league_after: 'Garbage Time',
+      score_before: 1000, score_after: 984, league_before: 'Rookie League', league_after: 'Garbage Time',
     }});
   });
   await ui.openMatch(draft.id);
@@ -197,7 +197,7 @@ test('a zero local clock does not block picks or manufacture a result', async t 
   assert.match(scorecard.text, /Your win probability/);
   assert.ok(scorecard.text.includes(new Intl.NumberFormat(undefined, {style: 'percent', maximumFractionDigits: 1}).format(0)));
   assert.match(scorecard.text, /Ranked score.*-16/);
-  assert.ok(scorecard.text.includes(`${(1000).toLocaleString()} Garbage Time`));
+  assert.ok(scorecard.text.includes(`${(1000).toLocaleString()} Rookie League`));
   assert.ok(scorecard.text.includes(`${(984).toLocaleString()} Garbage Time`));
   const tabs = root.find(node => node.attributes.role === 'tablist').children;
   const panels = tabs.map(tab => root.find(node => node.id === tab.attributes['aria-controls']));
@@ -337,6 +337,6 @@ test('two clients draft and settle through the real HTTP handlers', {skip: !orig
   await aliceUI.ui.start();
   assert.ok(aliceUI.root.text.includes(winner), 'settled result must resume after reopening');
   assert.match(aliceUI.root.text, /Ranked score/);
-  assert.ok(aliceUI.root.text.includes(`${(1000).toLocaleString()} Garbage Time`));
+  assert.ok(aliceUI.root.text.includes(`${(1000).toLocaleString()} Rookie League`));
   assert.ok(aliceUI.root.text.includes(`${h2hDisplayName(bob.handle)}'s roster`));
 });

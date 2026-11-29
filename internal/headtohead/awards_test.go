@@ -12,15 +12,15 @@ func TestRankedEventAwardThresholds(t *testing.T) {
 		won                             bool
 		want                            []string
 	}{
-		{"below Pro", 1480, 1499, 1499, 1, true, nil},
-		{"into Pro", 1499, 1500, 1500, 1, true, []string{"h2h-pro", "h2h-upset"}},
+		{"below Pro", 1180, 1199, 1199, 1, true, nil},
+		{"into Pro", 1199, 1200, 1200, 1, true, []string{"h2h-pro", "h2h-upset"}},
 		{"already Pro", 1500, 1516, 1500, 1, true, nil},
-		{"through Pro", 1499, 2100, 1499, 1, true, []string{"h2h-pro", "h2h-elite"}},
-		{"below Elite", 2083, 2099, 2083, 1, true, nil},
-		{"into Elite", 2099, 2100, 2099, 1, true, []string{"h2h-elite"}},
-		{"already Elite", 2100, 2116, 2100, 1, true, nil},
+		{"through Pro", 1199, 2000, 1199, 1, true, []string{"h2h-pro", "h2h-elite"}},
+		{"below Elite", 1983, 1999, 1983, 1, true, nil},
+		{"into Elite", 1999, 2000, 1999, 1, true, []string{"h2h-elite"}},
+		{"already Elite", 2000, 2016, 2000, 1, true, nil},
 		{"small rating edge but same league", 1000, 1020, 1199, 1, true, nil},
-		{"two leagues based on pre-match", 1499, 1526, 1800, 1, true, []string{"h2h-pro", "h2h-upset", "h2h-giant"}},
+		{"two leagues based on pre-match", 1199, 1226, 1600, 1, true, []string{"h2h-pro", "h2h-upset", "h2h-giant"}},
 		{"higher league loss", 1499, 1490, 2100, 1, false, nil},
 		{"nine wins", 1050, 1066, 1050, 9, true, nil},
 		{"ten wins", 1050, 1066, 1050, 10, true, []string{"h2h-ten"}},
