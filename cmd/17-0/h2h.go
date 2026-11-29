@@ -17,6 +17,9 @@ import (
 	"github.com/gioperalto/17-0/internal/headtohead"
 )
 
+// Activate only after the rollback target understands reroll-bearing match state.
+const releaseH2HRerollsEnabled = false
+
 type h2hAPI struct {
 	accounts        *accountHTTP
 	store           *headtohead.Store
@@ -25,6 +28,7 @@ type h2hAPI struct {
 	ingress         *resultQueue
 	requireIngress  bool
 	presenceContext context.Context
+	rerollsEnabled  bool
 }
 
 func newH2H(ctx context.Context, accounts *accountHTTP, index *catalog.Index) (*h2hAPI, error) {
@@ -35,7 +39,7 @@ func newH2H(ctx context.Context, accounts *accountHTTP, index *catalog.Index) (*
 	if err != nil {
 		return nil, err
 	}
-	return &h2hAPI{accounts: accounts, store: store, catalog: index}, nil
+	return &h2hAPI{accounts: accounts, store: store, catalog: index, rerollsEnabled: releaseH2HRerollsEnabled}, nil
 }
 
 func (api *h2hAPI) run(ctx context.Context) {
@@ -77,6 +81,8 @@ type h2hDraftView struct {
 	Choices          map[string][]gamePlayer `json:"choices"`
 	EligibleSlots    *[]string               `json:"eligible_slots,omitempty"`
 	Revision         int                     `json:"revision"`
+	FranchiseLocked  *bool                   `json:"franchise_locked,omitempty"`
+	Rerolls          map[string]bool         `json:"rerolls_used,omitempty"`
 	Division         *gameDivision           `json:"division,omitempty"`
 	Leadership       *gameLeadership         `json:"leadership,omitempty"`
 	FranchiseRatings *gameFranchiseRatings   `json:"franchise_ratings,omitempty"`
@@ -125,6 +131,14 @@ func (api *h2hAPI) roster(d draft.State, standard bool) []gameSlot {
 func (api *h2hAPI) view(v headtohead.View) h2hMatchView {
 	standard, complete := v.Mode == headtohead.Standard, v.Draft.Complete()
 	d := h2hDraftView{Franchise: pair(v.Draft.Franchise), Roster: api.roster(v.Draft, standard), Choices: map[string][]gamePlayer{}, Revision: v.Revision}
+	if api.rerollsEnabled {
+		locked := v.Draft.FranchiseLocked()
+		d.FranchiseLocked = &locked
+		d.Rerolls = make(map[string]bool, len(gameControls))
+		for name, control := range gameControls {
+			d.Rerolls[name] = v.Draft.Rerolls.Used(control)
+		}
+	}
 	presentation := api.presentation
 	if presentation == nil {
 		presentation = &gameAPI{}
@@ -200,6 +214,9 @@ func registerH2H(mux *http.ServeMux, api *h2hAPI) {
 	mux.HandleFunc("DELETE /api/h2h/queue", wrap(api.queue))
 	mux.HandleFunc("GET /api/h2h/matches/{id}", wrap(api.match))
 	mux.HandleFunc("POST /api/h2h/matches/{id}/pick", wrap(api.match))
+	if api != nil && api.rerollsEnabled {
+		mux.HandleFunc("POST /api/h2h/matches/{id}/reroll", wrap(api.match))
+	}
 }
 
 func (api *h2hAPI) queue(w http.ResponseWriter, r *http.Request, id string) {
@@ -249,8 +266,30 @@ func (api *h2hAPI) match(w http.ResponseWriter, r *http.Request, id string) {
 		writeH2HError(w, headtohead.ErrMissing)
 		return
 	}
-	var pick *headtohead.Pick
-	if r.Method == http.MethodPost {
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
+	var view headtohead.View
+	var err error
+	switch r.Pattern {
+	case "POST /api/h2h/matches/{id}/reroll":
+		var command struct {
+			Revision *int   `json:"revision"`
+			Control  string `json:"control"`
+		}
+		if !readGameJSON(w, r, &command) {
+			return
+		}
+		control, ok := gameControls[command.Control]
+		if !ok {
+			gameError(w, 400, "invalid_control")
+			return
+		}
+		if command.Revision == nil {
+			gameError(w, 400, "invalid_reroll")
+			return
+		}
+		view, err = api.store.Reroll(ctx, matchID, id, headtohead.Reroll{Revision: *command.Revision, Control: control})
+	case "POST /api/h2h/matches/{id}/pick":
 		var command struct {
 			Revision *int   `json:"revision"`
 			Slot     string `json:"slot"`
@@ -263,11 +302,10 @@ func (api *h2hAPI) match(w http.ResponseWriter, r *http.Request, id string) {
 			gameError(w, 400, "invalid_pick")
 			return
 		}
-		pick = &headtohead.Pick{Revision: *command.Revision, Slot: command.Slot, PlayerID: command.PlayerID}
+		view, err = api.store.Match(ctx, matchID, id, &headtohead.Pick{Revision: *command.Revision, Slot: command.Slot, PlayerID: command.PlayerID})
+	default:
+		view, err = api.store.Match(ctx, matchID, id, nil)
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
-	defer cancel()
-	view, err := api.store.Match(ctx, matchID, id, pick)
 	if err != nil {
 		writeH2HError(w, err)
 		return
@@ -283,6 +321,14 @@ func writeH2HError(w http.ResponseWriter, err error) {
 		gameError(w, 422, "ineligible_pick")
 	case errors.Is(err, headtohead.ErrConflict):
 		gameError(w, 409, "draft_revision_conflict")
+	case errors.Is(err, headtohead.ErrDraftComplete):
+		gameError(w, 409, "draft_complete")
+	case errors.Is(err, draft.ErrRerollUsed):
+		gameError(w, 409, "reroll_used")
+	case errors.Is(err, draft.ErrFranchiseLocked):
+		gameError(w, 409, "franchise_locked")
+	case errors.Is(err, draft.ErrNoRerollAlternative):
+		gameError(w, 409, "no_reroll_alternative")
 	default:
 		slog.Error("H2H request failed", "error", err)
 		gameError(w, 503, "h2h_unavailable")

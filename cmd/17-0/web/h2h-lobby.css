@@ -59,8 +59,48 @@
 #h2h-account-view > form label { flex: 1 1 12rem; }
 #h2h-account-view > form input { display: block; width: 100%; }
 .h2h-social-list > li { display: flex; flex-wrap: wrap; gap: .4rem; border-block-end: 1px solid var(--line); }
-#h2h-account-view > a { color: var(--ink); text-decoration: underline; }
 #h2h-account-view > p { margin-block: .25rem; }
+.h2h-public-profile-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .6rem 1rem;
+  padding: clamp(.8rem, 3vw, 1.25rem);
+}
+.h2h-public-profile-header .eyebrow { color: var(--accent); }
+#h2h-account-view .h2h-public-profile-header h2 { margin: .2rem 0 0; font-size: clamp(1.25rem, 4vw, 1.85rem); }
+.h2h-public-profile-header > *, .h2h-profile-actions > * { min-width: 0; max-width: 100%; }
+#h2h-account-view .h2h-profile-section { margin-block: 1.2rem; }
+#h2h-account-view .h2h-profile-section h3 { margin: 0 0 .45rem; }
+.h2h-standing-grid { display: grid; gap: .65rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); }
+.h2h-standing-card { padding: .75rem; border: 1px solid var(--line); border-radius: .4rem; background: var(--card); }
+.h2h-standing-card h4 { font: 800 .85rem/1.4 var(--mono); text-transform: uppercase; letter-spacing: .06em; }
+.h2h-profile-detail { color: var(--muted); font-size: .875rem; }
+.h2h-standing-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem 1rem;
+  margin-top: .65rem;
+  padding-top: .55rem;
+  border-top: 1px solid var(--line);
+}
+.h2h-standing-stats > div { flex: 1 1 auto; }
+.h2h-standing-stats dt { color: var(--muted); font-size: .8rem; }
+.h2h-standing-stats dd { font: 800 1.15rem/1.3 var(--mono); }
+.h2h-profile-badges { display: flex; flex-wrap: wrap; gap: .45rem; list-style: none; }
+#h2h-lobby .h2h-profile-badges li {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .15rem .5rem;
+  padding: .3rem .65rem;
+  border: 1px solid var(--line);
+  border-radius: .4rem;
+  background: var(--stamp);
+  font-weight: 700;
+}
+.h2h-profile-badges .h2h-profile-detail { font-weight: 400; }
 @media (max-width: 390px) {
   #h2h-lobby .h2h-nav .button { padding-inline: .55rem; font-size: .85rem; }
   #h2h-lobby .h2h-standings { font-size: .85rem; }

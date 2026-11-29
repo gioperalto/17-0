@@ -28,6 +28,7 @@
 .h2h-match-readiness.is-drafting { background: #fff2b5; color: #604600; }
 .h2h-match-readiness.is-ready { background: #b8e6cd; color: #104930; }
 #h2h-match-view .draws { margin-block-end: .75rem; align-items: start; }
+#h2h-match-view .h2h-reroll-controls .button { min-height: 44px; max-width: 100%; white-space: normal; }
 #h2h-match-view .slot, #h2h-match-view button, #h2h-match-view summary { scroll-margin-block-start: 7rem; }
 #h2h-match-view .section-heading { flex-wrap: wrap; }
 .h2h-injury-key { margin-block-end: .75rem; font-size: .875rem; }
@@ -54,7 +55,7 @@
 .h2h-rating-transition { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: .45rem; margin-block-start: .35rem; }
 .h2h-rating-arrow { color: var(--muted); }
 .h2h-result-rosters { margin-block: 1rem; }
-.h2h-result-franchise { margin-block-end: .8rem; }
+.h2h-result-franchise { margin-block-end: .8rem; padding: .45rem .65rem; border-inline-start: .2rem solid var(--line); }
 .h2h-roster-tabs { display: flex; flex-wrap: wrap; gap: .4rem; margin-block-end: .8rem; }
 #h2h-match-view .h2h-roster-tabs .button { min-height: 44px; max-width: 100%; white-space: normal; }
 #h2h-match-view .h2h-roster-tabs .button[aria-selected="true"] { background: var(--ink); color: var(--card); border-color: var(--ink); }

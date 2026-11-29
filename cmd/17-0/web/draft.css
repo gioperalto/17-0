@@ -45,7 +45,7 @@ main.shell { padding-block: 1.5rem 3rem; }
 .mode-option p { margin-top: .6rem; }
 .mode-options > .mode-option { padding: clamp(.55rem, 3vw, 1rem); overflow-wrap: anywhere; }
 .mode-options .button { max-width: 100%; min-height: 44px; height: auto; padding-inline: clamp(.35rem, 2vw, 1rem); white-space: normal; }
-.mode-group + .mode-group { margin-top: 1.25rem; }
+.mode-group + .mode-group { margin-block-start: clamp(1.5rem, 4vw, 2rem); }
 .mode-group > h3 { color: var(--accent); margin-bottom: .45rem; }
 .h2h-entry-action { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
 .h2h-beta-chip {

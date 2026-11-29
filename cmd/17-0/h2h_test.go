@@ -21,6 +21,11 @@ const h2hQueuePath = "/api/h2h/queue"
 
 func h2hTestSetup(t *testing.T, dsn string) (*accountHTTP, *http.ServeMux, *h2hAPI) {
 	t.Helper()
+	return h2hTestSetupWith(t, dsn, nil)
+}
+
+func h2hTestSetupWith(t *testing.T, dsn string, configure func(*h2hAPI)) (*accountHTTP, *http.ServeMux, *h2hAPI) {
+	t.Helper()
 	gameFixture(t)
 	index, err := catalog.Load("", os.Getenv("CATALOG_SEED_PATH"), os.Getenv("CATALOG_SEED_SHA256"))
 	if err != nil {
@@ -30,6 +35,9 @@ func h2hTestSetup(t *testing.T, dsn string) (*accountHTTP, *http.ServeMux, *h2hA
 	api, err := newH2H(t.Context(), a, index)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if configure != nil {
+		configure(api)
 	}
 	registerH2H(mux, api)
 	return a, mux, api

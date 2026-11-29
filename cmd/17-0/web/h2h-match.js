@@ -9,7 +9,16 @@ const initH2HMatch = (() => {
   const validScore = score => Number.isFinite(score) && score >= 0 && score <= 100;
   const riskLabels = [["low", "Green · Low"], ["moderate", "Yellow · Moderate"], ["high", "Red · High"]];
 
-  function errorMessage(error) {
+  function errorMessage(error, operation) {
+    if (operation === "reroll") {
+      switch (error.code) {
+        case "no_reroll_alternative": return "There’s no eligible alternative. Your reroll was not spent.";
+        case "reroll_used": return "You’ve already used that reroll.";
+        case "franchise_locked": return "Your franchise locked when you filled your first slot.";
+        case "draft_complete": return "Your roster is already locked.";
+      }
+      if ([409, 422].includes(error.status)) return "The draft changed before your reroll could be applied. Check the current draw and try again.";
+    }
     switch (error.status) {
       case 401: return "Sign in to play head-to-head.";
       case 403: return "This head-to-head request was refused.";
@@ -65,6 +74,7 @@ const initH2HMatch = (() => {
     let blocked = false;
     let refreshRequired = false;
     let actionMessage = "";
+    let announcement = "";
     let readMessage = "";
 
     function joinRanked() {
@@ -75,22 +85,23 @@ const initH2HMatch = (() => {
       });
     }
 
-    function action(label, key, handler, {primary = false, slot, disclosure} = {}) {
+    function action(label, key, handler, {primary = false, slot, disclosure, draftAction = Boolean(slot), unavailable = false, fallback = slot ? `slot:${slot}` : null} = {}) {
       const button = el("button", label, primary ? "button primary is-primary" : "button secondary");
       button.type = "button";
       if (slot) button.setAttribute("aria-label", `${label} for ${slot}`);
       button.addEventListener("click", handler);
-      controls.set(key, {button, pick: Boolean(slot)});
-      focusTargets.set(key, {node: button, fallback: slot ? `slot:${slot}` : null, disclosure});
+      controls.set(key, {button, draftAction, unavailable});
+      focusTargets.set(key, {node: button, fallback, disclosure});
       return button;
     }
 
     function updateControls() {
       onState(state, busy || (!state && !readMessage) || ["waiting", "drafting"].includes(state?.status));
-      for (const [key, {button, pick}] of controls) {
-        button.disabled = busy || (blocked && key !== "refresh") || (pick && refreshRequired);
+      for (const [key, {button, draftAction, unavailable}] of controls) {
+        button.disabled = unavailable || busy || (blocked && key !== "refresh") || (draftAction && refreshRequired);
       }
       feedback.textContent = readMessage || actionMessage;
+      if (state?.status === "drafting" && status.textContent !== announcement) status.textContent = announcement;
     }
 
     function updateClock() {
@@ -153,19 +164,53 @@ const initH2HMatch = (() => {
       return key;
     }
 
-    function draftPanels(draft, disclose, {settled = false, title = "Your Franchise"} = {}) {
-      const panels = el("div", null, settled ? "h2h-result-franchise" : "draws");
-      const panel = (title, value) => {
-        const card = el("section", null, "box draw-panel");
-        card.append(el("h3", title, "eyebrow"), el("p", value, "pair"));
-        panels.append(card);
-        return card;
-      };
-      const franchise = panel(title, team(draft.franchise));
-      if (!settled) {
-        franchise.append(el("p", "Each player gets their own franchise draw.", "slot-note"));
-        panel("Player Draw", draft.draw ? team(draft.draw) : "No further draws");
+    function rerollControls(card, draft, group, label, complete) {
+      if (!draft.rerolls_used || typeof draft.franchise_locked !== "boolean") return;
+      const franchise = group === "franchise";
+      const locked = franchise && draft.franchise_locked;
+      const rule = el("p", locked ? "Franchise locked after your first pick."
+        : complete ? "Your roster is locked."
+        : franchise ? "Your franchise locks after your first pick. Each reroll can be used once."
+        : "Changes the players available for this pick. Each reroll can be used once.", "slot-note");
+      rule.id = `h2h-${group}-reroll-rule`;
+      const buttons = el("div", null, "controls h2h-reroll-controls");
+      const fallback = `reroll-next:${group}`;
+      const draftState = state;
+      let next = card;
+      card.tabIndex = -1;
+      for (const axis of ["team", "year"]) {
+        const control = `${group}_${axis}`;
+        const used = draft.rerolls_used[control] === true;
+        const unavailable = used || locked || complete;
+        const caption = `Reroll ${axis}${used ? " · Used" : unavailable ? " · Locked" : ""}`;
+        const button = action(caption, `reroll:${control}`, () => mutate(() => api.reroll(draftState, control), "reroll", updated => {
+          const pair = franchise ? updated.draft?.franchise : updated.draft?.draw;
+          return updated.status === "drafting" && pair ? `${label} ${axis} rerolled: ${team(pair)}.` : "";
+        }), {draftAction: true, unavailable, fallback});
+        button.id = `h2h-reroll-${control}`;
+        button.setAttribute("aria-label", `${caption} (${label})`);
+        button.setAttribute("aria-describedby", rule.id);
+        if (!unavailable && next === card) next = button;
+        buttons.append(button);
       }
+      focusTargets.set(fallback, {node: next});
+      card.append(rule, buttons);
+    }
+
+    function drawCard(title, value, className = "box draw-panel") {
+      const card = el("section", null, className);
+      card.append(el("h3", title, "eyebrow"), el("p", value, "pair"));
+      return card;
+    }
+
+    function draftPanels(draft, disclose, complete) {
+      const panels = el("div", null, "draws");
+      const franchise = drawCard("Your Franchise", team(draft.franchise));
+      const player = drawCard("Player Draw", draft.draw ? team(draft.draw) : "No further draws");
+      panels.append(franchise, player);
+      franchise.append(el("p", "Each player gets their own franchise draw.", "slot-note"));
+      rerollControls(franchise, draft, "franchise", "Franchise", complete);
+      rerollControls(player, draft, "player", "Player Draw", complete || !draft.draw);
       if (draft.division?.name) {
         const division = draft.division.name;
         const tiers = {easy: ["Easy", "light-green"], balanced: ["Balanced", "yellow"], hard: ["Hard", "red"]};
@@ -236,7 +281,7 @@ const initH2HMatch = (() => {
           head.append(el("span", "Locked", "tag locked-tag"));
           playerDetails(details, pick.player, "", standard, pick.draw);
         } else if (draftState) {
-          const submit = playerID => () => mutate(() => api.pick(draftState, slot, playerID), true);
+          const submit = playerID => () => mutate(() => api.pick(draftState, slot, playerID), "pick");
           // Never render the candidates for Pro, even if accidentally present.
           const [top, ...others] = standard ? draftState.draft.choices?.[slot] ?? [] : [];
           if (standard ? top : draftState.draft.eligible_slots?.includes(slot)) {
@@ -280,9 +325,9 @@ const initH2HMatch = (() => {
       tablist.setAttribute("role", "tablist");
       tablist.setAttribute("aria-label", "Match rosters");
       const panels = [
-        ["Your roster", draft.roster, draftPanels(draft, true, {settled: true})],
+        ["Your roster", draft.roster, drawCard("Your Franchise", team(draft.franchise), "h2h-result-franchise")],
         [`${displayName(opponent)}'s roster`, result.opponent_roster, result.opponent_franchise?.franchise
-          ? draftPanels({franchise: result.opponent_franchise}, false, {settled: true, title: "Opponent Franchise"}) : null],
+          ? drawCard("Opponent Franchise", team(result.opponent_franchise), "h2h-result-franchise") : null],
       ].map(([label, roster, franchise]) => {
         const panel = el("div");
         if (franchise) panel.append(franchise);
@@ -367,7 +412,8 @@ const initH2HMatch = (() => {
         if (disclosure) disclosure.open = true;
         node.focus();
       } else {
-        (focusTargets.get(fallback)?.node ?? heading).focus();
+        const next = focusTargets.get(fallback)?.node;
+        (next && !next.disabled ? next : heading).focus();
       }
     }
 
@@ -400,9 +446,8 @@ const initH2HMatch = (() => {
           const {draft} = state;
           const complete = draft.roster.every(slot => slot.pick);
           const standard = state.mode !== "pro";
-          status.textContent = "";
           if (standard) nodes.push(injuryKey());
-          nodes.push(draftPanels(draft, standard || complete));
+          nodes.push(draftPanels(draft, standard || complete, complete));
           if (complete) nodes.push(el("p", "Your roster is locked. Waiting for the result…", "completion"));
           nodes.push(rosterView("Your roster", draft.roster, {draftState: state, standard, primaryRoster: true}));
           break;
@@ -479,22 +524,25 @@ const initH2HMatch = (() => {
       }
     }
 
-    async function mutate(send, pick = false) {
-      if (!active || busy || blocked || (pick && refreshRequired)) return;
+    async function mutate(send, operation, announce) {
+      if (!active || busy || blocked || (operation && refreshRequired)) return;
       clearTimeout(poll);
       const ticket = ++generation;
       const focused = [...focusTargets].find(([, entry]) => entry.node === doc.activeElement);
       busy = true;
-      actionMessage = readMessage = "";
+      announcement = actionMessage = readMessage = "";
       updateControls();
       try {
         const next = await send();
-        if (ticket === generation) accept(next);
+        if (ticket === generation) {
+          accept(next);
+          if (announce) announcement = announce(next);
+        }
       } catch (error) {
         if (ticket !== generation) return;
-        actionMessage = errorMessage(error);
+        actionMessage = errorMessage(error, operation);
         if ([401, 403, 404].includes(error.status)) readFailed(error);
-        if (pick && [409, 422].includes(error.status)) {
+        if (operation && [409, 422].includes(error.status)) {
           refreshRequired = true;
           try {
             const next = await api.match(target);
@@ -520,7 +568,7 @@ const initH2HMatch = (() => {
       clearInterval(ticker);
       state = target = null;
       busy = blocked = refreshRequired = followQueue = false;
-      rendered = actionMessage = readMessage = "";
+      rendered = announcement = actionMessage = readMessage = "";
       controls.clear();
       focusTargets.clear();
       content.replaceChildren();

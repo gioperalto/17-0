@@ -35,8 +35,8 @@ function fixture(responses) {
     yield node;
     for (const child of node.children) yield* walk(child);
   }
-  function find(tag, text) {
-    const node = [...walk(root)].find(n => n.tag === tag && (text === undefined || n.textContent === text));
+  function find(tag, text, within = () => true) {
+    const node = [...walk(root)].find(n => n.tag === tag && (text === undefined || n.textContent === text) && within(n));
     assert.ok(node, `missing ${tag} ${text ?? ''}`);
     return node;
   }
@@ -146,13 +146,33 @@ const otherProfile = `/api/h2h/profiles/${other.handle}`;
 test('public profile opens without a session and links to the public route only', async () => {
   const f = fixture([get(me, error(401)), get(otherProfile, other)]);
   await f.identity.showProfile(other.handle);
-  assert.match(f.text(), /Garbage Time · Ranked score: 0/);
+  assert.match(f.text(), /Standard Garbage Time Score 0 Record \(W–L\) 0–3/);
+  assert.doesNotMatch(f.text(), /#undefined|\bRank\b/);
+  assert.match(f.text(), /Pro Standings unavailable\./);
   assert.match(f.text(), /Player 0000000002/);
   assert.doesNotMatch(f.text(), /player-0000000002/);
   assert.match(f.text(), /All-Pro Assembly/);
   assert.match(f.text(), /The Perfect Script.*Browser import/);
   assert.equal(f.find('a', 'Public profile link').href, `/?player=${other.handle}`);
   assert.doesNotMatch(f.text(), /Add contact|Send unranked challenge/);
+  f.done();
+});
+
+test('public profile keeps each ladder’s stats under its own heading', async () => {
+  const pro = {rank: 9, league: 'Pro League', score: 1000, wins: 0, losses: 0};
+  const f = fixture([get(me, error(401)), get(otherProfile, {...other, rank: 4, pro, badges: []})]);
+  await f.identity.showProfile(other.handle);
+  const pairs = list => list.children.map(group => group.children.map(item => item.textContent));
+  f.find('h3', 'Ranked standings');
+  const cards = ['Standard', 'Pro'].map(mode => {
+    const heading = f.find('h4', mode);
+    return f.find('div', undefined, n => n.children.includes(heading));
+  });
+  assert.deepEqual(cards.map(card => pairs(card.children.find(n => n.tag === 'dl'))), [
+    [['Rank', '#4'], ['Score', '0'], ['Record (W–L)', '0–3']],
+    [['Rank', '#9'], ['Score', '1000'], ['Record (W–L)', '0–0']],
+  ]);
+  assert.match(f.text(), /No achievements on this profile yet\./);
   f.done();
 });
 

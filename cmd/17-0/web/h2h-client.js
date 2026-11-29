@@ -24,6 +24,10 @@ function h2hClient(request) {
     status: (state, renew = true) => queue(state?.status === "waiting" && renew ? "PUT" : "GET", state),
     leave: () => queue("DELETE"),
     match,
+    reroll: (state, control) => request(`${matchURL(state.id)}/reroll`, "POST", {
+      revision: state.draft.revision,
+      control,
+    }),
     pick: (state, slot, playerID) => request(`${matchURL(state.id)}/pick`, "POST", {
       revision: state.draft.revision,
       slot,

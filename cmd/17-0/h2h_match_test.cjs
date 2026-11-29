@@ -145,7 +145,97 @@ test('franchise detail stays hidden in Pro until your roster locks', async t => 
   assert.equal(root.find(node => node.attributes['aria-label'] === 'Injury risk: low'), undefined);
 });
 
-const httpError = status => Object.assign(new Error(`HTTP ${status}`), {status});
+const httpError = (status, code) => Object.assign(new Error(`HTTP ${status}`), {status, code});
+
+function rerollDraft(changes = {}) {
+  const pending = match(changes);
+  pending.draft = {rerolls_used: {}, franchise_locked: false, ...pending.draft};
+  return pending;
+}
+
+test('rerolls use the current revision, disable draft actions while pending, and render the new draw', async t => {
+  const draft = rerollDraft();
+  const updatedDraw = {franchise: 'SF', name: 'San Francisco 49ers', season: 1989};
+  const calls = [];
+  let finish;
+  const {root, ui, button} = mount(t, async (path, method, body) => {
+    calls.push([path, method, body]);
+    if (method === 'GET') return draft;
+    return new Promise(resolve => { finish = resolve; });
+  });
+  await ui.openMatch(draft.id);
+  const reroll = (group, axis) => root.find(node => node.id === `h2h-reroll-${group}_${axis}`);
+  assert.match(root.text, /franchise locks.*first.*pick/i);
+  assert.match(reroll('franchise', 'team').attributes['aria-label'], /Franchise/);
+  const year = reroll('player', 'year');
+  year.focus();
+  const pending = year.click();
+  for (const control of [year, reroll('franchise', 'team'), reroll('franchise', 'year'), reroll('player', 'team'), button('Pick WR2')]) {
+    assert.equal(control.disabled, true);
+  }
+  await year.click();
+  finish({...draft, draft: {...draft.draft, revision: 1, draw: updatedDraw, rerolls_used: {player_year: true}, choices: {WR2: [{id: 'new-wr', name: 'New Receiver'}]}}});
+  await pending;
+  assert.deepEqual(calls, [[matchPath, 'GET', undefined], [`${matchPath}/reroll`, 'POST', {revision: 0, control: 'player_year'}]]);
+  assert.match(root.text, /Player Draw year rerolled: 1989 San Francisco 49ers/);
+  assert.match(root.text, /Top choice: New Receiver/);
+  assert.doesNotMatch(root.text, /Top Receiver|Other Receiver/);
+  assert.match(reroll('player', 'year').text, /Used/);
+  assert.equal(reroll('player', 'year').disabled, true);
+  assert.equal(reroll('player', 'team').disabled, false);
+  assert.equal(root.ownerDocument.activeElement, reroll('player', 'team'));
+});
+
+test('a stale reroll requires fresh state before another draft action', async t => {
+  const initial = rerollDraft({mode: 'pro'});
+  initial.draft.eligible_slots = ['WR2'];
+  const committed = roster.map(row => row.slot === 'QB' ? {...row, pick: {player: {name: 'Locked QB'}, draw}} : row);
+  const locked = {...initial, draft: {...initial.draft, revision: 1, franchise_locked: true, roster: committed}};
+  let reads = 0;
+  const posts = [];
+  const {root, ui, button} = mount(t, async (path, method, body) => {
+    if (method === 'GET') {
+      if (++reads === 1) return initial;
+      if (reads === 2) throw httpError(503);
+      return locked;
+    }
+    posts.push([path, body]);
+    if (posts.length === 1) throw httpError(409, 'draft_revision_conflict');
+    return {...locked, draft: {...locked.draft, revision: 2, rerolls_used: {player_year: true}}};
+  });
+  const reroll = control => root.find(node => node.id === `h2h-reroll-${control}`);
+  await ui.openMatch(initial.id);
+  await reroll('franchise_team').click();
+  assert.equal(reroll('player_year').disabled, true);
+  assert.equal(button('Pick WR2').disabled, true);
+  await button('Retry status').click();
+  assert.equal(reroll('franchise_team').disabled, true);
+  assert.match(reroll('franchise_year').text, /Locked/);
+  assert.match(root.text, /Franchise locked after your first pick/);
+  assert.equal(reroll('player_year').disabled, false);
+  await reroll('player_year').click();
+  assert.doesNotMatch(root.text, /Top Receiver|Other Receiver/);
+  assert.deepEqual(posts, [
+    [`${matchPath}/reroll`, {revision: 0, control: 'franchise_team'}],
+    [`${matchPath}/reroll`, {revision: 1, control: 'player_year'}],
+  ]);
+});
+
+test('no eligible reroll alternative does not spend the control or change the draw', async t => {
+  const draft = rerollDraft();
+  const {root, ui, button} = mount(t, async (_path, method) => {
+    if (method === 'POST') throw httpError(409, 'no_reroll_alternative');
+    return draft;
+  });
+  await ui.openMatch(draft.id);
+  const control = button('Reroll team');
+  control.focus();
+  await control.click();
+  assert.match(root.text, /no eligible alternative.*not spent/i);
+  assert.match(root.text, /1990 Buffalo Bills.*1994 San Francisco 49ers.*Top Receiver/);
+  assert.equal(button('Reroll team').disabled, false);
+  assert.equal(root.ownerDocument.activeElement, button('Reroll team'));
+});
 
 test('a stale revision refreshes the draft without replaying the rejected pick', async t => {
   const draft = match();
@@ -241,6 +331,25 @@ test('focus stays in the selected roster panel when polling fails', async t => {
   assert.equal(root.ownerDocument.activeElement, panel());
 });
 
+test('settled roster tabs show franchise year and name without draft detail', async t => {
+  const draft = rerollDraft({status: 'settled', result: {winner: 'Visitor-42', win_probability: 0.146, opponent_roster: roster,
+    opponent_franchise: {franchise: 'MIA', name: 'Miami Dolphins', season: 1984}}});
+  Object.assign(draft.draft, {
+    division: {name: 'AFC East', difficulty: 'easy'},
+    franchise_ratings: {overall: 80, ownership: 50, talent: 90, coaching: 86},
+    leadership: {coaches: [{name: 'Example Coach'}]},
+  });
+  const {root, ui, button} = mount(t, async () => draft);
+  await ui.openMatch(draft.id);
+  const panel = index => root.find(node => node.id === `h2h-roster-panel-${index}`);
+  assert.match(panel(0).text, /Your Franchise.*1990 Buffalo Bills.*Your roster/);
+  assert.doesNotMatch(panel(0).text, /AFC East|Overall|Ownership|Leadership|Example Coach|Player Draw|Reroll/);
+  button('Opponent roster').click();
+  assert.equal(panel(1).hidden, false);
+  assert.match(panel(1).text, /Opponent Franchise.*1984 Miami Dolphins.*Visitor 42's roster/);
+  assert.doesNotMatch(panel(1).text, /Buffalo Bills|Player Draw|Reroll/);
+});
+
 test('players with the same display name see the result from their own perspective', async t => {
   const winner = 'velvet-blitz-deadbeef', loser = 'velvet-blitz-12345678';
   for (const [opponent, label] of [[loser, 'You won'], [winner, 'Opponent won']]) {
@@ -302,6 +411,14 @@ test('two clients draft and settle through the real HTTP handlers', {skip: !orig
   await aliceUI.button('Cancel search').click();
   assert.ok(aliceUI.root.text.includes(h2hDisplayName(bob.handle)));
   const initial = await alice.request(path);
+  await aliceUI.root.find(node => node.id === 'h2h-reroll-franchise_team').click();
+  const rerolled = await alice.request(path);
+  assert.equal(rerolled.draft.revision, initial.draft.revision + 1);
+  assert.equal(rerolled.draft.rerolls_used.franchise_team, true);
+  assert.equal(rerolled.draft.franchise.season, initial.draft.franchise.season);
+  assert.notEqual(rerolled.draft.franchise.franchise, initial.draft.franchise.franchise);
+  assert.deepEqual(rerolled.draft.draw, initial.draft.draw);
+  assert.ok(aliceUI.root.text.includes(`Franchise team rerolled: ${rerolled.draft.franchise.season} ${rerolled.draft.franchise.name}.`));
   assert.ok(initial.draft.choices.WR2.length >= 2);
   const alternative = initial.draft.choices.WR2[1];
   const choice = aliceUI.button(`Pick ${alternative.name}`, 'WR2');
@@ -314,7 +431,9 @@ test('two clients draft and settle through the real HTTP handlers', {skip: !orig
   assert.equal(aliceUI.button(`Pick ${alternative.name}`, 'WR2'), choice, 'unchanged poll must keep the picker mounted');
   await aliceUI.button(`Pick ${alternative.name}`, 'WR2').click();
   const updated = await alice.request(path);
-  assert.equal(updated.draft.revision, 1);
+  assert.equal(updated.draft.revision, rerolled.draft.revision + 1);
+  assert.equal(aliceUI.root.find(node => node.id === 'h2h-reroll-franchise_year').disabled, true);
+  assert.equal(aliceUI.root.find(node => node.id === 'h2h-reroll-player_year').disabled, false);
   assert.equal(updated.draft.roster.find(slot => slot.slot === 'WR2').pick.player.id, alternative.id);
   assert.doesNotMatch(aliceUI.root.text, /You won|Opponent won/);
 
@@ -339,4 +458,5 @@ test('two clients draft and settle through the real HTTP handlers', {skip: !orig
   assert.match(aliceUI.root.text, /Ranked score/);
   assert.ok(aliceUI.root.text.includes(`${(1000).toLocaleString()} Rookie League`));
   assert.ok(aliceUI.root.text.includes(`${h2hDisplayName(bob.handle)}'s roster`));
+  assert.equal(aliceUI.root.find(node => node.id?.startsWith('h2h-reroll-')), undefined);
 });

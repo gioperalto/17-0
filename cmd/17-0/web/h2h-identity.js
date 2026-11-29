@@ -96,6 +96,7 @@ function initH2HIdentity(root, request, {onSession, onMatch} = {}) {
   function run(action, {recovering = false, issuing = false} = {}) {
     if (!active || pending) return pending;
     message = failure = '';
+    const focusedControl = controls.includes(doc.activeElement) ? doc.activeElement : null;
     controls.forEach(el => { el.disabled = true; });
     if (issuing) protectCode(true);
     pending = Promise.resolve().then(action).catch(err => {
@@ -107,7 +108,8 @@ function initH2HIdentity(root, request, {onSession, onMatch} = {}) {
     }).finally(() => {
       pending = undefined;
       if (issuing && !recovery) protectCode(false);
-      if (active) render();
+      // Disabling the submitting control can move focus to the body.
+      if (active) render(focusedControl && doc.activeElement === doc.body && root.contains(focusedControl));
       // Account changes also affect the profile outside the lobby.
       publishSession();
     });
@@ -204,31 +206,72 @@ function initH2HIdentity(root, request, {onSession, onMatch} = {}) {
     render();
   }
 
+  function renderStanding(title, standing, parent) {
+    const card = node('div', undefined, parent);
+    card.className = 'h2h-standing-card';
+    node('h4', title, card);
+    if (!standing) {
+      node('p', 'Standings unavailable.', card).className = 'h2h-profile-detail';
+      return;
+    }
+    const {rank, league, score, wins, losses} = standing;
+    if (league) node('p', league, card).className = 'h2h-profile-detail';
+    const stats = node('dl', undefined, card);
+    stats.className = 'h2h-standing-stats';
+    const metrics = [['Score', String(score)], ['Record (W–L)', `${wins}–${losses}`]];
+    if (Number.isSafeInteger(rank) && rank > 0) metrics.unshift(['Rank', `#${rank}`]);
+    for (const [label, value] of metrics) {
+      const metric = node('div', undefined, stats);
+      node('dt', label, metric);
+      node('dd', value, metric);
+    }
+  }
+
   function renderProfile() {
-    const {handle, score, league, wins, losses, achievements} = profile;
-    node('h2', displayName(handle));
-    if (Number.isSafeInteger(profile.rank) && profile.rank > 0) node('p', `Standard rank: #${profile.rank}`);
-    node('p', `${league ? `${league} · ` : ''}Ranked score: ${score} · Ranked record: ${wins}–${losses}`);
-    if (profile.pro) node('p', `Pro rank: #${profile.pro.rank} · ${profile.pro.league || ""} · Score: ${profile.pro.score} · Ranked record: ${profile.pro.wins}–${profile.pro.losses}`);
-    node('h3', 'Achievements');
-    const badges = profile.badges ?? achievements?.map(id => ({name: id, source: 'server'}));
-    if (badges?.length) {
-      const list = node('ul');
-      for (const {name, source} of badges) {
-        node('li', source === 'legacy' ? `${name} · Browser import` : name, list);
-      }
-    } else node('p', 'No achievements on this profile yet.');
-    node('a', 'Public profile link').href = `/?player=${encodeURIComponent(handle)}`;
+    const {handle, achievements} = profile;
+    const card = node('header');
+    card.className = 'h2h-player-card h2h-public-profile-header';
+    const name = node('div', undefined, card);
+    node('p', 'Public profile', name).className = 'eyebrow';
+    node('h2', displayName(handle), name).className = 'h2h-player-name';
+    const actions = node('div', undefined, card);
+    actions.className = 'h2h-profile-actions';
+    const link = node('a', 'Public profile link', actions);
+    link.className = 'button secondary';
+    link.href = `/?player=${encodeURIComponent(handle)}`;
     if (player && player.handle !== handle) {
       button('Add contact', () => run(async () => {
         await request(`${social}/contacts/${encodeURIComponent(handle)}`, 'PUT');
         message = 'Contact added.';
-      }));
+      }), actions);
       button('Send unranked challenge', () => run(async () => {
         await request(`${social}/challenges`, 'POST', {handle});
         message = 'Invitation sent. It expires in 10 minutes.';
-      }));
+      }), actions);
     }
+
+    const ranked = node('section');
+    ranked.className = 'h2h-profile-section';
+    node('h3', 'Ranked standings', ranked);
+    const ladders = node('div', undefined, ranked);
+    ladders.className = 'h2h-standing-grid';
+    renderStanding('Standard', profile, ladders);
+    renderStanding('Pro', profile.pro, ladders);
+
+    const awards = node('section');
+    awards.className = 'h2h-profile-section';
+    node('h3', 'Achievements', awards);
+    const badges = profile.badges ?? achievements?.map(id => ({name: id, source: 'server'}));
+    if (badges?.length) {
+      const list = node('ul', undefined, awards);
+      list.className = 'h2h-profile-badges';
+      list.setAttribute('role', 'list');
+      for (const {name, source} of badges) {
+        const badge = node('li', undefined, list);
+        node('span', name, badge);
+        if (source === 'legacy') node('span', 'Browser import', badge).className = 'h2h-profile-detail';
+      }
+    } else node('p', 'No achievements on this profile yet.', awards).className = 'h2h-profile-detail';
   }
 
   function refreshSocial() {
@@ -314,8 +357,8 @@ function initH2HIdentity(root, request, {onSession, onMatch} = {}) {
     }
   }
 
-  function render() {
-    const focused = root.contains?.(doc.activeElement) ? doc.activeElement : null;
+  function render(restoreFocus = false) {
+    const focused = restoreFocus || root.contains?.(doc.activeElement);
     root.replaceChildren();
     controls = [];
     if (recovery) {

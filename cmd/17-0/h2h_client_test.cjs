@@ -29,6 +29,13 @@ test('a queued client follows the assigned match and submits the exact pick at i
   ]);
 });
 
+test('reroll sends only the control and current revision for the encoded match ID', async () => {
+  const calls = [];
+  const client = h2hClient(async (...args) => calls.push(args));
+  await client.reroll({id: 'match/id', draft: {revision: 4}}, 'franchise_team');
+  assert.deepEqual(calls, [['/api/h2h/matches/match%2Fid/reroll', 'POST', {revision: 4, control: 'franchise_team'}]]);
+});
+
 test('cancellation racing a match assignment follows the match instead of discarding it', async () => {
   const draft = {id: 'm2', status: 'drafting'};
   const client = h2hClient(async (path, method) => {

@@ -31,12 +31,24 @@ type Pick struct {
 	PlayerID string `json:"player_id,omitempty"`
 }
 
+type Reroll struct {
+	Revision int
+	Control  draft.RerollControl
+}
+
+var ErrDraftComplete = errors.New("H2H draft complete")
+
 type matchState struct {
 	Version int
 	Seed    [32]byte
 	Drafts  [2]draft.State
 	Picks   [2][]Pick
+	Rerolls [2][]Reroll // additive to v1; absent in matches created before rerolls
 	Outcome *outcome
+}
+
+func (m *matchState) revision(side int) int {
+	return len(m.Picks[side]) + len(m.Rerolls[side])
 }
 
 type outcome struct {
@@ -82,7 +94,7 @@ type Result struct {
 func (m match) view(side int) View {
 	other := 1 - side
 	v := View{ID: m.id, Ranked: m.ranked, Mode: m.mode, Deadline: m.deadline.UTC(), Opponent: m.members[other].handle,
-		OpponentReady: m.Drafts[other].Complete(), Draft: m.Drafts[side], Revision: len(m.Picks[side])}
+		OpponentReady: m.Drafts[other].Complete(), Draft: m.Drafts[side], Revision: m.revision(side)}
 	if m.Outcome != nil {
 		chance := m.Outcome.Chance
 		if side == 1 {
@@ -104,12 +116,27 @@ func derive(seed [32]byte, domain, step byte) [32]byte {
 	return sha256.Sum256(in[:])
 }
 
-func (s *Store) engine(seed [32]byte, side, step int) (*draft.Engine, error) {
-	r := rand.New(rand.NewChaCha8(derive(seed, byte(side), byte(step))))
+func (s *Store) engine(seed [32]byte, domain, step int) (*draft.Engine, error) {
+	r := rand.New(rand.NewChaCha8(derive(seed, byte(domain), byte(step))))
 	return draft.New(s.source, r.IntN)
 }
 
-func (s *Store) Match(ctx context.Context, id, player string, pick *Pick) (out View, err error) {
+func (s *Store) Match(ctx context.Context, id, player string, pick *Pick) (View, error) {
+	if pick == nil {
+		return s.updateMatch(ctx, id, player, nil)
+	}
+	return s.updateMatch(ctx, id, player, func(m *match, side int) (bool, error) {
+		return s.applyPick(m, side, *pick)
+	})
+}
+
+func (s *Store) Reroll(ctx context.Context, id, player string, command Reroll) (View, error) {
+	return s.updateMatch(ctx, id, player, func(m *match, side int) (bool, error) {
+		return s.applyReroll(m, side, command)
+	})
+}
+
+func (s *Store) updateMatch(ctx context.Context, id, player string, apply func(*match, int) (bool, error)) (out View, err error) {
 	if player == "" {
 		return out, ErrMissing
 	}
@@ -134,8 +161,8 @@ func (s *Store) Match(ctx context.Context, id, player string, pick *Pick) (out V
 				if err := s.settle(ctx, tx, &m); err != nil {
 					return err
 				}
-			case pick != nil:
-				changed, err := s.applyPick(&m, side, *pick)
+			case apply != nil:
+				changed, err := apply(&m, side)
 				if err != nil {
 					return err
 				}
@@ -202,12 +229,11 @@ func (s *Store) applyPick(m *match, side int, p Pick) (bool, error) {
 		return false, ErrPick
 	}
 	history := m.Picks[side]
-	if p.Revision < 0 || p.Revision > len(history) {
-		return false, ErrConflict
-	}
-	if p.Revision < len(history) {
-		if history[p.Revision] == p {
-			return false, nil
+	if p.Revision != m.revision(side) {
+		for _, prior := range history {
+			if prior == p {
+				return false, nil
+			}
 		}
 		return false, ErrConflict
 	}
@@ -233,6 +259,33 @@ func (s *Store) applyPick(m *match, side int, p Pick) (bool, error) {
 		return true, nil
 	}
 	return false, ErrPick
+}
+
+func (s *Store) applyReroll(m *match, side int, command Reroll) (bool, error) {
+	history := m.Rerolls[side]
+	if command.Revision != m.revision(side) {
+		for _, prior := range history {
+			if prior == command {
+				return false, nil
+			}
+		}
+		return false, ErrConflict
+	}
+	if m.Drafts[side].Complete() {
+		return false, ErrDraftComplete
+	}
+	// Domains 0 and 1 are the pick streams, and 2 is settlement.
+	engine, err := s.engine(m.Seed, 3+side, command.Revision)
+	if err != nil {
+		return false, err
+	}
+	next, err := engine.Reroll(m.Drafts[side], command.Control)
+	if err != nil {
+		return false, err
+	}
+	m.Drafts[side] = next
+	m.Rerolls[side] = append(history, command)
+	return true, nil
 }
 
 func (s *Store) autoComplete(m *match, side int) error {
