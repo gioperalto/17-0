@@ -19,11 +19,19 @@ func TestHeadToHeadBetaNotice(t *testing.T) {
 	for _, want := range []string{
 		`aria-describedby="h2h-beta-chip h2h-description">Head to Head</a>`,
 		`<span id="h2h-beta-chip" class="h2h-beta-chip">Beta</span>`,
-		`id="h2h-title" class="title is-4">Head to Head Beta</h1>`,
+	} {
+		if !strings.Contains(home, want) {
+			t.Errorf("missing homepage beta markup: %s", want)
+		}
+	}
+	for _, want := range []string{
+		`<title>Head to Head | 17–0</title>`,
+		`id="h2h-title" class="title is-4">Head to Head</h1>`,
+		`<span class="h2h-beta-chip">Beta</span>`,
 		`aria-describedby="h2h-beta-notice"`,
 		`id="h2h-beta-notice">Accounts, ranked records, and trophies saved to your account may be reset during the beta.`,
 	} {
-		if !strings.Contains(home+w.Body.String(), want) {
+		if !strings.Contains(w.Body.String(), want) {
 			t.Errorf("missing beta notice markup: %s", want)
 		}
 	}
