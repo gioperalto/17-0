@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Head to Head Beta | 17–0</title>
+  <link rel="icon" href="/assets/field.svg" type="image/svg+xml">
+  <!-- achievement-share-origin -->
+  <link rel="stylesheet" href="/assets/bulma.min.css">
+  <link rel="stylesheet" href="/assets/draft.css">
+  <link rel="stylesheet" href="/assets/trophies.css">
+  <link rel="stylesheet" href="/assets/h2h-lobby.css">
+  <link rel="stylesheet" href="/assets/h2h-match.css">
+  <script src="/assets/trophies.js" defer></script>
+  <script src="/assets/h2h-client.js" defer></script>
+  <script src="/assets/h2h-match.js" defer></script>
+  <script src="/assets/h2h-identity.js" defer></script>
+  <script src="/assets/h2h-lobby.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="shell masthead-inner">
+      <span class="wordmark" id="game-wordmark">17–0</span>
+      <a class="button secondary" href="/">Home</a>
+      <button type="button" class="button" id="trophy-open" aria-haspopup="dialog" hidden>Trophy Room</button>
+    </div>
+  </header>
+  <main id="h2h-lobby" class="shell" aria-labelledby="h2h-title" aria-describedby="h2h-beta-notice">
+    <header class="h2h-heading">
+      <div><p class="eyebrow">Online play</p><h1 id="h2h-title" class="title is-4">Head to Head Beta</h1></div>
+    </header>
+    <p id="h2h-beta-notice">Accounts, ranked records, and trophies saved to your account may be reset during the beta.</p>
+    <div id="h2h-view-toggle" class="h2h-nav" role="group" aria-label="Head-to-head view">
+      <button class="button secondary" type="button" id="h2h-match-tab" aria-pressed="false" hidden>Play</button>
+      <button class="button secondary" type="button" id="h2h-account-tab" aria-pressed="true">Profile</button>
+      <button class="button secondary" type="button" id="h2h-leaderboard-tab" aria-pressed="false">Leaderboard</button>
+    </div>
+    <section id="h2h-account-view" aria-label="Profile and contacts"></section>
+    <div id="h2h-play-tools" class="h2h-play-tools" hidden>
+        <div id="h2h-mode-toggle" class="h2h-mode-toggle" role="group" aria-label="Ranked lobby mode" hidden>
+          <button class="button secondary" type="button" id="h2h-mode-standard" aria-pressed="true">Standard</button>
+          <button class="button secondary" type="button" id="h2h-mode-pro" aria-pressed="false">Pro</button>
+        </div>
+      <p id="h2h-presence" class="h2h-presence" role="status" hidden><span id="h2h-presence-count"></span></p>
+    </div>
+    <section id="h2h-match-view" aria-label="Match room" hidden></section>
+    <section id="h2h-leaderboard-view" aria-labelledby="h2h-leaderboard-title" hidden>
+      <h3 class="title is-5" id="h2h-leaderboard-title">Ranked leaderboard</h3>
+      <div class="h2h-nav" role="group" aria-label="Ranked mode">
+        <button class="button secondary" type="button" id="h2h-leaderboard-standard" aria-pressed="true">Standard</button>
+        <button class="button secondary" type="button" id="h2h-leaderboard-pro" aria-pressed="false">Pro</button>
+      </div>
+      <p>Top 100 · Score first, then record.</p>
+      <p id="h2h-leaderboard-status" role="status" tabindex="-1"></p>
+      <table class="h2h-standings" id="h2h-leaderboard-table" aria-label="Ranked standings" hidden>
+        <thead><tr><th scope="col" aria-label="Rank">#</th><th scope="col">Player</th><th scope="col">Score</th><th scope="col">W–L</th></tr></thead>
+        <tbody id="h2h-leaderboard-rows"></tbody>
+      </table>
+      <nav aria-label="Leaderboard pages">
+        <button class="button secondary" type="button" id="h2h-leaderboard-prev" disabled>Previous</button>
+        <button class="button secondary" type="button" id="h2h-leaderboard-next" disabled>Next</button>
+        <button class="button secondary" type="button" id="h2h-leaderboard-retry" hidden>Retry</button>
+      </nav>
+    </section>
+    <noscript><p>Enable JavaScript to play Head to Head.</p></noscript>
+  </main>
+  <!-- trophy-room -->
+</body>
+</html>

@@ -78,11 +78,12 @@ function draftWithTrophies(outcome = {ok: true, body: {...completed, results: re
     closest() { return null; }, contains() { return false; }, querySelectorAll() { return []; },
     close() { this.open = false; },
     showModal() {
-      assert.ok(!['trophy-room', 'results-dialog', 'unlock-dialog'].some((id) => get(id).open), 'must not stack dialogs');
+      assert.ok(!['trophy-room', 'results-dialog', 'unlock-dialog'].some((id) => get(id)?.open), 'must not stack dialogs');
       this.open = true;
     },
   });
   const get = (id) => {
+    if (platform.noSolo && ["results-storage-warning", "results-dialog"].includes(id)) return null;
     if (!nodes.has(id)) nodes.set(id, make());
     return nodes.get(id);
   };
@@ -113,8 +114,10 @@ function draftWithTrophies(outcome = {ok: true, body: {...completed, results: re
   });
   const run = (code) => vm.runInContext(code, context);
   run(src);
-  run(fs.readFileSync(`${__dirname}/web/draft.js`, 'utf8'));
-  run('view = {token: "fixture"}');
+  if (!platform.noSolo) {
+    run(fs.readFileSync(`${__dirname}/web/draft.js`, 'utf8'));
+    run('view = {token: "fixture"}');
+  }
   const click = (id) => get(id).listeners.click();
   return {get, click, run, events, backup: async () => JSON.parse(await backup.text()),
     finish(body = {...completed, season_queue: {state: 'running'}}) {
@@ -126,6 +129,15 @@ function draftWithTrophies(outcome = {ok: true, body: {...completed, results: re
     unlockNames: () => get('unlock-list').children.map((row) => row.children[1].children[0].textContent),
   };
 }
+
+test('Trophy Room and unlocks work without the solo results UI', () => {
+  const app = draftWithTrophies(undefined, false, {}, {noSolo: true});
+  app.click('trophy-open');
+  assert.equal(app.get('trophy-room').open, true);
+  app.click('trophy-close');
+  app.run(`trophies.collect([{id: 'winless', name: 'The Reverse Sweep'}]); trophies.showUnlock()`);
+  assert.equal(app.get('unlock-dialog').open, true);
+});
 
 test('retrying an account save sends the signed draft with the session and preserves the open result', async () => {
   const requests = [];

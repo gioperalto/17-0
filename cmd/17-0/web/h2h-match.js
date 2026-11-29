@@ -4,6 +4,10 @@ const initH2HMatch = (() => {
   const clientHelpers = typeof module !== "undefined" && module.exports ? require("./h2h-client.js") : null;
   const pollDelay = 2000;
   const settledPollDelay = 5000;
+  const scoreBands = [[95, "dark-green"], [80, "light-green"], [70, "yellow"], [60, "orange"], [0, "red"]];
+  const scoreFormat = new Intl.NumberFormat("en-US", {maximumFractionDigits: 1});
+  const validScore = score => Number.isFinite(score) && score >= 0 && score <= 100;
+  const riskLabels = [["low", "Green · Low"], ["moderate", "Yellow · Moderate"], ["high", "Red · High"]];
 
   function errorMessage(error) {
     switch (error.status) {
@@ -17,7 +21,7 @@ const initH2HMatch = (() => {
     }
   }
 
-  return function initH2HMatch(root, request, {mode = () => "standard", onState = () => {}} = {}) {
+  return function initH2HMatch(root, request, {mode = () => "standard", onState = () => {}, onFollowQueue = () => {}} = {}) {
     const api = (clientHelpers?.h2hClient ?? h2hClient)(request);
     const secondsLeft = clientHelpers?.h2hSecondsLeft ?? h2hSecondsLeft;
     const displayName = clientHelpers?.h2hDisplayName ?? h2hDisplayName;
@@ -31,12 +35,21 @@ const initH2HMatch = (() => {
     const team = pair => `${pair.season} ${pair.name}`;
     const heading = el("h2", "Head-to-head", "title is-4");
     heading.tabIndex = -1;
+    const title = el("div", null, "section-heading");
+    const matchMode = el("span", null, "tag mode-tag");
+    title.append(heading, matchMode);
     const status = el("p");
     status.setAttribute("role", "status");
-    const feedback = el("p");
+    const feedback = el("p", null, "notice error");
     feedback.setAttribute("role", "status");
-    const clock = el("p");
+    const banner = el("div", null, "h2h-match-banner");
+    const opponentLine = el("p", null, "h2h-match-opponent");
+    const readyLine = el("p", null, "h2h-match-readiness");
+    readyLine.setAttribute("role", "status");
+    const clock = el("p", null, "h2h-match-clock");
     clock.setAttribute("role", "timer");
+    const clockNote = el("p", null, "slot-note");
+    banner.append(opponentLine, clock, readyLine, clockNote);
     const content = el("div");
     let active = false;
     let generation = 0;
@@ -57,17 +70,18 @@ const initH2HMatch = (() => {
     function joinRanked() {
       return mutate(() => {
         followQueue = true;
+        onFollowQueue();
         return api.join();
       });
     }
 
-    function action(label, key, handler, {primary = false, slot} = {}) {
-      const button = el("button", label, primary ? "button is-primary" : "button");
+    function action(label, key, handler, {primary = false, slot, disclosure} = {}) {
+      const button = el("button", label, primary ? "button primary is-primary" : "button secondary");
       button.type = "button";
       if (slot) button.setAttribute("aria-label", `${label} for ${slot}`);
       button.addEventListener("click", handler);
       controls.set(key, {button, pick: Boolean(slot)});
-      focusTargets.set(key, {node: button, fallback: slot ? `slot:${slot}` : null});
+      focusTargets.set(key, {node: button, fallback: slot ? `slot:${slot}` : null, disclosure});
       return button;
     }
 
@@ -82,35 +96,172 @@ const initH2HMatch = (() => {
     function updateClock() {
       const seconds = state?.status === "drafting" ? secondsLeft(state.deadline) : null;
       clock.hidden = seconds === null;
-      clock.textContent = seconds === null ? "" : seconds === 0
-        ? "0 seconds on this clock. The server decides when the draft closes and fills open slots."
-        : `${seconds}s left · Open slots auto-fill`;
+      const time = seconds === null ? "" : `${seconds}s left`;
+      const note = seconds === null ? "" : seconds === 0 ? "Server is closing the draft" : "Open slots auto-fill";
+      if (clock.textContent !== time) clock.textContent = time;
+      if (clockNote.textContent !== note) clockNote.textContent = note;
     }
 
-    function rosterView(label, roster, draftState) {
-      const section = el("section", null, "block");
-      section.append(el("h3", label, "subtitle is-5"));
+    function updateBanner() {
+      const drafting = state?.status === "drafting";
+      banner.hidden = !drafting;
+      const opponent = drafting ? `vs. ${displayName(state.opponent)}` : "";
+      const ready = drafting ? state.opponent_ready ? "Opponent is ready" : "Opponent is drafting" : "";
+      if (opponentLine.textContent !== opponent) opponentLine.textContent = opponent;
+      if (readyLine.textContent !== ready) readyLine.textContent = ready;
+      readyLine.className = `h2h-match-readiness ${drafting && state.opponent_ready ? "is-ready" : "is-drafting"}`;
+      updateClock();
+    }
+
+    function scoreChip(score) {
+      const band = value => scoreBands.find(([cutoff]) => value >= cutoff);
+      const actual = band(score);
+      const rounded = scoreFormat.format(score);
+      const label = band(Number(rounded)) === actual ? rounded : scoreFormat.format(Math.floor(score * 10) / 10);
+      return el("span", `${label} / 100`, `score-chip tone-${actual[1]}`);
+    }
+
+    function playerDetails(container, player, prefix, standard, draw) {
+      container.append(el("strong", `${prefix}${player.name}`));
+      if (draw) container.append(el("p", team(draw), "slot-note"));
+      const score = el("p", null, "stats");
+      if (validScore(player.rating)) score.append(scoreChip(player.rating));
+      else score.textContent = "Not scored";
+      if (standard && ["low", "moderate", "high"].includes(player.injury_risk)) {
+        const icon = el("span", null, `injury-bandage injury-${player.injury_risk}`);
+        icon.setAttribute("role", "img");
+        icon.setAttribute("aria-label", `Injury risk: ${player.injury_risk}`);
+        icon.title = `Injury risk: ${player.injury_risk}`;
+        score.append(icon);
+      }
+      container.append(score);
+    }
+
+    function injuryKey() {
+      const key = el("details", null, "h2h-injury-key");
       const list = el("ul");
+      for (const [risk, label] of riskLabels) {
+        const item = el("li");
+        const icon = el("span", null, `injury-bandage injury-${risk}`);
+        icon.setAttribute("aria-hidden", "true");
+        item.append(icon, el("span", label));
+        list.append(item);
+      }
+      const summary = el("summary", "Injury risk key");
+      focusTargets.set("injury-key", {node: summary});
+      key.append(summary, list, el("p", "Game ratings only. When historical reports are sparse, risk uses the position baseline.", "slot-note"));
+      return key;
+    }
+
+    function draftPanels(draft, disclose) {
+      const panels = el("div", null, "draws");
+      const panel = (title, value) => {
+        const card = el("section", null, "box draw-panel");
+        card.append(el("h3", title, "eyebrow"), el("p", value, "pair"));
+        panels.append(card);
+        return card;
+      };
+      const franchise = panel("Franchise", team(draft.franchise));
+      panel("Player Draw", draft.draw ? team(draft.draw) : "No further draws");
+      if (draft.division?.name) {
+        const division = draft.division.name;
+        const tiers = {easy: ["Easy", "light-green"], balanced: ["Balanced", "yellow"], hard: ["Hard", "red"]};
+        const tier = disclose && Object.hasOwn(tiers, draft.division.difficulty) && tiers[draft.division.difficulty];
+        // A named division is useful context; difficulty describes the solo slate, not this opponent.
+        const chip = el("span", tier ? `${division} · ${tier[0]}` : division, tier ? `score-chip tone-${tier[1]}` : "slot-note");
+        if (tier) chip.title = "Difficulty of the historical division rivals in a solo season.";
+        const line = el("p");
+        line.append(chip);
+        franchise.append(line);
+      }
+      if (!disclose) return panels;
+      const ratings = draft.franchise_ratings;
+      const fields = [["overall", "Overall"], ["ownership", "Ownership"], ["talent", "Talent"], ["coaching", "Coaching"]];
+      if (ratings && fields.every(([key]) => validScore(ratings[key]))) {
+        const list = el("ul", null, "h2h-franchise-ratings");
+        list.setAttribute("aria-label", "Franchise game ratings");
+        for (const [key, label] of fields) {
+          const row = el("li", `${label}: `);
+          row.append(scoreChip(ratings[key]));
+          list.append(row);
+        }
+        const limited = [[ratings.ownership_estimated, "Ownership"], [ratings.coaching_estimated, "Coaching"]]
+          .filter(([estimated]) => estimated === true).map(([, label]) => label);
+        franchise.append(list, el("p", `Game ratings, not historical grades.${limited.length ? ` Limited prior-game evidence for ${limited.join(" and ")}.` : ""}`, "slot-note"));
+      }
+      if (draft.leadership) {
+        const leadership = el("section", null, "h2h-franchise-leadership");
+        leadership.append(el("h4", "Leadership", "eyebrow"));
+        for (const [key, label] of [["owners", "Controlling ownership"], ["personnel", "GM / Football personnel"], ["coaches", "Head coach"]]) {
+          const list = el("ul");
+          for (const stint of draft.leadership[key] ?? []) {
+            const note = key === "personnel" && !stint.name && draft.leadership.personnel_notes?.find(entry =>
+              entry.first_week === stint.first_week && entry.last_week === stint.last_week && entry.games === stint.games);
+            const item = el("li");
+            item.append(el("strong", stint.name || note?.label || "No lead confirmed"));
+            if (note) item.append(el("p", note.detail, "stats"));
+            const title = stint.interim ? "Interim head coach" : stint.title;
+            if (title) item.append(el("p", title, "stats"));
+            list.append(item);
+          }
+          leadership.append(el("h5", label), list);
+        }
+        franchise.append(leadership);
+      }
+      return panels;
+    }
+
+    function rosterView(label, roster, {draftState, standard = false, primaryRoster = false} = {}) {
+      const section = el("section", null, "block");
+      const title = el("h3", label, "title is-5");
+      const header = el("div", null, "section-heading roster-heading");
+      header.append(title, el("span", `${roster.filter(({pick}) => pick).length} / ${roster.length} locked`, "eyebrow"));
+      section.append(header);
+      const list = el("ol", null, "draft-board");
+      list.setAttribute("aria-label", label);
       for (const {slot, pick} of roster) {
-        const row = el("li", null, "block");
-        if (draftState) {
+        const row = el("li", null, "slot");
+        const head = el("div", null, "slot-head");
+        const details = el("div", null, "slot-content");
+        head.append(el("h4", slot, "slot-code"));
+        row.append(head, details);
+        if (primaryRoster) {
           row.tabIndex = -1;
           focusTargets.set(`slot:${slot}`, {node: row});
         }
-        row.append(el("p", pick ? `${slot}: ${pick.player.name} · ${team(pick.draw)}` : `${slot}: Open`));
-        const choices = draftState?.draft.choices?.[slot];
-        if (!pick && draftState?.mode === "pro") {
-          if (draftState.draft.eligible_slots?.includes(slot)) {
-            row.append(action(`Pick ${slot}`, `pick:${slot}:default`, () => mutate(() => api.pick(draftState, slot), true), {primary: true, slot}));
-          }
-        } else if (!pick && choices?.length) {
-          const options = el("div", null, "buttons");
+        if (pick) {
+          head.append(el("span", "Locked", "tag locked-tag"));
+          playerDetails(details, pick.player, "", standard, pick.draw);
+        } else if (draftState) {
           const submit = playerID => () => mutate(() => api.pick(draftState, slot, playerID), true);
-          options.append(action(`Pick top choice: ${choices[0].name}`, `pick:${slot}:default`, submit(), {primary: true, slot}));
-          for (const player of choices.slice(1)) {
-            options.append(action(player.name, `pick:${slot}:${player.id}`, submit(player.id), {slot}));
+          // Never render the candidates for Pro, even if accidentally present.
+          const [top, ...others] = standard ? draftState.draft.choices?.[slot] ?? [] : [];
+          if (standard ? top : draftState.draft.eligible_slots?.includes(slot)) {
+            const button = action(`Pick ${slot}`, `pick:${slot}:default`, submit(), {primary: true, slot});
+            button.setAttribute("aria-label", top ? `Pick ${slot}: ${top.name}` : `Pick ${slot}`);
+            head.append(button);
+          } else {
+            details.append(el("p", "No eligible player in this draw.", "slot-note"));
           }
-          row.append(options);
+          if (top) playerDetails(details, top, "Top choice: ", true);
+          if (others.length) {
+            const disclosure = el("details", null, "alternatives");
+            const summary = el("summary", `See ${others.length} more ${others.length === 1 ? "player" : "players"}`);
+            focusTargets.set(`alternatives:${slot}`, {node: summary, fallback: `slot:${slot}`});
+            const options = el("ul");
+            for (const player of others) {
+              const option = el("li");
+              playerDetails(option, player, "", true);
+              const pick = action(`Pick ${player.name}`, `pick:${slot}:${player.id}`, submit(player.id), {slot, disclosure});
+              pick.className += " pick-alternative";
+              option.append(pick);
+              options.append(option);
+            }
+            disclosure.append(summary, options);
+            details.append(disclosure);
+          }
+        } else {
+          details.append(el("p", "Open", "slot-note"));
         }
         list.append(row);
       }
@@ -121,15 +272,21 @@ const initH2HMatch = (() => {
     function restoreFocus(key, fallback) {
       // Don't steal focus from controls outside the panel that the user moved to.
       if (doc.activeElement && doc.activeElement !== doc.body && doc.activeElement !== root && doc.activeElement.isConnected) return;
-      const {node} = focusTargets.get(key) || {};
-      (node && !node.disabled ? node : focusTargets.get(fallback)?.node ?? heading).focus();
+      const {node, disclosure} = focusTargets.get(key) || {};
+      if (node && !node.disabled) {
+        if (disclosure) disclosure.open = true;
+        node.focus();
+      } else {
+        (focusTargets.get(fallback)?.node ?? heading).focus();
+      }
     }
 
     function render() {
-      const snapshot = JSON.stringify([state, blocked, refreshRequired, Boolean(readMessage)]);
+      updateBanner();
+      const {opponent_ready: _ready, ...room} = state ?? {};
+      const snapshot = JSON.stringify([room, blocked, refreshRequired, Boolean(readMessage)]);
       if (rendered === snapshot) {
         updateControls();
-        updateClock();
         return;
       }
       const focused = [...focusTargets].find(([, entry]) => entry.node === doc.activeElement);
@@ -150,18 +307,19 @@ const initH2HMatch = (() => {
           buttons.append(action("Cancel search", "cancel", () => mutate(api.leave)));
           break;
         case "drafting": {
-          const {draft, opponent, opponent_ready: ready} = state;
+          const {draft} = state;
           const complete = draft.roster.every(slot => slot.pick);
-          status.textContent = `Draft vs. ${displayName(opponent)} · ${state.ranked ? "Ranked" : "Unranked"}. ${ready ? "Opponent is ready." : "Opponent is drafting."}`;
-          nodes.push(el("p", `Franchise: ${team(draft.franchise)}`));
-          if (draft.draw) nodes.push(el("p", `Player Draw: ${team(draft.draw)}`));
-          if (complete) nodes.push(el("p", "Your roster is locked. Waiting for the result…"));
-          nodes.push(rosterView("Your roster", draft.roster, state));
+          const standard = state.mode !== "pro";
+          status.textContent = "";
+          if (standard) nodes.push(injuryKey());
+          nodes.push(draftPanels(draft, standard || complete));
+          if (complete) nodes.push(el("p", "Your roster is locked. Waiting for the result…", "completion"));
+          nodes.push(rosterView("Your roster", draft.roster, {draftState: state, standard, primaryRoster: true}));
           break;
         }
         case "settled": {
           const {draft, result, opponent} = state;
-          status.textContent = `${state.ranked ? "Ranked" : "Unranked"} match vs. ${displayName(opponent)} complete.`;
+          status.textContent = `${state.ranked ? "Ranked" : "Unranked"} ${state.mode === "pro" ? "Pro" : "Standard"} match vs. ${displayName(opponent)} complete.`;
           nodes.push(el("h3", result.winner === opponent ? "Opponent won" : "You won", "subtitle is-5"));
           nodes.push(el("p", `Your win probability: ${new Intl.NumberFormat(undefined, {style: "percent", maximumFractionDigits: 1}).format(result.win_probability)}`));
           if (Number.isInteger(result.score_before) && Number.isInteger(result.score_after)) {
@@ -172,7 +330,7 @@ const initH2HMatch = (() => {
           } else if (!state.ranked) {
             nodes.push(el("p", "Unranked matches do not change your ranked score."));
           }
-          nodes.push(rosterView("Your roster", draft.roster), rosterView(`${displayName(opponent)}'s roster`, result.opponent_roster));
+          nodes.push(draftPanels(draft, true), rosterView("Your roster", draft.roster, {standard: state.mode !== "pro", primaryRoster: true}), rosterView(`${displayName(opponent)}'s roster`, result.opponent_roster));
           buttons.append(action("Find a ranked match", "join", joinRanked, {primary: true}));
           break;
         }
@@ -186,9 +344,12 @@ const initH2HMatch = (() => {
       if (readMessage) buttons.append(action("Retry status", "refresh", () => refresh(true)));
       const brief = el("div", null, "h2h-draft-brief");
       brief.append(...rules);
-      content.replaceChildren(...(rules.length ? [brief] : []), buttons, ...nodes);
+      const drafting = state?.status === "drafting";
+      heading.textContent = drafting ? "Draft Room" : "Head-to-head";
+      matchMode.hidden = !drafting;
+      matchMode.textContent = drafting ? `${state.ranked ? "Ranked" : "Unranked"} · ${state.mode === "pro" ? "Pro" : "Standard"}` : "";
+      content.replaceChildren(...(rules.length ? [brief] : []), ...(buttons.children.length ? [buttons] : []), ...nodes);
       updateControls();
-      updateClock();
       if (focused) restoreFocus(focused[0], focused[1].fallback);
     }
 
@@ -290,7 +451,8 @@ const initH2HMatch = (() => {
       active = true;
       target = id;
       followQueue = !id;
-      root.replaceChildren(heading, status, feedback, clock, content);
+      if (followQueue) onFollowQueue();
+      root.replaceChildren(banner, title, status, feedback, content);
       render();
       ticker = setInterval(updateClock, 1000);
       return refresh();

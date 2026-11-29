@@ -202,6 +202,7 @@ function initTrophies() {
     const message = "Trophy Room progress is not saved in this browser. Export a backup before leaving.";
     for (const id of ["results-storage-warning", "unlock-storage-warning", "trophy-storage-warning"]) {
       const notice = by(id);
+      if (!notice) continue; // Solo results are not mounted on Head to Head.
       notice.hidden = !storageBlocked;
       notice.textContent = storageBlocked ? message : "";
     }
@@ -356,7 +357,7 @@ function initTrophies() {
     showUnlock();
   }
   function showUnlock() {
-    if (unlockDeferred || !pending.length || room.open || unlock.open || by("results-dialog").open) return;
+    if (unlockDeferred || !pending.length || room.open || unlock.open || by("results-dialog")?.open) return;
     returnFocus = document.activeElement;
     const awards = pending;
     pending = [];

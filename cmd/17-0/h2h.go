@@ -21,6 +21,7 @@ type h2hAPI struct {
 	accounts        *accountHTTP
 	store           *headtohead.Store
 	catalog         *catalog.Index
+	presentation    *gameAPI // optional solo display data, configured before serving
 	ingress         *resultQueue
 	requireIngress  bool
 	presenceContext context.Context
@@ -70,12 +71,15 @@ func (api *h2hAPI) createUnrankedMatch(ctx context.Context, tx *sql.Tx, a, b str
 }
 
 type h2hDraftView struct {
-	Franchise     gamePair                `json:"franchise"`
-	Draw          *gamePair               `json:"draw"`
-	Roster        []gameSlot              `json:"roster"`
-	Choices       map[string][]gamePlayer `json:"choices"`
-	EligibleSlots *[]string               `json:"eligible_slots,omitempty"`
-	Revision      int                     `json:"revision"`
+	Franchise        gamePair                `json:"franchise"`
+	Draw             *gamePair               `json:"draw"`
+	Roster           []gameSlot              `json:"roster"`
+	Choices          map[string][]gamePlayer `json:"choices"`
+	EligibleSlots    *[]string               `json:"eligible_slots,omitempty"`
+	Revision         int                     `json:"revision"`
+	Division         *gameDivision           `json:"division,omitempty"`
+	Leadership       *gameLeadership         `json:"leadership,omitempty"`
+	FranchiseRatings *gameFranchiseRatings   `json:"franchise_ratings,omitempty"`
 }
 
 type h2hMatchView struct {
@@ -100,7 +104,7 @@ type h2hResultView struct {
 	LeagueAfter    string     `json:"league_after,omitempty"`
 }
 
-func (api *h2hAPI) roster(d draft.State) []gameSlot {
+func (api *h2hAPI) roster(d draft.State, standard bool) []gameSlot {
 	out := make([]gameSlot, len(headtohead.Slots))
 	for slot, name := range headtohead.Slots {
 		out[slot].Slot = name
@@ -111,19 +115,33 @@ func (api *h2hAPI) roster(d draft.State) []gameSlot {
 			if !ok {
 				c = catalog.Candidate{ID: p.ID, Name: p.ID}
 			}
-			out[slot].Pick = &gamePick{Draw: pair(p.Draw), Player: player(c, role, false)}
+			out[slot].Pick = &gamePick{Draw: pair(p.Draw), Player: player(c, role, standard && ok)}
 		}
 	}
 	return out
 }
 
 func (api *h2hAPI) view(v headtohead.View) h2hMatchView {
-	d := h2hDraftView{Franchise: pair(v.Draft.Franchise), Roster: api.roster(v.Draft), Choices: map[string][]gamePlayer{}, Revision: v.Revision}
+	standard, complete := v.Mode == headtohead.Standard, v.Draft.Complete()
+	d := h2hDraftView{Franchise: pair(v.Draft.Franchise), Roster: api.roster(v.Draft, standard), Choices: map[string][]gamePlayer{}, Revision: v.Revision}
+	presentation := api.presentation
+	if presentation == nil {
+		presentation = &gameAPI{}
+	}
+	d.Division = presentation.division(v.Draft.Franchise, standard || complete)
+	if standard || complete {
+		if presentation.seasonContext != nil {
+			if row, ok := presentation.seasonContext.Lookup(v.Draft.Franchise); ok {
+				d.Leadership = leadershipView(v.Draft.Franchise, row.Leadership)
+			}
+		}
+		d.FranchiseRatings = presentation.franchiseRatings(v.Draft.Franchise)
+	}
 	if v.Mode == headtohead.Pro {
 		slots := []string{}
 		d.EligibleSlots = &slots
 	}
-	if !v.Draft.Complete() {
+	if !complete {
 		draw := pair(v.Draft.Draw)
 		d.Draw = &draw
 		for slot, name := range headtohead.Slots {
@@ -139,14 +157,14 @@ func (api *h2hAPI) view(v headtohead.View) h2hMatchView {
 					*d.EligibleSlots = append(*d.EligibleSlots, name)
 					break
 				}
-				d.Choices[name] = append(d.Choices[name], player(c, role, false))
+				d.Choices[name] = append(d.Choices[name], player(c, role, standard))
 			}
 		}
 	}
 	out := h2hMatchView{ID: v.ID, Status: "drafting", Ranked: v.Ranked, Mode: v.Mode, Deadline: v.Deadline, Opponent: v.Opponent, OpponentReady: v.OpponentReady, Draft: d}
 	if v.Result != nil {
 		out.Status = "settled"
-		out.Result = &h2hResultView{Winner: v.Result.Winner, WinProbability: v.Result.WinProbability, OpponentRoster: api.roster(v.Result.OpponentDraft), ScoreBefore: v.Result.ScoreBefore, ScoreAfter: v.Result.ScoreAfter}
+		out.Result = &h2hResultView{Winner: v.Result.Winner, WinProbability: v.Result.WinProbability, OpponentRoster: api.roster(v.Result.OpponentDraft, standard), ScoreBefore: v.Result.ScoreBefore, ScoreAfter: v.Result.ScoreAfter}
 		if out.Result.ScoreBefore != nil && out.Result.ScoreAfter != nil {
 			out.Result.LeagueBefore = headtohead.LeagueName(*out.Result.ScoreBefore)
 			out.Result.LeagueAfter = headtohead.LeagueName(*out.Result.ScoreAfter)

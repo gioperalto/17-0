@@ -42,6 +42,16 @@ main.shell { padding-block: 1.5rem 3rem; }
 .draws:has(#franchise-leadership:not([hidden])) { align-items: start; }
 .mode-option { background: #f5faf4; border: 1px solid var(--line); border-radius: .4rem; padding: 1rem; }
 .mode-option p { margin-top: .6rem; }
+.mode-group + .mode-group { margin-top: 1.25rem; }
+.mode-group > h3 { color: var(--accent); margin-bottom: .45rem; }
+.h2h-entry-action { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
+.h2h-beta-chip {
+  padding: .2rem .55rem;
+  border-radius: 999px;
+  color: var(--mode-tag-ink);
+  background: var(--signal);
+  font: 700 .75rem/1.25 var(--mono);
+}
 .draw-panel.box { display: flex; flex-direction: column; gap: .4rem; margin-bottom: 0; }
 .draw-panel .eyebrow { color: var(--accent); }
 .pair { font: 800 clamp(1.1rem, 3vw, 1.35rem)/1.25 var(--mono); overflow-wrap: anywhere; }

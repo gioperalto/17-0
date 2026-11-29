@@ -2,17 +2,18 @@
 
 (() => {
   const by = (id) => document.getElementById(id);
-  const lobby = by("h2h-lobby"), open = by("h2h-open");
   const account = by("h2h-account-view"), match = by("h2h-match-view");
   const accountTab = by("h2h-account-tab"), matchTab = by("h2h-match-tab");
   const modeToggle = by("h2h-mode-toggle");
   const modes = {standard: by("h2h-mode-standard"), pro: by("h2h-mode-pro")};
-  let handle, mode = "standard", hasOpened = false, visit = 0;
+  const viewToggle = by("h2h-view-toggle"), playTools = by("h2h-play-tools"), betaNotice = by("h2h-beta-notice");
+  let handle, matchID, mode = "standard", drafting = false, modeLocked = false;
   const presence = by("h2h-presence"), count = by("h2h-presence-count");
   let socket, reconnect, online, retryDelay = 1000, leaving = false;
+  let pageVisit = 0, resumePlay = false;
 
   function renderPresence() {
-    presence.hidden = match.hidden || online === undefined;
+    presence.hidden = playTools.hidden || online === undefined;
     const label = online === undefined ? "" : `${online} ${online === 1 ? "player" : "players"} online`;
     if (count.textContent !== label) count.textContent = label;
   }
@@ -29,7 +30,7 @@
   }
 
   function startPresence() {
-    if (socket || reconnect || leaving || !handle || !lobby.open || !globalThis.WebSocket) return;
+    if (socket || reconnect || leaving || !handle || !globalThis.WebSocket) return;
     const url = new URL("/api/h2h/presence", location.href);
     url.searchParams.set("mode", mode);
     url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
@@ -71,11 +72,18 @@
     return data;
   }
 
-  function syncModes(locked = false) {
-    modeToggle.hidden = !handle || match.hidden;
+  function syncControls() {
+    const focusedDraft = drafting && !match.hidden;
+    const active = document.activeElement;
+    viewToggle.hidden = betaNotice.hidden = focusedDraft;
+    modeToggle.hidden = playTools.hidden = match.hidden || !handle || focusedDraft;
     for (const [key, option] of Object.entries(modes)) {
       option.setAttribute("aria-pressed", String(key === mode));
-      option.disabled = locked;
+      option.disabled = modeLocked;
+    }
+    renderPresence();
+    if (focusedDraft && (viewToggle.contains(active) || playTools.contains(active))) {
+      match.querySelector("h2")?.focus({preventScroll: true});
     }
   }
   function setMode(next) {
@@ -88,25 +96,35 @@
     path === "/api/h2h/queue" ? `${path}?mode=${mode}` : path, method, body,
   ), {
     mode: () => mode,
+    onFollowQueue() { matchID = undefined; },
     onState(state, locked) {
       if (state?.status === "drafting" && Object.hasOwn(modes, state.mode)) setMode(state.mode);
-      syncModes(locked);
+      drafting = state?.status === "drafting";
+      modeLocked = locked;
+      syncControls();
     },
   });
   const identity = initH2HIdentity(account, request, {
     onSession(player) {
       const next = player?.handle;
-      if (next !== handle) { game.stop(); stopPresence(); }
+      if (next !== handle) {
+        game.stop();
+        stopPresence();
+        matchID = undefined;
+        drafting = false;
+        modeLocked = Boolean(next);
+      }
       handle = next;
-      startPresence();
+      if (leaving) return;
       globalThis.trophies?.setAccount(handle);
       matchTab.hidden = !handle;
-      syncModes(Boolean(handle));
-      if (lobby.open && handle) void game.start();
-      if (lobby.open && !handle && !match.hidden) switchView("account", true);
+      startPresence();
+      if (handle) void game.start();
+      else if (!match.hidden) switchView("account", true);
+      syncControls();
     },
     onMatch(id) {
-      if (!lobby.open || !handle) return;
+      if (leaving || !handle) return;
       switchView("match", true, id);
     },
   });
@@ -174,49 +192,66 @@
     matchTab.setAttribute("aria-pressed", String(!match.hidden));
     accountTab.setAttribute("aria-pressed", String(!account.hidden));
     leaderboardTab.setAttribute("aria-pressed", String(!leaderboard.hidden));
-    modeToggle.hidden = by("h2h-play-tools").hidden = match.hidden || !handle;
-    renderPresence();
+    syncControls();
     if (!match.hidden) {
-      if (id) void game.openMatch(id);
-      else void game.start();
+      if (id) {
+        matchID = id;
+        void game.openMatch(id);
+      } else void game.start();
     }
     if (!leaderboard.hidden) switchMode("standard");
-    if (focus) ({account: accountTab, match: matchTab, leaderboard: leaderboardTab}[view]).focus();
+    if (focus) {
+      const target = view === "match" && viewToggle.hidden
+        ? match.querySelector("h2")
+        : {account: accountTab, match: matchTab, leaderboard: leaderboardTab}[view];
+      target?.focus();
+    }
   }
 
-  async function show(profile) {
-    if (lobby.open || document.querySelector("dialog[open]")) return;
-    hasOpened = true;
-    const current = ++visit;
-    syncModes(Boolean(handle));
+  async function start() {
     switchView("account", false);
-    lobby.showModal();
-    lobby.scrollTop = 0;
     const initialView = generation;
     await identity.start();
-    if (current !== visit || !lobby.open) return;
-    if (handle) void game.start();
-    // A refreshed session with the same handle does not emit onSession.
-    startPresence();
-    if (profile && generation === initialView) await identity.showProfile(profile);
-    else if (!profile && handle && generation === initialView && identity.canOpenPlay()) switchView("match", false);
+    if (leaving || generation !== initialView) return;
+    if (profile) await identity.showProfile(profile);
+    else if (handle && identity.canOpenPlay()) switchView("match", false);
   }
 
-  function close() {
-    ++visit;
+  addEventListener("pagehide", () => {
+    if (!leaving) resumePlay = !match.hidden;
+    leaving = true;
+    ++pageVisit;
     stopPresence();
-    ++generation;
-    identity.stop();
     game.stop();
-    lobby.close();
-    open.focus();
-  }
-
-  open.addEventListener("click", () => void show());
-  by("h2h-close").addEventListener("click", close);
-  lobby.addEventListener("cancel", (event) => { event.preventDefault(); close(); });
-  addEventListener("pagehide", () => { leaving = true; stopPresence(); });
-  addEventListener("pageshow", () => { leaving = false; startPresence(); });
+    identity.stop();
+    globalThis.trophies?.setAccount(undefined);
+    matchTab.hidden = true;
+    drafting = false;
+    // The leaderboard is public; leave its mode and page intact.
+    if (leaderboard.hidden) switchView("account", false);
+    else syncControls();
+  });
+  addEventListener("pageshow", async ({persisted}) => {
+    if (!persisted || !leaving) return;
+    const current = ++pageVisit, initialView = generation;
+    await identity.start({forgetSession: true});
+    if (current !== pageVisit) return;
+    leaving = false;
+    if (!identity.canOpenPlay()) {
+      handle = matchID = undefined;
+      syncControls();
+      if (profile && !account.hidden && generation === initialView) await identity.showProfile(profile);
+      return;
+    }
+    globalThis.trophies?.setAccount(handle);
+    matchTab.hidden = !handle;
+    startPresence();
+    if (resumePlay && generation === initialView) switchView("match", false, matchID);
+    else {
+      void game.start();
+      if (profile && !account.hidden && generation === initialView) await identity.showProfile(profile);
+    }
+  });
   accountTab.addEventListener("click", () => switchView("account", true));
   matchTab.addEventListener("click", () => { if (handle) switchView("match", true); });
   leaderboardTab.addEventListener("click", () => { if (leaderboard.hidden) switchView("leaderboard", true); });
@@ -228,20 +263,17 @@
 
   for (const [key, option] of Object.entries(modes)) {
     option.addEventListener("click", () => {
-      if (!handle || !lobby.open || option.disabled) return;
+      if (!handle || option.disabled) return;
       if (key !== mode) {
         game.stop();
+        matchID = undefined;
+        modeLocked = true;
         setMode(key);
       }
-      syncModes();
       switchView("match", false);
     });
   }
-  by("h2h-entry").hidden = false;
-  const profile = new URL(location.href).searchParams.get("player");
-  if (profile && /^[a-z0-9-]{1,64}$/.test(profile)) void show(profile);
-  else void request("/api/identity/me").then((player) => {
-    // Once the lobby opens, its session check supersedes this startup read.
-    if (!hasOpened && player?.handle) globalThis.trophies?.setAccount(player.handle);
-  }).catch(() => {});
+  const playerParam = new URL(location.href).searchParams.get("player");
+  const profile = /^[a-z0-9-]{1,64}$/.test(playerParam ?? "") ? playerParam : null;
+  void start();
 })();

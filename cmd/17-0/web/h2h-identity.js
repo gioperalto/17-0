@@ -357,10 +357,13 @@ function initH2HIdentity(root, request, {onSession, onMatch} = {}) {
     }
   }
 
-  async function start() {
+  async function start({forgetSession = false} = {}) {
     if (active) return pending;
+    const currentVisit = visit;
+    if (pending) await pending;
+    if (active || visit !== currentVisit) return;
+    if (forgetSession) reported = undefined;
     active = true;
-    if (pending) return pending;
     if (recovery) {
       render();
       publishSession();

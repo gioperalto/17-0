@@ -13,14 +13,17 @@ func TestHeadToHeadBetaNotice(t *testing.T) {
 	registerUI(mux, "https://example.test", true)
 	w := httptest.NewRecorder()
 	mux.ServeHTTP(w, httptest.NewRequest("GET", "/", nil))
+	home := w.Body.String()
+	w = httptest.NewRecorder()
+	mux.ServeHTTP(w, httptest.NewRequest("GET", "/head-to-head", nil))
 	for _, want := range []string{
-		`aria-describedby="h2h-beta-chip h2h-description">Head to Head</button>`,
+		`aria-describedby="h2h-beta-chip h2h-description">Head to Head</a>`,
 		`<span id="h2h-beta-chip" class="h2h-beta-chip">Beta</span>`,
-		`id="h2h-title" class="title is-4">Head to Head Beta</h2>`,
+		`id="h2h-title" class="title is-4">Head to Head Beta</h1>`,
 		`aria-describedby="h2h-beta-notice"`,
 		`id="h2h-beta-notice">Accounts, ranked records, and trophies saved to your account may be reset during the beta.`,
 	} {
-		if !strings.Contains(w.Body.String(), want) {
+		if !strings.Contains(home+w.Body.String(), want) {
 			t.Errorf("missing beta notice markup: %s", want)
 		}
 	}

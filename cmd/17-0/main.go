@@ -166,6 +166,7 @@ func (app *application) handler() http.Handler {
 				game.configureSeasonQueue(os.Getenv("REDIS_URL"), mount, railway)
 			}
 			if app.h2h != nil {
+				app.h2h.presentation = game
 				raw := os.Getenv("REDIS_URL")
 				app.h2h.requireIngress = railway || raw != ""
 				if game.runSeason == nil && raw != "" {

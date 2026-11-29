@@ -1,0 +1,77 @@
+  <dialog id="trophy-room" aria-labelledby="trophy-title">
+    <div class="trophy-panel">
+      <header class="trophy-heading">
+        <div><p class="eyebrow" id="trophy-kicker">The locker room</p><h2 id="trophy-title">Trophy Room</h2></div>
+        <button class="button secondary" id="trophy-close" type="button" aria-label="Close Trophy Room" autofocus>×</button>
+      </header>
+      <section class="player-profile" id="player-profile" aria-labelledby="profile-handle" hidden>
+        <header class="profile-header">
+          <div><p class="eyebrow">Head to Head</p><h3 id="profile-handle"></h3></div>
+          <button class="button primary" id="profile-share" type="button">Share my profile</button>
+        </header>
+        <section id="profile-stats" hidden aria-label="Standard standings">
+          <h4>Standard</h4>
+          <dl class="profile-stats">
+          <div><dt>League</dt><dd id="profile-league"></dd></div>
+          <div><dt>Ranked score</dt><dd id="profile-score"></dd></div>
+          <div><dt>Ranked record</dt><dd id="profile-record"></dd></div>
+          <div id="profile-rank-row" hidden><dt>Rank</dt><dd id="profile-rank"></dd></div>
+          </dl>
+        </section>
+        <section id="profile-pro-standing" hidden aria-label="Pro standings">
+          <h4>Pro</h4>
+          <dl class="profile-stats">
+            <div><dt>League</dt><dd id="profile-pro-league"></dd></div>
+            <div><dt>Ranked score</dt><dd id="profile-pro-score"></dd></div>
+            <div><dt>Ranked record</dt><dd id="profile-pro-record"></dd></div>
+            <div><dt>Rank</dt><dd id="profile-pro-rank"></dd></div>
+          </dl>
+        </section>
+        <p id="profile-status" role="status" hidden></p>
+        <p id="profile-share-status" role="status" hidden></p>
+        <label id="profile-share-fallback" hidden>Public profile link <input type="url" id="profile-share-url" readonly></label>
+      </section>
+      <div class="trophy-switch" role="group" aria-label="Trophy and theme views">
+        <button class="button secondary" type="button" id="trophy-tab" aria-pressed="true">Achievements</button>
+        <button class="button secondary" type="button" id="theme-tab" aria-pressed="false">Themes</button>
+      </div>
+      <p id="trophy-progress" role="status"></p>
+      <ol id="trophy-list" class="trophy-list" role="list"></ol>
+      <div id="theme-list" class="theme-list" hidden></div>
+      <p id="trophy-share-status" role="status"></p>
+      <label id="trophy-manual" hidden>Achievement link <input id="trophy-url" type="url" readonly></label>
+      <p id="trophy-storage-warning" class="trophy-storage-warning" role="status" hidden></p>
+      <div class="trophy-backup" role="group" aria-label="Trophy Room backup">
+        <button class="button secondary" type="button" id="trophy-export">Export backup</button>
+        <button class="button secondary" type="button" id="trophy-import">Import backup</button>
+        <input type="file" id="trophy-import-file" accept=".json,application/json" hidden>
+      </div>
+      <p id="trophy-backup-status" role="status"></p>
+      <section id="trophy-account" aria-labelledby="trophy-account-title" hidden>
+        <h3 id="trophy-account-title">Saved to your account</h3>
+        <p id="trophy-account-summary" role="status"></p>
+        <ul id="trophy-account-list" class="trophy-list" role="list"></ul>
+        <button class="button secondary" type="button" id="trophy-save-account">Save browser badges to public profile</button>
+        <p id="trophy-account-status" role="status"></p>
+      </section>
+      <section id="ranked-badge-shelf" aria-labelledby="ranked-badge-title" hidden>
+        <h3 id="ranked-badge-title">Ranked Badges</h3>
+        <p id="ranked-badge-rules"></p>
+        <p id="ranked-badge-progress" role="status"></p>
+        <ul id="ranked-badge-list" class="trophy-list" role="list"></ul>
+      </section>
+      <p class="trophy-footnote">Browser unlocks last seven days. Account trophies don’t expire. Backups keep the original browser expiry and don’t include your roster.</p>
+    </div>
+  </dialog>
+  <dialog id="unlock-dialog" aria-labelledby="unlock-title">
+    <div class="unlock-panel">
+      <p class="eyebrow">Trophy Room / New hardware</p>
+      <h2 id="unlock-title">Unlocked</h2>
+      <ul id="unlock-list" class="unlock-list" role="list"></ul>
+      <p id="unlock-storage-warning" class="trophy-storage-warning" role="status" hidden></p>
+      <div class="unlock-actions">
+        <button class="button primary" id="unlock-continue" type="button" autofocus>Continue</button>
+        <button class="button secondary" id="unlock-room" type="button">Trophy Room</button>
+      </div>
+    </div>
+  </dialog>
