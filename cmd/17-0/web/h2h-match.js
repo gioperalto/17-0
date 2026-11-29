@@ -161,7 +161,8 @@ const initH2HMatch = (() => {
         panels.append(card);
         return card;
       };
-      const franchise = panel("Franchise", team(draft.franchise));
+      const franchise = panel("Your Franchise", team(draft.franchise));
+      franchise.append(el("p", "Each player gets their own franchise draw.", "slot-note"));
       panel("Player Draw", draft.draw ? team(draft.draw) : "No further draws");
       if (draft.division?.name) {
         const division = draft.division.name;
@@ -269,6 +270,85 @@ const initH2HMatch = (() => {
       return section;
     }
 
+    let selectedRoster = 0;
+
+    function resultRosters(draft, result, opponent, standard) {
+      const section = el("section", null, "h2h-result-rosters");
+      const tablist = el("div", null, "h2h-roster-tabs");
+      tablist.setAttribute("role", "tablist");
+      tablist.setAttribute("aria-label", "Match rosters");
+      const panels = [rosterView("Your roster", draft.roster, {standard}),
+        rosterView(`${displayName(opponent)}'s roster`, result.opponent_roster, {standard})];
+      const tabs = ["Your roster", "Opponent roster"].map((label, index) => {
+        const tab = el("button", label, "button secondary");
+        tab.type = "button";
+        tab.id = `h2h-roster-tab-${index}`;
+        tab.setAttribute("role", "tab");
+        tab.setAttribute("aria-controls", panels[index].id = `h2h-roster-panel-${index}`);
+        panels[index].setAttribute("role", "tabpanel");
+        panels[index].setAttribute("aria-labelledby", tab.id);
+        panels[index].tabIndex = 0;
+        focusTargets.set(`result-roster:${index}`, {node: tab});
+        focusTargets.set(`result-roster-panel:${index}`, {node: panels[index], fallback: `result-roster:${index}`});
+        tab.addEventListener("click", () => select(index));
+        tab.addEventListener("keydown", event => {
+          const next = {ArrowLeft: 1 - index, ArrowRight: 1 - index, Home: 0, End: 1};
+          if (!Object.hasOwn(next, event.key)) return;
+          event.preventDefault();
+          select(next[event.key]);
+          tabs[next[event.key]].focus();
+        });
+        return tab;
+      });
+      function select(index) {
+        selectedRoster = index;
+        tabs.forEach((tab, i) => {
+          tab.setAttribute("aria-selected", String(index === i));
+          tab.tabIndex = index === i ? 0 : -1;
+          panels[i].hidden = index !== i;
+        });
+      }
+      select(selectedRoster);
+      tablist.append(...tabs);
+      section.append(tablist, ...panels);
+      return section;
+    }
+
+    function scorecard(result, opponent, ranked) {
+      const card = el("section", null, "h2h-scorecard");
+      const outcome = el("h3", result.winner === opponent ? "Opponent won" : "You won", "title is-4");
+      const metrics = el("div", null, "h2h-result-metrics");
+      const odds = el("div", null, "h2h-result-metric");
+      const percentage = new Intl.NumberFormat(undefined, {style: "percent", maximumFractionDigits: 1});
+      odds.append(el("p", "Your win probability", "eyebrow"), el("p", percentage.format(result.win_probability), "h2h-result-number"));
+      metrics.append(odds);
+      if (Number.isInteger(result.score_before) && Number.isInteger(result.score_after)) {
+        const {score_before: before, score_after: after} = result;
+        const delta = after - before;
+        const rating = el("div", null, "h2h-result-metric");
+        const label = el("div", null, "h2h-rating-label");
+        const chip = el("span", `${delta > 0 ? "+" : ""}${delta}`, "h2h-rating-delta");
+        chip.setAttribute("aria-label", `${delta > 0 ? "Gain" : delta < 0 ? "Loss" : "No change"}: ${Math.abs(delta)} points`);
+        label.append(el("p", "Ranked score", "eyebrow"), chip);
+        const transition = el("div", null, "h2h-rating-transition");
+        const stage = (label, score, league) => {
+          const block = el("div");
+          block.append(el("p", label, "slot-note"), el("p", score.toLocaleString(), "h2h-result-number"));
+          if (league) block.append(el("p", league, "slot-note"));
+          return block;
+        };
+        const arrow = el("span", "→", "h2h-rating-arrow");
+        arrow.setAttribute("aria-hidden", "true");
+        transition.append(stage("Before", before, result.league_before), arrow, stage("After", after, result.league_after));
+        rating.append(label, transition);
+        metrics.append(rating);
+      } else if (!ranked) {
+        metrics.append(el("p", "Unranked matches do not change your ranked score.", "slot-note"));
+      }
+      card.append(outcome, metrics);
+      return card;
+    }
+
     function restoreFocus(key, fallback) {
       // Don't steal focus from controls outside the panel that the user moved to.
       if (doc.activeElement && doc.activeElement !== doc.body && doc.activeElement !== root && doc.activeElement.isConnected) return;
@@ -320,17 +400,7 @@ const initH2HMatch = (() => {
         case "settled": {
           const {draft, result, opponent} = state;
           status.textContent = `${state.ranked ? "Ranked" : "Unranked"} ${state.mode === "pro" ? "Pro" : "Standard"} match vs. ${displayName(opponent)} complete.`;
-          nodes.push(el("h3", result.winner === opponent ? "Opponent won" : "You won", "subtitle is-5"));
-          nodes.push(el("p", `Your win probability: ${new Intl.NumberFormat(undefined, {style: "percent", maximumFractionDigits: 1}).format(result.win_probability)}`));
-          if (Number.isInteger(result.score_before) && Number.isInteger(result.score_after)) {
-            const {score_before: before, score_after: after} = result;
-            const delta = after - before;
-            const label = (score, league) => league ? `${score} (${league})` : String(score);
-            nodes.push(el("p", `Ranked score: ${label(before, result.league_before)} → ${label(after, result.league_after)} · ${delta > 0 ? "+" : ""}${delta}`));
-          } else if (!state.ranked) {
-            nodes.push(el("p", "Unranked matches do not change your ranked score."));
-          }
-          nodes.push(draftPanels(draft, true), rosterView("Your roster", draft.roster, {standard: state.mode !== "pro", primaryRoster: true}), rosterView(`${displayName(opponent)}'s roster`, result.opponent_roster));
+          nodes.push(scorecard(result, opponent, state.ranked), resultRosters(draft, result, opponent, state.mode !== "pro"), draftPanels(draft, true));
           buttons.append(action("Find a ranked match", "join", joinRanked, {primary: true}));
           break;
         }
@@ -361,6 +431,7 @@ const initH2HMatch = (() => {
     }
 
     function accept(next) {
+      if (next.status !== "settled" || next.id !== state?.id) selectedRoster = 0;
       state = next;
       target = next.id ?? null;
       blocked = false;

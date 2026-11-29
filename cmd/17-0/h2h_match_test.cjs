@@ -70,7 +70,7 @@ test('resume a match and lock a non-default receiver by its current revision and
   assert.match(root.text, /Visitor 42/);
   const board = root.find(node => node.className === 'draft-board');
   const receiver = board.children[3];
-  assert.match(root.find(node => node.className === 'draws').text, /Franchise.*Buffalo Bills.*Player Draw.*San Francisco 49ers/);
+  assert.match(root.find(node => node.className === 'draws').text, /Your Franchise.*Buffalo Bills.*Each player gets their own franchise draw.*Player Draw.*San Francisco 49ers/);
   assert.match(root.text, /0 \/ 7 locked/);
   assert.match(receiver.text, /Top choice: Top Receiver.*92 \/ 100/);
   assert.equal(receiver.find(node => node.attributes['aria-label'] === 'Injury risk: low').tagName, 'span');
@@ -191,11 +191,47 @@ test('a zero local clock does not block picks or manufacture a result', async t 
   assert.doesNotMatch(root.text, /You won|Opponent won|Visitor 42's roster/);
   await button('Pick WR2', 'WR2').click();
   assert.match(root.text, /Opponent won/);
-  assert.ok(root.text.includes(`Your win probability: ${new Intl.NumberFormat(undefined, {style: 'percent'}).format(0)}`));
-  assert.match(root.text, /1000 \(Pro League\) → 984 \(Starter League\) · -16/);
+  const scorecard = root.find(node => node.className === 'h2h-scorecard');
+  assert.match(scorecard.text, /Your win probability/);
+  assert.ok(scorecard.text.includes(new Intl.NumberFormat(undefined, {style: 'percent', maximumFractionDigits: 1}).format(0)));
+  assert.match(scorecard.text, /Ranked score.*-16/);
+  assert.ok(scorecard.text.includes(`${(1000).toLocaleString()} Pro League`));
+  assert.ok(scorecard.text.includes(`${(984).toLocaleString()} Starter League`));
+  const tabs = root.find(node => node.attributes.role === 'tablist').children;
+  const panels = tabs.map(tab => root.find(node => node.id === tab.attributes['aria-controls']));
+  assert.deepEqual(panels.map(panel => panel.hidden), [false, true]);
+  tabs[0].listeners.keydown({key: 'ArrowRight', preventDefault() {}});
+  assert.equal(tabs[1].ownerDocument.activeElement, tabs[1]);
+  assert.equal(tabs[1].attributes['aria-selected'], 'true');
+  assert.deepEqual(panels.map(panel => panel.hidden), [true, false]);
+  tabs[0].click();
+  assert.deepEqual(panels.map(panel => panel.hidden), [false, true]);
   assert.match(root.text, /Standard · See player choices/);
   assert.match(root.text, /Visitor 42's roster/);
   assert.equal(root.find(node => node.className === 'h2h-match-banner').hidden, true);
+});
+
+test('focus stays in the selected roster panel when polling fails', async t => {
+  t.mock.timers.enable({apis: ['setTimeout', 'setInterval']});
+  const settled = match({status: 'settled', result: {winner: 'Visitor-42', win_probability: 0.146, opponent_roster: roster}});
+  let polls = 0;
+  const {root, ui, button} = mount(t, async path => {
+    if (path === matchPath) return settled;
+    if (++polls > 1) throw httpError(503);
+    return {status: 'matched', match_id: settled.id};
+  });
+  await ui.start();
+  button('Opponent roster').click();
+  const panel = () => root.find(node => node.id === 'h2h-roster-panel-1');
+  const original = panel();
+  original.focus();
+  t.mock.timers.tick(5000);
+  await new Promise(setImmediate);
+  assert.equal(polls, 2);
+  assert.match(root.text, /temporarily unavailable/);
+  assert.notEqual(panel(), original);
+  assert.equal(panel().hidden, false);
+  assert.equal(root.ownerDocument.activeElement, panel());
 });
 
 test('players with the same display name see the result from their own perspective', async t => {
@@ -290,6 +326,7 @@ test('two clients draft and settle through the real HTTP handlers', {skip: !orig
   aliceUI.ui.stop();
   await aliceUI.ui.start();
   assert.ok(aliceUI.root.text.includes(winner), 'settled result must resume after reopening');
-  assert.match(aliceUI.root.text, /Ranked score: 1000 \(Pro League\)/);
+  assert.match(aliceUI.root.text, /Ranked score/);
+  assert.ok(aliceUI.root.text.includes(`${(1000).toLocaleString()} Pro League`));
   assert.ok(aliceUI.root.text.includes(`${h2hDisplayName(bob.handle)}'s roster`));
 });
