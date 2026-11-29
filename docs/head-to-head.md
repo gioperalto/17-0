@@ -16,6 +16,10 @@ Ranked joins and direct match acceptance enter the existing Redis season ingress
 - Only unexpired browser progress can be imported. Authenticate the account first and dedupe by `(player_id, achievement_id)`; retries must not overwrite a server-earned trophy with a legacy claim. Imported trophies are permanent and marked as legacy. Old signed share links attest to game issuance, not identity or original expiry. Legacy claims must not influence ranked results. New achievements are permanent when awarded by the server to a signed-in player. Players without accounts retain the existing browser-only Trophy Room.
 - Proposed match data: membership, draft state/deadline, result, and rating event. Use a unique match settlement ID, atomic queue claims, one active membership per player and explicit idempotency for retries. Keep credentials/session hashes and migration data private; publish only the explicit profile fields.
 
+## Deployment and beta
+
+The initial Head to Head release is a reset-tolerant beta on the existing Railway plan. No plan upgrade is required. The lobby warns players before account creation that accounts, ranked records, and account trophies may be reset. Keep PostgreSQL private and do not give the app or CI Railway management tokens. Code deployment and enabling `ONLINE_PLAY_ENABLED` are separate steps. For a durable release after beta, verify a hosted recovery path before removing the warning.
+
 ## Checkpoints
 
 1. League rules: test thresholds, queue selection and rating changes in Go.

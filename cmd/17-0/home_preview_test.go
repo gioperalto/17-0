@@ -8,6 +8,22 @@ import (
 	"testing"
 )
 
+func TestHeadToHeadBetaNotice(t *testing.T) {
+	mux := http.NewServeMux()
+	registerUI(mux, "https://example.test", true)
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, httptest.NewRequest("GET", "/", nil))
+	for _, want := range []string{
+		`>Head to Head Beta</button>`,
+		`aria-describedby="h2h-beta-notice"`,
+		`id="h2h-beta-notice">Accounts, ranked records, and trophies saved to your account may be reset during the beta.`,
+	} {
+		if !strings.Contains(w.Body.String(), want) {
+			t.Errorf("missing beta notice markup: %s", want)
+		}
+	}
+}
+
 func TestHomepageSharePreview(t *testing.T) {
 	mux := http.NewServeMux()
 	registerUI(mux, "https://example.test", false)

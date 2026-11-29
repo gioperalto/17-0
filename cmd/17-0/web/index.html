@@ -75,7 +75,7 @@
       </div>
       <noscript><p class="mt-4">Enable JavaScript to start a draft.</p></noscript>
       <div class="mode-option h2h-entry" id="h2h-entry" hidden>
-        <button type="button" class="button secondary" id="h2h-open" aria-haspopup="dialog" aria-describedby="h2h-description">Head to Head</button>
+        <button type="button" class="button secondary" id="h2h-open" aria-haspopup="dialog" aria-describedby="h2h-description">Head to Head Beta</button>
         <p id="h2h-description">Draft in 60 seconds. Play one game and climb the league.</p>
       </div>
     </section>
@@ -181,11 +181,12 @@
     </section>
     <!-- tip-jar -->
   </dialog>
-  <dialog id="h2h-lobby" aria-labelledby="h2h-title">
+  <dialog id="h2h-lobby" aria-labelledby="h2h-title" aria-describedby="h2h-beta-notice">
     <header class="trophy-heading">
-      <div><p class="eyebrow">Online play</p><h2 id="h2h-title" class="title is-4">Head to Head</h2></div>
-      <button class="button secondary" type="button" id="h2h-close" aria-label="Close Head to Head" autofocus>×</button>
+      <div><p class="eyebrow">Online play</p><h2 id="h2h-title" class="title is-4">Head to Head Beta</h2></div>
+      <button class="button secondary" type="button" id="h2h-close" aria-label="Close Head to Head Beta" autofocus>×</button>
     </header>
+    <p id="h2h-beta-notice">Accounts, ranked records, and trophies saved to your account may be reset during the beta.</p>
     <div class="h2h-nav" role="group" aria-label="Head-to-head view">
       <button class="button secondary" type="button" id="h2h-account-tab" aria-pressed="true">Account</button>
       <button class="button secondary" type="button" id="h2h-match-tab" aria-pressed="false" hidden>Match room</button>
