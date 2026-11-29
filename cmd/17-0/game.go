@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"context"
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
@@ -11,6 +10,7 @@ import (
 	"errors"
 	"io"
 	"log"
+	"log/slog"
 	"mime"
 	"net/http"
 	"strings"
@@ -30,6 +30,7 @@ const (
 )
 
 type gameAPI struct {
+	accounts              *accountHTTP
 	index                 *catalog.Index
 	engine                *draft.Engine
 	key                   [32]byte
@@ -54,11 +55,13 @@ func newGameAPI(index *catalog.Index) (*gameAPI, error) {
 }
 
 type gameState struct {
-	Version     int         `json:"v"`
-	Expires     int64       `json:"exp"`
-	Mode        string      `json:"mode"`
-	State       draft.State `json:"state"`
-	SeasonNonce string      `json:"season_nonce"`
+	Version      int         `json:"v"`
+	Expires      int64       `json:"exp"`
+	Mode         string      `json:"mode"`
+	State        draft.State `json:"state"`
+	SeasonNonce  string      `json:"season_nonce"`
+	AwardOwner   string      `json:"award_owner,omitempty"`
+	AwardSession string      `json:"award_session,omitempty"`
 }
 
 func (api *gameAPI) sign(payload string) []byte {
@@ -169,21 +172,22 @@ type gameSlot struct {
 }
 
 type gameResponse struct {
-	Mode             string                  `json:"mode"`
-	Token            string                  `json:"token"`
-	Franchise        gamePair                `json:"franchise"`
-	Division         *gameDivision           `json:"division,omitempty"`
-	Draw             *gamePair               `json:"draw"`
-	Roster           []gameSlot              `json:"roster"`
-	Complete         bool                    `json:"complete"`
-	FranchiseLocked  bool                    `json:"franchise_locked"`
-	Rerolls          map[string]bool         `json:"rerolls_used"`
-	Previews         map[string][]gamePlayer `json:"previews,omitempty"`
-	Leadership       *gameLeadership         `json:"leadership,omitempty"`
-	FranchiseRatings *gameFranchiseRatings   `json:"franchise_ratings,omitempty"`
-	Results          *gameResults            `json:"results,omitempty"`
-	SeasonQueue      *seasonQueueStatus      `json:"season_queue,omitempty"`
-	Achievements     []achievement           `json:"achievements,omitempty"`
+	Mode              string                  `json:"mode"`
+	Token             string                  `json:"token"`
+	Franchise         gamePair                `json:"franchise"`
+	Division          *gameDivision           `json:"division,omitempty"`
+	Draw              *gamePair               `json:"draw"`
+	Roster            []gameSlot              `json:"roster"`
+	Complete          bool                    `json:"complete"`
+	FranchiseLocked   bool                    `json:"franchise_locked"`
+	Rerolls           map[string]bool         `json:"rerolls_used"`
+	Previews          map[string][]gamePlayer `json:"previews,omitempty"`
+	Leadership        *gameLeadership         `json:"leadership,omitempty"`
+	FranchiseRatings  *gameFranchiseRatings   `json:"franchise_ratings,omitempty"`
+	Results           *gameResults            `json:"results,omitempty"`
+	SeasonQueue       *seasonQueueStatus      `json:"season_queue,omitempty"`
+	Achievements      []achievement           `json:"achievements,omitempty"`
+	AccountTrophySave string                  `json:"account_trophy_save,omitempty"`
 }
 
 type gameResults struct {
@@ -328,7 +332,15 @@ func readGameJSON(w http.ResponseWriter, r *http.Request, v any) bool {
 	return true
 }
 
-func (api *gameAPI) respond(w http.ResponseWriter, ctx context.Context, s gameState) {
+func (api *gameAPI) awardOwner(nonce, id string) string {
+	return tokenEncoding.EncodeToString(api.sign("17-0:solo-award-owner:v1\x00" + nonce + "\x00" + id))
+}
+
+func (api *gameAPI) awardSession(nonce, token string) string {
+	return tokenEncoding.EncodeToString(api.sign("17-0:solo-award-session:v1\x00" + nonce + "\x00" + token))
+}
+
+func (api *gameAPI) respond(w http.ResponseWriter, r *http.Request, s gameState) {
 	v, err := api.view(s)
 	if err != nil {
 		gameError(w, http.StatusInternalServerError, "draft_error")
@@ -341,7 +353,7 @@ func (api *gameAPI) respond(w http.ResponseWriter, ctx context.Context, s gameSt
 		if api.queue != nil {
 			id := tokenEncoding.EncodeToString(api.sign("17-0:season-work:v1\x00" + v.Token))
 			var busy bool
-			v.SeasonQueue, v.Results, handled, busy = api.queue.resolve(ctx, id, api.queuePriority(roster, s.State.Franchise), work)
+			v.SeasonQueue, v.Results, handled, busy = api.queue.resolve(r.Context(), id, api.queuePriority(roster, s.State.Franchise), work)
 			if busy {
 				gameError(w, http.StatusServiceUnavailable, "season_busy")
 				return
@@ -355,6 +367,19 @@ func (api *gameAPI) respond(w http.ResponseWriter, ctx context.Context, s gameSt
 			default:
 				gameError(w, http.StatusServiceUnavailable, "season_busy")
 				return
+			}
+		}
+	}
+	if (s.AwardOwner != "" || s.AwardSession != "") && (len(v.Achievements) > 0 || (v.Results != nil && len(v.Results.Achievements) > 0)) {
+		v.AccountTrophySave = "retry"
+		id, _ := api.accounts.awardIdentity(r)
+		ownerMatches := s.AwardOwner != "" && hmac.Equal([]byte(s.AwardOwner), []byte(api.awardOwner(s.SeasonNonce, id)))
+		sessionMatches := s.AwardSession != "" && hmac.Equal([]byte(s.AwardSession), []byte(api.awardSession(s.SeasonNonce, sessionToken(r))))
+		if id != "" && (ownerMatches || sessionMatches) {
+			if err := api.accounts.persistAwards(r, id, v.Achievements, v.Results); err != nil {
+				slog.Warn("solo trophies could not be saved to account")
+			} else {
+				v.AccountTrophySave = "saved"
 			}
 		}
 	}
@@ -377,7 +402,7 @@ func (api *gameAPI) results(w http.ResponseWriter, r *http.Request) {
 		gameError(w, http.StatusConflict, "draft_incomplete")
 		return
 	}
-	api.respond(w, r.Context(), s)
+	api.respond(w, r, s)
 }
 
 func (api *gameAPI) start(w http.ResponseWriter, r *http.Request) {
@@ -398,13 +423,20 @@ func (api *gameAPI) start(w http.ResponseWriter, r *http.Request) {
 	}
 	var nonce [gameNonceBytes]byte
 	rand.Read(nonce[:])
-	api.respond(w, r.Context(), gameState{
+	s := gameState{
 		Version: gameTokenVersion, Expires: time.Now().Add(gameLifetime).Unix(), Mode: req.Mode,
 		State: d, SeasonNonce: tokenEncoding.EncodeToString(nonce[:]),
-	})
+	}
+	if id, unavailable := api.accounts.awardIdentity(r); id != "" {
+		s.AwardOwner = api.awardOwner(s.SeasonNonce, id)
+	} else if unavailable {
+		// If account lookup failed, only the exact original session may attach awards.
+		s.AwardSession = api.awardSession(s.SeasonNonce, sessionToken(r))
+	}
+	api.respond(w, r, s)
 }
 
-func (api *gameAPI) advance(w http.ResponseWriter, ctx context.Context, token string, apply func(gameState) (draft.State, string, int)) {
+func (api *gameAPI) advance(w http.ResponseWriter, r *http.Request, token string, apply func(gameState) (draft.State, string, int)) {
 	s, ok := api.open(token)
 	if !ok {
 		gameError(w, http.StatusBadRequest, "invalid_token")
@@ -420,7 +452,7 @@ func (api *gameAPI) advance(w http.ResponseWriter, ctx context.Context, token st
 		return
 	}
 	s.State = next
-	api.respond(w, ctx, s)
+	api.respond(w, r, s)
 }
 
 func (api *gameAPI) pick(w http.ResponseWriter, r *http.Request) {
@@ -432,7 +464,7 @@ func (api *gameAPI) pick(w http.ResponseWriter, r *http.Request) {
 	if !readGameJSON(w, r, &req) {
 		return
 	}
-	api.advance(w, r.Context(), req.Token, func(state gameState) (draft.State, string, int) {
+	api.advance(w, r, req.Token, func(state gameState) (draft.State, string, int) {
 		s := state.State
 		if req.PlayerID != nil && state.Mode != "standard" {
 			return s, "player_choice_unavailable", http.StatusBadRequest
@@ -464,7 +496,7 @@ func (api *gameAPI) reroll(w http.ResponseWriter, r *http.Request) {
 	if !readGameJSON(w, r, &req) {
 		return
 	}
-	api.advance(w, r.Context(), req.Token, func(state gameState) (draft.State, string, int) {
+	api.advance(w, r, req.Token, func(state gameState) (draft.State, string, int) {
 		s := state.State
 		control, ok := gameControls[req.Control]
 		if !ok {

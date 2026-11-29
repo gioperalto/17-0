@@ -13,6 +13,29 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    services:
+      redis:
+        image: redis:7@sha256:71da9275c5f3fcb97d0fa0c8c5b36cc995327265420f17a04bfd544f458059f7
+        ports:
+          - 6379/tcp
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 10
+      postgres:
+        image: postgres:17@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+        env:
+          POSTGRES_DB: game_test
+          # Disposable CI-only database on the isolated runner.
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres -d game_test"
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 10
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -30,6 +53,9 @@ jobs:
           fi
       - run: go vet ./...
       - run: go test -race ./...
+        env:
+          TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/game_test?sslmode=disable
+          SEASON_QUEUE_TEST_REDIS_URL: redis://127.0.0.1:${{ job.services.redis.ports[6379] }}
       - run: go build ./...
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
@@ -39,4 +65,5 @@ jobs:
         run: |
           node --check cmd/17-0/web/draft.js
           node --check cmd/17-0/web/trophies.js
+          node --check cmd/17-0/web/h2h-client.js
           node --test cmd/17-0/*_test.cjs

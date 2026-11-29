@@ -26,6 +26,7 @@ type seasonQueueStatus struct {
 type queueJob struct {
 	work    func() *gameResults
 	created time.Time
+	store   *seasonqueue.Store // nil for fallback work
 	running bool
 	done    bool
 	results *gameResults
@@ -43,6 +44,7 @@ type resultQueue struct {
 	worker    bool
 	pending   int
 	sweeping  bool
+	shared    bool
 }
 
 func newResultQueue(raw string, railway bool) (*resultQueue, error) {
@@ -72,14 +74,25 @@ func (q *resultQueue) rotate() {
 // resolve reports a snapshot or a cached result; handled=false routes a new
 // draft through the synchronous, concurrency-limited compatibility path.
 func (q *resultQueue) resolve(ctx context.Context, id string, priority int, work func() *gameResults) (status *seasonQueueStatus, results *gameResults, handled, busy bool) {
-	ctx, cancel := context.WithTimeout(ctx, 300*time.Millisecond)
+	return q.resolveJob(ctx, id, priority, work, false)
+}
+
+func (q *resultQueue) resolveJob(ctx context.Context, id string, priority int, work func() *gameResults, requireRedis bool) (status *seasonQueueStatus, results *gameResults, handled, busy bool) {
+	wait, cancel := context.WithTimeout(ctx, 300*time.Millisecond)
 	defer cancel()
 	select {
 	case q.gate <- struct{}{}:
-	case <-ctx.Done():
+	case <-wait.Done():
 		return nil, nil, false, true
 	}
 	defer q.unlock()
+	if wait.Err() != nil {
+		return nil, nil, false, true
+	}
+	// Once a command starts, reconcile its reply even if the caller leaves.
+	// Store bounds each command independently; an admitted match callback
+	// still checks the original request context before doing any SQL work.
+	redisCtx := context.WithoutCancel(ctx)
 	now := time.Now()
 	var oldestDone string
 	for key, j := range q.jobs {
@@ -97,8 +110,8 @@ func (q *resultQueue) resolve(ctx context.Context, id string, priority int, work
 		if j.done {
 			return nil, j.results, true, false
 		}
-		if !j.running && q.store != nil {
-			rank, total, err := q.store.Rank(ctx, id)
+		if !j.running && q.store != nil && j.store == q.store {
+			rank, total, err := q.store.Rank(redisCtx, id)
 			if err == nil && rank > 0 {
 				return &seasonQueueStatus{State: "waiting", Rank: rank, Total: total}, nil, true, false
 			}
@@ -107,36 +120,41 @@ func (q *resultQueue) resolve(ctx context.Context, id string, priority int, work
 		}
 		return &seasonQueueStatus{State: "processing"}, nil, true, false
 	}
-	if q.store == nil {
-		if q.pending != 0 || now.Before(q.retryAt) {
-			return nil, nil, false, false
-		}
-		q.store = q.makeStore()
-	}
 	if q.pending >= seasonqueue.Capacity {
 		return nil, nil, false, true
 	}
-	rank, total, err := q.store.Enqueue(ctx, id, priority)
-	if err == seasonqueue.ErrFull {
-		return nil, nil, false, true
+	if q.store == nil && !now.Before(q.retryAt) {
+		q.store = q.makeStore()
 	}
-	if err != nil || rank == 0 {
-		q.rotate()
+	status = &seasonQueueStatus{State: "processing"}
+	if q.store != nil {
+		rank, total, err := q.store.Enqueue(redisCtx, id, priority)
+		if err == seasonqueue.ErrFull {
+			return nil, nil, false, true
+		}
+		if err != nil || rank == 0 {
+			q.rotate()
+		} else {
+			status = &seasonQueueStatus{State: "waiting", Rank: rank, Total: total}
+		}
+	}
+	if q.store == nil && (requireRedis || !q.shared) {
 		return nil, nil, false, false
 	}
 	if len(q.jobs) >= queueCacheLimit && oldestDone != "" {
 		delete(q.jobs, oldestDone)
 	}
-	q.jobs[id] = &queueJob{work: work, created: now}
+	q.jobs[id] = &queueJob{work: work, created: now, store: q.store}
 	q.pending++
 	if !q.worker {
 		q.worker = true
 		go q.drain()
 	}
-	return &seasonQueueStatus{State: "waiting", Rank: rank, Total: total}, nil, true, false
+	return status, nil, true, false
 }
 
 func (q *resultQueue) drain() {
+	redisTurn := false
 	for {
 		q.gate <- struct{}{}
 		if q.pending == 0 {
@@ -144,23 +162,39 @@ func (q *resultQueue) drain() {
 			q.unlock()
 			return
 		}
-		var job *queueJob
-		if q.store != nil {
+		var job, oldest, oldestFallback *queueJob
+		var redisPending bool
+		for _, candidate := range q.jobs {
+			if candidate.done || candidate.running {
+				continue
+			}
+			if oldest == nil || candidate.created.Before(oldest.created) {
+				oldest = candidate
+			}
+			if q.store != nil && candidate.store == q.store {
+				redisPending = true
+			} else if oldestFallback == nil || candidate.created.Before(oldestFallback.created) {
+				oldestFallback = candidate
+			}
+		}
+		// Alternate while both groups are waiting. Redis retains its own
+		// ordering, but continuous Redis arrivals cannot starve older work.
+		if redisPending && oldestFallback != nil && !redisTurn {
+			job = oldestFallback
+			redisTurn = true
+		} else if redisPending {
+			redisTurn = false
 			id, err := q.store.Claim(context.Background())
 			if err == nil && id != "" {
 				job = q.jobs[id]
 			}
-			if job == nil || job.done || job.running {
+			if job == nil || job.done || job.running || job.store != q.store {
 				job = nil
 				q.rotate()
 			}
 		}
 		if job == nil {
-			for _, candidate := range q.jobs {
-				if !candidate.done && !candidate.running && (job == nil || candidate.created.Before(job.created)) {
-					job = candidate
-				}
-			}
+			job = oldest
 		}
 		job.running = true
 		work := job.work

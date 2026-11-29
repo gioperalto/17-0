@@ -7,6 +7,16 @@ const logic = vm.runInNewContext(src + '\n;({ trophyState, recordTrophies, troph
 const now = 1000;
 const origin = 'https://17-0.top';
 
+test('account migration sends only unexpired known browser trophies with no share proofs', () => {
+  const prepare = vm.runInNewContext(src + '\n;trophyAccountImport', {URL});
+  const state = {earned: {
+    elite: {until: now + 1, url: 'private-proof', revealOwner: 'private-owner'},
+    pro: {until: now}, unknown: {until: now + 100},
+    perfect: {until: now + logic.trophyWeek + 1},
+  }, theme: 'emerald'};
+  assert.equal(JSON.stringify(prepare(state, now)), JSON.stringify({version: 1, earned: {elite: {until: now + 1}}}));
+});
+
 test('unlocks once per seven days, loses equipped theme exactly at expiry, then can earn it again', () => {
   const state = logic.trophyState(null, now, origin);
   const award = {id: 'winless', name: 'The Reverse Sweep', theme: 'reverse'};
@@ -88,10 +98,15 @@ function draftWithTrophies(outcome = {ok: true, body: {...completed, results: re
     AbortSignal, AbortController, document, addEventListener(type, fn) { events[type] = fn; }, ...platform,
     clearTimeout() {}, setTimeout(callback, delay) { if (delay < 5000) delays.push(callback); },
     localStorage: {getItem: () => shared.stored ?? null, setItem: (_, value) => { if (blockStorage) throw new Error("Test storage blocked"); shared.stored = value; }},
-    fetch: async (url) => {
+    fetch: async (url, options) => {
+      platform.observeRequest?.(url, options);
       if (url === '/api/achievements') return wireResponse([rosterAward, seasonAward]);
-      if (url === '/api/draft/pick') return wireResponse(pick);
+      if (url === '/api/draft/pick') {
+        await platform.beforePickReply?.();
+        return wireResponse(pick);
+      }
       if (url === '/api/draft/results') return wireResponse(outcome.body, outcome.ok);
+      if (url.startsWith('/api/identity/trophies?handle=')) return wireResponse(await platform.accountTrophies?.(url) ?? []);
       assert.fail(`Unexpected fetch: ${url}`);
     },
   });
@@ -111,6 +126,69 @@ function draftWithTrophies(outcome = {ok: true, body: {...completed, results: re
   };
 }
 
+test('retrying an account save sends the signed draft with the session and preserves the open result', async () => {
+  const requests = [];
+  const app = draftWithTrophies({ok: true, body: {...completed, results: result, account_trophy_save: 'saved'}}, false, {}, {
+    observeRequest: (url, options) => requests.push({url, options}),
+  });
+  await app.finish({...completed, results: result, account_trophy_save: 'retry'});
+  assert.match(app.get('account-trophy-save-status').textContent, /couldn’t be saved/);
+  await app.click('retry-account-trophies');
+  for (const entry of requests.filter(({url}) => url.startsWith('/api/draft/'))) {
+    assert.equal(entry.options.credentials, 'same-origin');
+  }
+  assert.equal(requests.at(-1).url, '/api/draft/results');
+  assert.deepEqual(JSON.parse(requests.at(-1).options.body), {token: 'fixture'});
+  assert.equal(app.get('results-dialog').open, true);
+  assert.equal(app.get('unlock-dialog').open, false);
+  assert.match(app.get('account-trophy-save-status').textContent, /Trophies saved/);
+  assert.equal(app.get('retry-account-trophies').hidden, true);
+});
+
+test('a completed roster without season results exposes a retry and confirms a saved trophy', async () => {
+  const outcome = {ok: true, body: {...completed, account_trophy_save: 'retry'}};
+  const requests = [];
+  const app = draftWithTrophies(outcome, false, {}, {observeRequest: (url, options) => requests.push({url, options})});
+  await app.finish({...completed, account_trophy_save: 'retry'});
+  assert.equal(app.get('results-dialog').open, false);
+  assert.equal(app.get('roster-trophy-save-status').hidden, false);
+  assert.match(app.get('roster-trophy-save-status').textContent, /couldn’t be saved/);
+  assert.equal(app.get('retry-roster-trophies').hidden, false);
+  const first = app.click('retry-roster-trophies');
+  assert.equal(app.get('retry-roster-trophies').disabled, true);
+  await app.click('retry-roster-trophies');
+  await first;
+  assert.equal(requests.filter(({url}) => url === '/api/draft/results').length, 1);
+  assert.equal(app.get('retry-roster-trophies').disabled, false);
+  assert.match(app.get('roster-trophy-save-status').textContent, /not saved/);
+  outcome.body.account_trophy_save = 'saved';
+  await app.click('retry-roster-trophies');
+  assert.equal(requests.at(-1).options.credentials, 'same-origin');
+  assert.deepEqual(JSON.parse(requests.at(-1).options.body), {token: 'fixture'});
+  assert.equal(app.get('results-dialog').open, false);
+  assert.match(app.get('roster-trophy-save-status').textContent, /Trophies saved/);
+  assert.equal(app.get('retry-roster-trophies').hidden, true);
+  app.run('view = null; render()');
+  assert.equal(app.get('roster-trophy-save-status').hidden, true);
+});
+
+test('a fresh browser shows permanent private trophies and never caches them locally', async () => {
+  const app = draftWithTrophies(undefined, false, {}, {accountTrophies: async (url) => {
+    assert.equal(url, '/api/identity/trophies?handle=velvet-blitz');
+    return [{id: 'homecoming', source: 'legacy'}, {id: 'winless', source: 'server'}];
+  }});
+  app.run('trophies.setAccount("velvet-blitz")');
+  app.click('trophy-open');
+  await new Promise(setImmediate);
+  const rows = app.get('trophy-account-list').children;
+  assert.deepEqual(rows.map(row => row.children[0].children[0].textContent), ['Homecoming', 'The Reverse Sweep']);
+  assert.match(rows[0].children[0].children[1].textContent, /Legacy/);
+  assert.deepEqual(app.earned(), []);
+  app.run('trophies.setAccount(null)');
+  assert.equal(app.get('trophy-account').hidden, true);
+  assert.equal(app.get('trophy-account-list').children.length, 0);
+});
+
 test('a successful poll saves the award immediately without revealing it in the open Trophy Room', async () => {
   const app = draftWithTrophies();
   await app.finish();
@@ -129,6 +207,81 @@ test('a successful poll saves the award immediately without revealing it in the 
   assert.equal(app.get('results-dialog').open, false);
   assert.equal(app.get('unlock-dialog').open, true);
   assert.deepEqual(app.unlockNames(), ['Homecoming', 'The Reverse Sweep']);
+});
+
+test('the private shelf does not reveal a saved award before its season response arrives', async () => {
+  const app = draftWithTrophies(undefined, false, {}, {accountTrophies: async () => [{id: 'winless', source: 'server'}]});
+  app.run('trophies.setAccount("velvet-blitz")');
+  await app.finish();
+  app.click('trophy-open');
+  await new Promise(setImmediate);
+  assert.equal(app.get('results-dialog').open, false);
+  assert.equal(app.get('trophy-account-list').children.length, 0);
+  await app.tick();
+  assert.equal(app.get('trophy-account-list').children.length, 0);
+  app.click('trophy-close');
+  app.click('close-results');
+  app.click('unlock-continue');
+  app.click('trophy-open');
+  await new Promise(setImmediate);
+  assert.equal(app.get('trophy-account-list').children[0].children[0].children[0].textContent, 'The Reverse Sweep');
+});
+
+test('the private shelf stays concealed while the final pick response is held', async () => {
+  let deliver;
+  const held = new Promise(resolve => { deliver = resolve; });
+  const app = draftWithTrophies(undefined, false, {}, {
+    accountTrophies: async () => [{id: 'winless', source: 'server'}],
+    beforePickReply: () => held,
+  });
+  app.run('view.roster = [{slot: "QB", pick: null}]; trophies.setAccount("velvet-blitz")');
+  const finish = app.finish({...completed, results: result});
+  app.click('trophy-open');
+  await new Promise(setImmediate);
+  assert.equal(app.get('trophy-account-list').children.length, 0);
+  deliver();
+  await finish;
+  assert.equal(app.get('trophy-account-list').children.length, 0);
+  app.click('trophy-close');
+  assert.equal(app.get('results-dialog').open, true);
+});
+
+test('a lost final pick reply keeps the account shelf concealed until abandoning the draft', async () => {
+  let lost = true;
+  const app = draftWithTrophies(undefined, false, {}, {
+    accountTrophies: async () => [{id: 'winless', source: 'server'}],
+    beforePickReply: async () => { if (lost) throw new Error('Reply lost after save'); },
+  });
+  app.run('view.roster = [{slot: "QB", pick: null}]; trophies.setAccount("velvet-blitz")');
+  await app.finish({...completed, results: result});
+  app.click('trophy-open');
+  await new Promise(setImmediate);
+  assert.equal(app.get('results-dialog').open, false);
+  assert.equal(app.get('trophy-account-list').children.length, 0);
+  lost = false;
+  await app.finish(completed); // A later reply without results does not disprove the earlier save.
+  assert.equal(app.get('trophy-account-list').children.length, 0);
+  app.click('trophy-close');
+  app.click('unlock-continue');
+  app.run('resetDraft()');
+  app.click('trophy-open');
+  await new Promise(setImmediate);
+  assert.equal(app.get('trophy-account-list').children.length, 1);
+});
+
+test('exhausted result polling reveals roster awards but keeps the account shelf concealed', async () => {
+  const app = draftWithTrophies({ok: false, body: {}}, false, {}, {
+    accountTrophies: async () => [{id: 'winless', source: 'server'}],
+  });
+  app.run('trophies.setAccount("velvet-blitz")');
+  await app.finish();
+  app.click('trophy-open');
+  await new Promise(setImmediate);
+  for (let i = 0; i < 3; i++) await app.tick();
+  assert.equal(app.get('results-dialog').open, false);
+  assert.equal(app.get('trophy-account-list').children.length, 0);
+  app.click('trophy-close');
+  assert.deepEqual(app.unlockNames(), ['Homecoming']);
 });
 
 test('closing Trophy Room mid-poll keeps roster and season unlocks together after results', async () => {

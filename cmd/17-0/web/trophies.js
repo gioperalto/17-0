@@ -62,6 +62,16 @@ function recordTrophies(state, awards, now, origin) {
 const trophyBackupLimit = 16_384;
 const trophyBackupIDs = new Set("perfect sixteen injured homecoming winless elite hospital first pro streak road clean".split(" "));
 
+function trophyAccountImport(state, now) {
+  const earned = Object.create(null);
+  for (const [id, item] of Object.entries(state.earned)) {
+    if (trophyBackupIDs.has(id) && Number.isSafeInteger(item?.until) && item.until > now && item.until <= now + trophyWeek) {
+      earned[id] = {until: item.until};
+    }
+  }
+  return {version: 1, earned};
+}
+
 function restoreTrophyBackup(text, current, now, origin) {
   if (typeof text !== "string" || text.length > trophyBackupLimit) return null;
   let parsed;
@@ -91,6 +101,7 @@ function initTrophies() {
   };
   let memory, expiryTimer, tab = "achievements", pending = [], afterRoom, returnFocus, request;
   let unlockDeferred = false;
+  let accountShelfDeferred = false;
   const concealed = new Map();
   let storageBlocked = false;
   const catalog = new Map();
@@ -213,6 +224,7 @@ function initTrophies() {
     renderRoom(read());
     room.showModal();
     room.scrollTop = 0;
+    void loadAccountTrophies();
   }
   function clearShare() {
     by("trophy-share-status").textContent = "";
@@ -258,6 +270,7 @@ function initTrophies() {
   }
   function renderRoom(state) {
     by("trophy-export").disabled = !Object.keys(state.earned).length;
+    renderAccountTrophies(state);
     state = visible(state);
     const focusedID = room.contains(document.activeElement) ? document.activeElement.id : "";
     const themesShown = tab === "themes";
@@ -305,6 +318,7 @@ function initTrophies() {
   }
   function dismissRoom() {
     room.close();
+    clearAccountTrophies();
     open.focus();
     clearShare();
     const callback = afterRoom;
@@ -338,6 +352,94 @@ function initTrophies() {
 
   const backupInput = by("trophy-import-file");
   const backupStatus = by("trophy-backup-status");
+  const accountSave = by("trophy-save-account"), accountStatus = by("trophy-account-status");
+  let accountHandle = null, accountRequest, accountRead;
+  let accountEntries = null;
+  const accountList = by("trophy-account-list"), accountSummary = by("trophy-account-summary");
+
+  function clearAccountTrophies() {
+    accountRead?.abort();
+    accountRead = null;
+    accountEntries = null;
+    accountList.replaceChildren();
+    accountSummary.textContent = "";
+  }
+
+  function renderAccountTrophies(state) {
+    const section = by("trophy-account");
+    section.hidden = !accountHandle || tab === "themes";
+    // The account write can commit before the draft response arrives and
+    // before the browser knows which award IDs need concealment.
+    if (accountHandle && accountShelfDeferred) {
+      accountList.replaceChildren();
+      accountSummary.textContent = "Account trophies will show after you close your results or start a new draft.";
+      return;
+    }
+    if (!accountHandle || !accountEntries || !catalogReady) return;
+    const rows = accountEntries.flatMap(({id, source}) => {
+      const award = catalog.get(id);
+      if (!award || concealed.has(id) || state.earned[id]?.revealAfter) return [];
+      const row = make("li", "trophy-item is-earned");
+      const copy = make("div", "trophy-copy");
+      copy.append(make("strong", "", award.name), make("small", "", source === "legacy" ? "Legacy · Imported from a browser" : "Earned in game"));
+      row.append(copy);
+      return [row];
+    });
+    accountList.replaceChildren(...rows);
+    accountSummary.textContent = rows.length ? `Saved permanently to @${accountHandle}.` : "No account trophies to show yet.";
+  }
+
+  async function loadAccountTrophies() {
+    clearAccountTrophies();
+    if (!accountHandle || !room.open) return;
+    const controller = new AbortController();
+    const handle = accountHandle;
+    accountRead = controller;
+    accountSummary.textContent = "Loading account trophies…";
+    try {
+      const res = await fetch(`/api/identity/trophies?handle=${encodeURIComponent(handle)}`, {
+        cache: "no-store", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]),
+      });
+      if (!res.ok) throw new Error("Account trophies unavailable");
+      const body = await res.json();
+      if (accountRead !== controller || !room.open) return;
+      accountEntries = body.filter((row) => trophyBackupIDs.has(row?.id) && ["legacy", "server"].includes(row?.source));
+      renderAccountTrophies(read());
+    } catch {
+      if (accountRead === controller) accountSummary.textContent = "Couldn’t load account trophies. Check your sign-in and reopen the Trophy Room.";
+    }
+  }
+  accountSave.addEventListener("click", async () => {
+    if (!accountHandle || accountRequest) return;
+    const payload = trophyAccountImport(visible(read()), Date.now());
+    if (!Object.keys(payload.earned).length) {
+      accountStatus.textContent = "There are no unexpired browser trophies to save.";
+      return;
+    }
+    const controller = new AbortController();
+    accountRequest = controller;
+    accountSave.disabled = true;
+    const handle = accountHandle;
+    try {
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]);
+      const response = await fetch("/api/identity/trophies/import", {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({...payload, handle}), signal,
+      });
+      if (!response.ok) throw new Error("Account import failed");
+      if (accountRequest === controller) {
+        accountStatus.textContent = `Browser trophies saved to @${handle}.`;
+        void loadAccountTrophies();
+      }
+    } catch {
+      if (accountRequest === controller) accountStatus.textContent = "Couldn’t save trophies. Check your account and try again.";
+    } finally {
+      if (accountRequest === controller) {
+        accountRequest = null;
+        accountSave.disabled = false;
+      }
+    }
+  });
   by("trophy-export").addEventListener("click", () => {
     // Export the full save, even when a new award is hidden to avoid a spoiler.
     const {earned, theme} = read();
@@ -396,6 +498,17 @@ function initTrophies() {
   holdRevealLock();
   refresh();
   return {
+    setAccount(handle) {
+      const next = typeof handle === "string" && handle ? handle : null;
+      if (next === accountHandle) return;
+      accountRequest?.abort();
+      accountRequest = null;
+      accountHandle = next;
+      by("trophy-account").hidden = !next || tab === "themes";
+      void loadAccountTrophies();
+      accountSave.disabled = false;
+      accountStatus.textContent = next ? `Save a copy of your unexpired trophies to @${next}.` : "";
+    },
     collect(awards, hideUntilResultsClose = false) {
       if (!awards?.length) return;
       for (const award of awards) if (!catalog.has(award.id)) catalog.set(award.id, award);
@@ -404,6 +517,7 @@ function initTrophies() {
       pending.push(...fresh);
       if (hideUntilResultsClose) {
         unlockDeferred = true;
+        accountShelfDeferred = true;
         // Keep sibling tabs from exposing this result. Page exit or dismissal
         // clears the marker; the deadline also covers a killed browser process.
         const deadline = Date.now() + trophyRevealGrace;
@@ -416,12 +530,19 @@ function initTrophies() {
       save(state);
       refresh(state);
     },
-    deferUnlock() { unlockDeferred = true; },
-    showUnlock() {
+    deferUnlock() {
+      unlockDeferred = true;
+      accountShelfDeferred = true;
+      if (room.open) renderAccountTrophies(read());
+    },
+    showUnlock({keepAccountHidden = false} = {}) {
       unlockDeferred = false;
+      if (!keepAccountHidden) accountShelfDeferred = false;
       if (concealed.size) {
         releaseConcealment();
         refresh();
+      } else if (room.open) {
+        renderAccountTrophies(read());
       }
       showUnlock();
     },

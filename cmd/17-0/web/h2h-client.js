@@ -1,0 +1,30 @@
+"use strict";
+
+function h2hSecondsLeft(deadline, now = Date.now()) {
+  const end = Date.parse(deadline);
+  return Number.isFinite(end) ? Math.max(0, Math.ceil((end - now) / 1000)) : null;
+}
+
+function h2hClient(request) {
+  const queueURL = "/api/h2h/queue";
+  const matchURL = (id) => `/api/h2h/matches/${encodeURIComponent(id)}`;
+  const match = (id) => request(matchURL(id), "GET");
+  async function queue(method, settled) {
+    const state = await request(queueURL, method);
+    if (state.status === "settled" && settled?.status === "settled" && state.match_id === settled.id) return settled;
+    return state.match_id && (state.status === "matched" || state.status === "settled") ? match(state.match_id) : state;
+  }
+  return {
+    join: () => queue("POST"),
+    status: (state, renew = true) => queue(state?.status === "waiting" && renew ? "PUT" : "GET", state),
+    leave: () => queue("DELETE"),
+    match,
+    pick: (state, slot, playerID) => request(`${matchURL(state.id)}/pick`, "POST", {
+      revision: state.draft.revision,
+      slot,
+      ...(playerID ? {player_id: playerID} : {}),
+    }),
+  };
+}
+
+if (typeof module !== "undefined") module.exports = {h2hClient, h2hSecondsLeft};

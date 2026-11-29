@@ -1,0 +1,28 @@
+.h2h-entry { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+#h2h-lobby {
+  box-sizing: border-box;
+  inset: 0;
+  margin: auto;
+  width: min(calc(100% - 1.25rem), 44rem);
+  max-height: calc(100dvh - 1.25rem);
+  padding: clamp(.85rem, 3vw, 1.75rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--control-line);
+  border-radius: .85rem;
+  overflow-wrap: anywhere;
+}
+#h2h-lobby::backdrop { background: rgb(16 36 21 / 68%); }
+#h2h-lobby .title { color: var(--ink); }
+#h2h-lobby .button { min-height: 44px; height: auto; white-space: normal; }
+#h2h-lobby :is(.h2h-nav, nav, form) { display: flex; align-items: end; flex-wrap: wrap; gap: .5rem; margin-block: .75rem; }
+#h2h-lobby :is(input, label) { min-width: 0; max-width: 100%; }
+#h2h-lobby .h2h-nav { border-bottom: 1px solid var(--line); padding-bottom: .75rem; }
+#h2h-lobby .h2h-nav button[aria-pressed="true"] { background: var(--quiet); border-color: var(--control-line); }
+#h2h-lobby :is(section, article, details) { margin-block: .65rem; }
+#h2h-lobby li { padding-block: .2rem; }
+#h2h-lobby :is(section, article, li) > button + button { margin-inline-start: .35rem; }
+#h2h-lobby [role="timer"] { font: 700 1.15rem var(--mono); }
+#trophy-account { margin-top: .75rem; }

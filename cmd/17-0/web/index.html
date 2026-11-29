@@ -29,6 +29,7 @@
   <link rel="stylesheet" href="/assets/trophies.css">
   <script src="/assets/trophies.js" defer></script>
   <script src="/assets/draft.js" defer></script>
+  <!-- online-assets -->
 </head>
 <body>
   <header class="masthead">
@@ -73,6 +74,10 @@
         </div>
       </div>
       <noscript><p class="mt-4">Enable JavaScript to start a draft.</p></noscript>
+      <div class="mode-option h2h-entry" id="h2h-entry" hidden>
+        <button type="button" class="button secondary" id="h2h-open" aria-haspopup="dialog" aria-describedby="h2h-description">Head to Head</button>
+        <p id="h2h-description">Draft in 60 seconds. Play one game and climb the league.</p>
+      </div>
     </section>
     <section id="draft" aria-labelledby="draft-title" hidden>
       <div class="section-heading">
@@ -114,6 +119,8 @@
         <span id="progress" class="eyebrow"></span>
       </div>
       <p id="complete" class="completion mb-4" hidden>Draft complete. All seven roster slots are filled.</p>
+      <p id="roster-trophy-save-status" class="completion mb-4" role="status" hidden></p>
+      <button type="button" class="button secondary mb-4" id="retry-roster-trophies" hidden>Retry trophy save</button>
       <div id="season-progress" class="completion mb-4" hidden>
         <p id="season-message" role="status"></p>
         <p id="season-position" role="status"></p>
@@ -140,6 +147,8 @@
     </div>
     <p id="perfect-season" hidden>Perfect season</p>
     <p id="results-storage-warning" class="trophy-storage-warning" role="status" hidden></p>
+    <p id="account-trophy-save-status" role="status" hidden></p>
+    <button type="button" class="button secondary" id="retry-account-trophies" hidden>Retry trophy save</button>
     <div id="results-confetti" aria-hidden="true"></div>
     <div class="results-actions">
       <button type="button" class="button primary" id="see-results" aria-controls="results-recap">See results</button>
@@ -172,6 +181,18 @@
     </section>
     <!-- tip-jar -->
   </dialog>
+  <dialog id="h2h-lobby" aria-labelledby="h2h-title">
+    <header class="trophy-heading">
+      <div><p class="eyebrow">Online play</p><h2 id="h2h-title" class="title is-4">Head to Head</h2></div>
+      <button class="button secondary" type="button" id="h2h-close" aria-label="Close Head to Head" autofocus>×</button>
+    </header>
+    <div class="h2h-nav" role="group" aria-label="Head-to-head view">
+      <button class="button secondary" type="button" id="h2h-account-tab" aria-pressed="true">Account</button>
+      <button class="button secondary" type="button" id="h2h-match-tab" aria-pressed="false" hidden>Match room</button>
+    </div>
+    <section id="h2h-account-view" aria-label="Player account"></section>
+    <section id="h2h-match-view" aria-label="Match room" hidden></section>
+  </dialog>
   <dialog id="trophy-room" aria-labelledby="trophy-title">
     <div class="trophy-panel">
       <header class="trophy-heading">
@@ -194,7 +215,14 @@
         <input type="file" id="trophy-import-file" accept=".json,application/json" hidden>
       </div>
       <p id="trophy-backup-status" role="status"></p>
-      <p class="trophy-footnote">Each unlock lasts seven days. Backups keep the original expiry and don’t include your roster.</p>
+      <section id="trophy-account" aria-labelledby="trophy-account-title" hidden>
+        <h3 id="trophy-account-title">Saved to your account</h3>
+        <p id="trophy-account-summary" role="status"></p>
+        <ul id="trophy-account-list" class="trophy-list" role="list"></ul>
+        <button class="button secondary" type="button" id="trophy-save-account">Save browser trophies to account</button>
+        <p id="trophy-account-status" role="status"></p>
+      </section>
+      <p class="trophy-footnote">Browser unlocks last seven days. Account trophies don’t expire. Backups keep the original browser expiry and don’t include your roster.</p>
     </div>
   </dialog>
   <dialog id="unlock-dialog" aria-labelledby="unlock-title">

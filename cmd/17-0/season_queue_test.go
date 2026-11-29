@@ -213,6 +213,109 @@ func TestRealRedisAcceptedWorkSurvivesNamespaceLoss(t *testing.T) {
 	t.Fatal("accepted work lost after Redis lost its namespace")
 }
 
+func TestSharedQueueRecoversWithSoloBacklog(t *testing.T) {
+	raw := os.Getenv("SEASON_QUEUE_TEST_REDIS_URL")
+	if raw == "" {
+		t.Skip("set SEASON_QUEUE_TEST_REDIS_URL")
+	}
+	q, err := newResultQueue(raw, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	q.shared = true
+	// Start in fallback while Redis is reachable again. Hold the active solo
+	// job so recovery cannot depend on the worker reaching an idle state.
+	q.store, q.retryAt = nil, time.Now().Add(time.Hour)
+	ctx := context.Background()
+	release := make(chan struct{})
+	defer func() {
+		select {
+		case <-release:
+		default:
+			close(release)
+		}
+	}()
+	started := make(chan struct{})
+	if _, _, handled, _ := q.resolve(ctx, "running", 0, func() *gameResults {
+		close(started)
+		<-release
+		return nil
+	}); !handled {
+		t.Fatal("solo fallback not admitted")
+	}
+	select {
+	case <-started:
+	case <-time.After(time.Second):
+		t.Fatal("solo worker did not start")
+	}
+	order := make(chan string, seasonqueue.Capacity)
+	for i := 0; i < seasonqueue.Capacity-2; i++ {
+		if _, _, handled, _ := q.resolve(ctx, fmt.Sprintf("local-%d", i), 0, func() *gameResults {
+			order <- "fallback"
+			return nil
+		}); !handled {
+			t.Fatal("solo backlog not admitted")
+		}
+	}
+	q.gate <- struct{}{}
+	q.retryAt = time.Time{}
+	q.unlock()
+	status, _, handled, busy := q.resolveJob(ctx, "online", 0, func() *gameResults {
+		order <- "redis"
+		return nil
+	}, true)
+	if !handled || busy || status == nil || status.State != "waiting" {
+		t.Fatal("Redis recovery did not admit online work with solo backlog")
+	}
+	if _, _, handled, busy := q.resolveJob(ctx, "overflow", 0, nil, true); handled || !busy {
+		t.Fatal("Redis recovery bypassed shared capacity")
+	}
+	q.resolve(ctx, "local-0", 0, nil)
+	q.gate <- struct{}{}
+	connected := q.store != nil
+	q.unlock()
+	if !connected {
+		t.Fatal("polling a fallback job disconnected the recovered namespace")
+	}
+	select {
+	case got := <-order:
+		t.Fatalf("%s work bypassed the active solo job", got)
+	default:
+	}
+	close(release)
+	for _, want := range []string{"fallback", "redis"} {
+		select {
+		case got := <-order:
+			if got != want {
+				t.Fatalf("next work = %s, want %s", got, want)
+			}
+		case <-time.After(time.Second):
+			t.Fatalf("%s work did not make progress", want)
+		}
+	}
+}
+
+func TestCanceledQueueRequestDoesNotDisconnectRedis(t *testing.T) {
+	raw := os.Getenv("SEASON_QUEUE_TEST_REDIS_URL")
+	if raw == "" {
+		t.Skip("set SEASON_QUEUE_TEST_REDIS_URL")
+	}
+	q, err := newResultQueue(raw, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	for i := 0; i < 32; i++ {
+		if _, _, handled, _ := q.resolveJob(ctx, "canceled", 0, nil, true); handled {
+			t.Fatal("canceled request was admitted")
+		}
+	}
+	if _, _, handled, busy := q.resolveJob(context.Background(), "live", 0, func() *gameResults { return nil }, true); !handled || busy {
+		t.Fatal("caller cancellation disrupted the next admission")
+	}
+}
+
 func TestSeasonQueuePriorityUsesRawComponents(t *testing.T) {
 	x, y := 85.0, 65.0
 	roster := []gameSlot{{Pick: &gamePick{Player: gamePlayer{Rating: &x}}}, {Pick: &gamePick{Player: gamePlayer{Rating: &y}}}}

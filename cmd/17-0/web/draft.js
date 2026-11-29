@@ -28,6 +28,7 @@ const errors = {
 let view = null;
 let busy = false;
 let resultPoll = null;
+let finalPickReplyUncertain = false;
 let celebratedPerfect = false;
 
 function el(tag, text = "", className = "") {
@@ -257,6 +258,53 @@ confetti.addEventListener("animationend", (event) => {
   if (event.animationName === "confetti-fall" && event.target === confetti.lastElementChild) clearConfetti();
 });
 
+const accountTrophyControls = [
+  [byID("roster-trophy-save-status"), byID("retry-roster-trophies")],
+  [byID("account-trophy-save-status"), byID("retry-account-trophies")],
+];
+
+function showAccountTrophySave(state, message = "") {
+  const text = message || (state === "retry" ? "Trophies couldn’t be saved to your account. Retry while signed in to the account that started this draft." : "");
+  for (const [notice, button] of accountTrophyControls) {
+    if (notice.textContent !== text) notice.textContent = text;
+    notice.hidden = !text;
+    button.hidden = state !== "retry";
+  }
+}
+
+let accountTrophyRetryPending = false;
+async function retryAccountTrophies() {
+  const draft = view;
+  if (!draft?.complete || draft.account_trophy_save !== "retry" || accountTrophyRetryPending) return;
+  accountTrophyRetryPending = true;
+  for (const [, button] of accountTrophyControls) button.disabled = true;
+  showAccountTrophySave("retry", "Saving trophies to your account…");
+  try {
+    const response = await fetch("/api/draft/results", {
+      method: "POST", mode: "same-origin", credentials: "same-origin",
+      headers: {"Content-Type": "application/json"}, body: JSON.stringify({token: draft.token}),
+      signal: AbortSignal.timeout(10000),
+    });
+    const body = await response.json();
+    if (view !== draft) return;
+    if (response.ok && body.account_trophy_save === "saved" && !body.season_queue) {
+      draft.account_trophy_save = "saved";
+      showAccountTrophySave("saved", "Trophies saved to your account.");
+    } else if (body.error === "invalid_token") {
+      draft.account_trophy_save = "expired";
+      showAccountTrophySave("expired", "This draft has expired. You can still save unexpired browser trophies from the Trophy Room.");
+    } else {
+      showAccountTrophySave("retry", body.season_queue ? "Results are being checked again. Retry in a moment." : "Trophies are not saved to your account yet. Check your sign-in and retry.");
+    }
+  } catch {
+    if (view === draft) showAccountTrophySave("retry");
+  } finally {
+    accountTrophyRetryPending = false;
+    for (const [, button] of accountTrophyControls) button.disabled = false;
+  }
+}
+for (const [, button] of accountTrophyControls) button.addEventListener("click", retryAccountTrophies);
+
 function openResults() {
   const results = completedResults(view);
   if (!results || resultsDialog.open) return;
@@ -327,6 +375,7 @@ function render(pickedSlot, started = false) {
   byID("welcome").hidden = setup.hidden;
   board.hidden = view === null;
   viewResults.hidden = !completedResults(view);
+  showAccountTrophySave(view?.account_trophy_save);
   renderFranchiseHistory();
   renderDivision(view?.division);
   byID("injury-key").hidden = view?.mode !== "standard";
@@ -375,7 +424,7 @@ async function pollSeason(queue) {
     if (poll.signal.aborted) return;
     try {
       const response = await fetch("/api/draft/results", {
-        method: "POST", mode: "same-origin", credentials: "omit",
+        method: "POST", mode: "same-origin", credentials: "same-origin",
         headers: {"Content-Type": "application/json"}, body: JSON.stringify({token}),
         signal: AbortSignal.any([poll.signal, AbortSignal.timeout(5000)]),
       });
@@ -384,7 +433,7 @@ async function pollSeason(queue) {
       if (!response.ok) {
         if (body.error === "invalid_token") {
           seasonProgress("This draft is no longer available. Choose New draft to start again.");
-          globalThis.trophies?.showUnlock();
+          globalThis.trophies?.showUnlock({keepAccountHidden: true});
           return;
         }
         throw new Error("Result status unavailable");
@@ -394,6 +443,7 @@ async function pollSeason(queue) {
         showSeasonQueue(body.season_queue);
       } else {
         view = body;
+        showAccountTrophySave(view.account_trophy_save);
         if (view.complete) globalThis.trophies?.collect(view.achievements);
         const results = completedResults(view);
         globalThis.trophies?.collect(results?.achievements, true);
@@ -405,7 +455,7 @@ async function pollSeason(queue) {
           openResults();
         } else {
           seasonProgress("Season results are unavailable. You can retry or start a new draft.", "", true);
-          globalThis.trophies?.showUnlock();
+          globalThis.trophies?.showUnlock({keepAccountHidden: true});
         }
         return;
       }
@@ -417,7 +467,7 @@ async function pollSeason(queue) {
   }
   if (!poll.signal.aborted) {
     seasonProgress("Couldn’t retrieve season results. Retry to check again.", "", true);
-    globalThis.trophies?.showUnlock();
+    globalThis.trophies?.showUnlock({keepAccountHidden: true});
   }
 }
 byID("retry-season").addEventListener("click", () => {
@@ -429,6 +479,8 @@ byID("retry-season").addEventListener("click", () => {
 async function command(action, payload, source, pending, success, nextFocus, keepScroll = false) {
   if (busy) return;
   busy = true;
+  const finishing = action === "pick" && view?.roster?.filter(({pick}) => !pick).length === 1;
+  if (finishing) globalThis.trophies?.deferUnlock();
   const actions = [...(view ? board : setup).querySelectorAll("button:enabled")];
   const focusedBefore = actions.includes(document.activeElement) ? document.activeElement : null;
   for (const control of actions) control.disabled = true;
@@ -438,7 +490,7 @@ async function command(action, payload, source, pending, success, nextFocus, kee
     const response = await fetch(`/api/draft/${action}`, {
       method: "POST",
       mode: "same-origin",
-      credentials: "omit",
+      credentials: "same-origin",
       headers: {"Content-Type": "application/json"},
       body: JSON.stringify(action === "start" ? payload : {...payload, token: view.token}),
       signal: AbortSignal.timeout(10000),
@@ -470,7 +522,7 @@ async function command(action, payload, source, pending, success, nextFocus, kee
       globalThis.trophies?.collect(results?.achievements, true);
       if (view.season_queue) void pollSeason(view.season_queue);
       else if (results) openResults();
-      else globalThis.trophies?.showUnlock();
+      else globalThis.trophies?.showUnlock({keepAccountHidden: finalPickReplyUncertain});
     }
   } catch {
     status.textContent = "";
@@ -478,6 +530,10 @@ async function command(action, payload, source, pending, success, nextFocus, kee
   } finally {
     for (const control of actions) control.disabled = false;
     busy = false;
+    if (finishing && !view?.complete) {
+      finalPickReplyUncertain = true;
+      globalThis.trophies?.showUnlock({keepAccountHidden: true});
+    }
     if (focusedBefore?.isConnected && document.activeElement === document.body) focusedBefore.focus();
   }
 }
@@ -487,6 +543,7 @@ for (const start of starts) {
   start.addEventListener("click", () => command("start", {mode: start === starts[0] ? "standard" : "pro"}, start, "Starting draft…", () => "Draft started.", () => byID("draft-title")));
 }
 function resetDraft() {
+  finalPickReplyUncertain = false;
   resultPoll?.abort();
   resultPoll = null;
   celebratedPerfect = false;
