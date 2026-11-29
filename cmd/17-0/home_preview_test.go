@@ -14,7 +14,9 @@ func TestHeadToHeadBetaNotice(t *testing.T) {
 	w := httptest.NewRecorder()
 	mux.ServeHTTP(w, httptest.NewRequest("GET", "/", nil))
 	for _, want := range []string{
-		`>Head to Head Beta</button>`,
+		`aria-describedby="h2h-beta-chip h2h-description">Head to Head</button>`,
+		`<span id="h2h-beta-chip" class="h2h-beta-chip">Beta</span>`,
+		`id="h2h-title" class="title is-4">Head to Head Beta</h2>`,
 		`aria-describedby="h2h-beta-notice"`,
 		`id="h2h-beta-notice">Accounts, ranked records, and trophies saved to your account may be reset during the beta.`,
 	} {

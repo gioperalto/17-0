@@ -1,4 +1,12 @@
 .h2h-entry { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.h2h-entry-action { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
+.h2h-beta-chip {
+  padding: .2rem .55rem;
+  border-radius: 999px;
+  color: var(--mode-tag-ink);
+  background: var(--signal);
+  font: 700 .75rem/1.25 var(--mono);
+}
 #h2h-lobby {
   box-sizing: border-box;
   inset: 0;
