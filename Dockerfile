@@ -6,7 +6,8 @@ COPY go.mod go.sum ./
 RUN go mod download && go mod verify
 COPY cmd ./cmd
 COPY internal ./internal
-RUN --network=none mkdir -p /out && CGO_ENABLED=0 GOOS="$TARGETOS" GOARCH="$TARGETARCH" GOPROXY=off go build -mod=readonly -trimpath -o /out/17-0 ./cmd/17-0
+# Railway does not support per-instruction network flags. Build from the verified module cache.
+RUN mkdir -p /out && CGO_ENABLED=0 GOOS="$TARGETOS" GOARCH="$TARGETARCH" GOPROXY=off GOTOOLCHAIN=local go build -mod=readonly -trimpath -o /out/17-0 ./cmd/17-0
 COPY release/catalog.json.gz ./
 RUN gzip -dc catalog.json.gz > /out/catalog.json \
     && printf '%s  %s\n' '22f963da8044478d25789a8a389a83788f023130e8302a51d33a0837b1eaa0eb' /out/catalog.json | sha256sum -c -
