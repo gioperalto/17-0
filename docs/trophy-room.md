@@ -4,7 +4,9 @@ The Trophy Room is available from the masthead before or during a draft. It list
 
 ## Progress and sharing
 
-Each award expires seven days after it is first earned in that browser. Repeating the feat during the same seven days does not extend the timer or replay the notification. If the equipped theme expires, the game returns to Classic. Progress does not follow the player to another browser. Storage contains only achievement IDs, expiry times, optional signed public links, and the chosen theme. No draft continuation, roster, or play history is stored there.
+Each award expires seven days after it is first earned in that browser. The game saves season awards as soon as it receives the result, even if the player leaves before closing the results. The unlock animation still waits until results are dismissed. Other open game tabs also keep new awards hidden until dismissal or page exit. Browsers with Web Locks also recover awards if the results tab crashes. Where Web Locks are unavailable, a one-hour fallback clears the temporary concealment without changing award expiry. Repeating the feat during the same seven days does not extend the timer or replay the notification. If the equipped theme expires, the game returns to Classic.
+
+Progress does not sync to other browsers. **Export backup** downloads the current unlocks and selected theme as a JSON file. **Import backup** reads that file on the device, skips expired unlocks, and merges without shortening a newer unlock. Import does not restart the seven-day clock. If browser storage is blocked, the game warns that your progress will last only for this visit. Export a file before leaving to keep a copy. No draft continuation, roster, or play history is stored or included in the file.
 
 A shared link verifies that the game issued the achievement, not who earned it. The link contains no roster, run ID, or user data. Sharing is separate from the seven-day local unlock and does not change the existing dated scorecard format. Opening a public link does not grant the achievement to its recipient.
 

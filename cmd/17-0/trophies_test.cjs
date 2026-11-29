@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const test = require('node:test');
 const src = fs.readFileSync(`${__dirname}/web/trophies.js`, 'utf8');
-const logic = vm.runInNewContext(src + '\n;({ trophyState, recordTrophies, trophyWeek, trophyURL })', { URL });
+const logic = vm.runInNewContext(src + '\n;({ trophyState, recordTrophies, trophyWeek, trophyURL, restoreTrophyBackup })', { URL });
 const now = 1000;
 const origin = 'https://17-0.top';
 
@@ -57,10 +57,10 @@ const result = {wins: 0, losses: 17, recap: 'Recap', achievements: [seasonAward]
 const pair = {season: 2002, name: 'Houston Texans'};
 const completed = {complete: true, token: 'fixture', mode: 'pro', franchise: pair, roster: [], rerolls_used: {}, achievements: [rosterAward]};
 
-function draftWithTrophies(outcome = {ok: true, body: {...completed, results: result}}) {
+function draftWithTrophies(outcome = {ok: true, body: {...completed, results: result}}, blockStorage = false, shared = {}, platform = {}) {
   const nodes = new Map();
   const make = () => ({
-    textContent: '', children: [], listeners: {}, dataset: {}, open: false,
+    textContent: '', children: [], listeners: {}, dataset: {}, open: false, click() {},
     addEventListener(type, callback) { this.listeners[type] = callback; },
     append(...children) { this.children.push(...children); },
     replaceChildren(...children) { this.children = children; },
@@ -78,13 +78,16 @@ function draftWithTrophies(outcome = {ok: true, body: {...completed, results: re
   };
   const document = {getElementById: get, querySelector: () => ({content: origin}), createElement: make, documentElement: make(), body: make()};
   document.activeElement = document.body;
-  let stored, pick;
+  let pick;
+  const events = {};
+  let backup;
   const delays = [];
   const wireResponse = (body, ok = true) => ({ok, json: async () => body});
   const context = vm.createContext({
-    URL, AbortSignal, AbortController, document, addEventListener() {},
+    URL: class extends URL { static createObjectURL(blob) { backup = blob; return "blob:test"; } }, Blob,
+    AbortSignal, AbortController, document, addEventListener(type, fn) { events[type] = fn; }, ...platform,
     clearTimeout() {}, setTimeout(callback, delay) { if (delay < 5000) delays.push(callback); },
-    localStorage: {getItem: () => stored ?? null, setItem: (_, value) => { stored = value; }},
+    localStorage: {getItem: () => shared.stored ?? null, setItem: (_, value) => { if (blockStorage) throw new Error("Test storage blocked"); shared.stored = value; }},
     fetch: async (url) => {
       if (url === '/api/achievements') return wireResponse([rosterAward, seasonAward]);
       if (url === '/api/draft/pick') return wireResponse(pick);
@@ -97,30 +100,31 @@ function draftWithTrophies(outcome = {ok: true, body: {...completed, results: re
   run(fs.readFileSync(`${__dirname}/web/draft.js`, 'utf8'));
   run('view = {token: "fixture"}');
   const click = (id) => get(id).listeners.click();
-  return {get, click, run,
+  return {get, click, run, events, backup: async () => JSON.parse(await backup.text()),
     finish(body = {...completed, season_queue: {state: 'running'}}) {
       pick = body;
       return run('command("pick", {slot: "QB"}, byID("source"), "Pending", () => "Success", () => byID("next"))');
     },
     async tick() { assert.ok(delays.length, 'expected a pending poll'); delays.shift()(); await new Promise(setImmediate); },
-    earned: () => Object.keys(JSON.parse(stored ?? '{}').earned ?? {}),
+    earned: () => Object.keys(JSON.parse(shared.stored ?? '{}').earned ?? {}),
     unlockNames: () => get('unlock-list').children.map((row) => row.children[1].children[0].textContent),
   };
 }
 
-test('a successful poll does not publish a season award while Trophy Room delays results', async () => {
+test('a successful poll saves the award immediately without revealing it in the open Trophy Room', async () => {
   const app = draftWithTrophies();
   await app.finish();
   app.click('trophy-open');
   await app.tick();
   assert.equal(app.get('results-dialog').open, false);
-  assert.deepEqual(app.earned(), ['homecoming']);
+  assert.deepEqual(app.earned(), ['homecoming', 'winless']);
   assert.match(app.get('trophy-list').children[1].className, /is-locked/);
   app.click('theme-tab');
   assert.equal(app.get('theme-list').children.find((tile) => tile.id === 'equip-reverse').disabled, true);
   app.click('trophy-close');
   assert.equal(app.get('results-dialog').open, true);
-  assert.deepEqual(app.earned(), ['homecoming']);
+  assert.deepEqual(app.earned(), ['homecoming', 'winless']);
+  assert.equal(app.get('unlock-dialog').open, false);
   app.click('close-results');
   assert.equal(app.get('results-dialog').open, false);
   assert.equal(app.get('unlock-dialog').open, true);
@@ -139,6 +143,89 @@ test('closing Trophy Room mid-poll keeps roster and season unlocks together afte
   assert.equal(app.get('results-dialog').open, false);
   assert.equal(app.get('unlock-dialog').open, true);
   assert.deepEqual(app.unlockNames(), ['Homecoming', 'The Reverse Sweep']);
+});
+
+test('a synchronous result saves the trophy before dismissal and warns if storage is blocked', async () => {
+  const app = draftWithTrophies();
+  await app.finish({...completed, results: result});
+  assert.deepEqual(app.earned(), ['homecoming', 'winless']);
+  assert.equal(app.get('unlock-dialog').open, false);
+  const blocked = draftWithTrophies(undefined, true);
+  await blocked.finish({...completed, results: result});
+  assert.match(blocked.get('results-storage-warning').textContent, /not saved/);
+  blocked.click('close-results');
+  assert.match(blocked.get('unlock-storage-warning').textContent, /not saved/);
+  assert.deepEqual(blocked.unlockNames(), ['Homecoming', 'The Reverse Sweep']);
+});
+
+test('a backup restores original expiry and theme, without shortening a newer unlock', () => {
+  const backup = JSON.stringify({version: 1, earned: {
+    winless: {until: 2000}, elite: {until: 2400, url: 'https://other.test/achievements/elite'},
+    clean: {until: 999}, unknown: {until: 3500}, pro: {until: now + logic.trophyWeek + 1},
+  }, theme: 'reverse'});
+  const current = logic.trophyState({earned:{elite:{until:3000}}}, now, origin);
+  const result = logic.restoreTrophyBackup(backup, current, now, origin);
+  assert.deepEqual(Object.keys(result.earned), ['elite', 'winless']);
+  assert.equal(result.earned.winless.until, 2000);
+  assert.equal(result.earned.elite.until, 3000);
+  assert.equal(result.earned.elite.url, '');
+  assert.equal(result.theme, 'reverse');
+  assert.equal(logic.trophyState(result, 2000, origin).theme, 'light');
+  for (const invalid of ['{', '{}', '{"version":1,"earned":[]}']) {
+    assert.equal(logic.restoreTrophyBackup(invalid, current, now, origin), null);
+  }
+});
+
+test('a second tab does not reveal pending awards until results close or the first page leaves', async () => {
+  const shared = {};
+  const first = draftWithTrophies(undefined, false, shared);
+  await first.finish({...completed, results: result});
+  const second = draftWithTrophies(undefined, false, shared);
+  second.click('trophy-open');
+  await new Promise(setImmediate);
+  assert.match(second.get('trophy-list').children[1].className, /is-locked/);
+  first.events.pagehide();
+  second.events.storage({key: '17-0:trophy-room:v1'});
+  assert.match(second.get('trophy-list').children[1].className, /is-earned/);
+});
+
+test('a browser lock prevents a spoiler past the fallback deadline and releases after a crash', async () => {
+  const shared = {}, queues = new Map();
+  let clock = Date.now(), crashOwner, id = 0;
+  const locks = {request(name, callback) {
+    const previous = queues.get(name);
+    let finish;
+    const done = new Promise((resolve) => { finish = resolve; });
+    queues.set(name, done);
+    if (name.endsWith("0001") && !previous) crashOwner = finish;
+    return (async () => {
+      await previous;
+      await Promise.race([Promise.resolve(callback()), done]);
+      finish();
+    })();
+  }};
+  const platform = {Date: {now: () => clock}, navigator: {locks}, crypto: {randomUUID: () => `00000000-0000-4000-8000-00000000000${++id}`}};
+  const first = draftWithTrophies(undefined, false, shared, platform);
+  await first.finish({...completed, results: result});
+  clock += 2 * 60 * 60 * 1000;
+  const second = draftWithTrophies(undefined, false, shared, platform);
+  second.click('trophy-open');
+  await new Promise(setImmediate);
+  assert.match(second.get('trophy-list').children[1].className, /is-locked/);
+  // Simulate the lock manager granting the queued request after owner loss.
+  crashOwner();
+  await new Promise(setImmediate);
+  assert.match(second.get('trophy-list').children[1].className, /is-earned/);
+});
+
+test('emergency export contains concealed awards when the write failed', async () => {
+  const app = draftWithTrophies(undefined, true);
+  await app.finish();
+  app.click('trophy-open');
+  await app.tick();
+  assert.match(app.get('trophy-list').children[1].className, /is-locked/);
+  app.click('trophy-export');
+  assert.deepEqual(Object.keys((await app.backup()).earned), ['homecoming', 'winless']);
 });
 
 test('terminal poll errors release roster awards when there are no results', async () => {

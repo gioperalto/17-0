@@ -2,6 +2,9 @@
 
 const trophyKey = "17-0:trophy-room:v1";
 const trophyWeek = 7 * 24 * 60 * 60 * 1000;
+const trophyRevealGrace = 60 * 60 * 1000;
+const trophyLockPrefix = "17-0:trophy-reveal:";
+const trophyOwnerPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const trophyThemes = [
   {id: "light", name: "Classic", line: "The original green and white field."},
   {id: "dynasty", name: "Gold Standard", line: "Midnight and champagne under the stadium lights.", award: "perfect"},
@@ -30,6 +33,11 @@ function trophyState(raw, now, origin) {
   for (const [id, item] of Object.entries(raw?.earned ?? {}).slice(0, 32)) {
     if (validTrophyID(id) && Number.isSafeInteger(item?.until) && item.until > now && item.until <= now + trophyWeek) {
       earned[id] = {until: item.until, url: trophyURL(item.url, origin, id)};
+      const owner = typeof item.revealOwner === "string" && trophyOwnerPattern.test(item.revealOwner) ? item.revealOwner : "";
+      if (Number.isSafeInteger(item.revealAfter) && item.revealAfter <= item.until && (owner || item.revealAfter > now)) {
+        earned[id].revealAfter = item.revealAfter;
+        if (owner) earned[id].revealOwner = owner;
+      }
     }
   }
   const theme = trophyThemes.find((choice) => choice.id === raw?.theme && (!choice.award || earned[choice.award]));
@@ -51,6 +59,26 @@ function recordTrophies(state, awards, now, origin) {
   return fresh;
 }
 
+const trophyBackupLimit = 16_384;
+const trophyBackupIDs = new Set("perfect sixteen injured homecoming winless elite hospital first pro streak road clean".split(" "));
+
+function restoreTrophyBackup(text, current, now, origin) {
+  if (typeof text !== "string" || text.length > trophyBackupLimit) return null;
+  let parsed;
+  try { parsed = JSON.parse(text); } catch { return null; }
+  if (parsed?.version !== 1 || !parsed.earned || typeof parsed.earned !== "object" || Array.isArray(parsed.earned)) return null;
+  const source = Object.fromEntries(Object.entries(parsed.earned).filter(([id]) => trophyBackupIDs.has(id))
+    .map(([id, item]) => [id, {until: item?.until, url: item?.url}]));
+  const imported = trophyState({earned: source, theme: parsed.theme}, now, origin);
+  const earned = Object.assign(Object.create(null), current.earned);
+  for (const [id, entry] of Object.entries(imported.earned)) {
+    const existing = earned[id];
+    if (!existing || entry.until > existing.until) earned[id] = {...existing, ...entry, url: entry.url || existing?.url || ""};
+    else if (!existing.url && entry.url) earned[id] = {...existing, url: entry.url};
+  }
+  return {earned, theme: Object.keys(imported.earned).length ? imported.theme : current.theme};
+}
+
 function initTrophies() {
   const by = (id) => document.getElementById(id);
   const room = by("trophy-room"), unlock = by("unlock-dialog"), open = by("trophy-open");
@@ -63,9 +91,48 @@ function initTrophies() {
   };
   let memory, expiryTimer, tab = "achievements", pending = [], afterRoom, returnFocus, request;
   let unlockDeferred = false;
+  const concealed = new Map();
   let storageBlocked = false;
   const catalog = new Map();
   let catalogReady = false;
+  const locks = globalThis.navigator?.locks;
+  const watched = new Set();
+  let revealOwner, releaseOwner, requestedOwner;
+
+  function holdRevealLock() {
+    if (!locks || requestedOwner) return;
+    const owner = globalThis.crypto?.randomUUID?.();
+    if (!owner) return;
+    requestedOwner = owner;
+    void locks.request(trophyLockPrefix + owner, () => {
+      if (requestedOwner !== owner) return;
+      return new Promise((resolve) => {
+        revealOwner = owner;
+        releaseOwner = resolve;
+      });
+    }).catch(() => {});
+  }
+  function watchOrphanedReveals(state) {
+    for (const {revealOwner: owner} of Object.values(state.earned)) {
+      if (!owner || owner === revealOwner || watched.has(owner)) continue;
+      watched.add(owner);
+      // A queued request is granted only once the original page releases the lock or dies.
+      const clear = (hasLock) => {
+        if (storageBlocked) return;
+        const latest = read();
+        let changed = false;
+        for (const entry of Object.values(latest.earned)) {
+          if (entry.revealOwner !== owner) continue;
+          delete entry.revealOwner;
+          if (hasLock || entry.revealAfter <= Date.now()) delete entry.revealAfter;
+          changed = true;
+        }
+        if (changed) { save(latest); refresh(latest); }
+      };
+      if (locks) void locks.request(trophyLockPrefix + owner, () => clear(true)).catch(() => clear(false)).finally(() => watched.delete(owner));
+      else void Promise.resolve().then(() => clear(false)).finally(() => watched.delete(owner));
+    }
+  }
 
   function read() {
     if (!storageBlocked) {
@@ -73,7 +140,7 @@ function initTrophies() {
       try { stored = localStorage.getItem(trophyKey); }
       catch { storageBlocked = true; }
       if (!storageBlocked) {
-        try { return trophyState(JSON.parse(stored), Date.now(), origin); }
+        try { return memory = trophyState(JSON.parse(stored), Date.now(), origin); }
         catch { return trophyState(null, Date.now(), origin); }
       }
     }
@@ -85,11 +152,44 @@ function initTrophies() {
       try { localStorage.setItem(trophyKey, JSON.stringify(state)); } catch { storageBlocked = true; }
     }
   }
+  function visible(state) {
+    const earned = Object.create(null);
+    for (const [id, entry] of Object.entries(state.earned)) {
+      if (!concealed.has(id) && !entry.revealAfter) earned[id] = entry;
+    }
+    const hiddenTheme = trophyThemes.some(({id, award}) => id === state.theme && award && !earned[award]);
+    return {earned, theme: hiddenTheme ? "light" : state.theme};
+  }
+  function releaseConcealment() {
+    if (!concealed.size) return;
+    const state = read();
+    let changed = false;
+    for (const [id, deadline] of concealed) {
+      if (state.earned[id]?.revealAfter === deadline) {
+        delete state.earned[id].revealAfter;
+        delete state.earned[id].revealOwner;
+        changed = true;
+      }
+    }
+    concealed.clear();
+    if (changed) save(state);
+  }
+  function renderStorageWarning() {
+    const message = "Trophy Room progress is not saved in this browser. Export a backup before leaving.";
+    for (const id of ["results-storage-warning", "unlock-storage-warning", "trophy-storage-warning"]) {
+      const notice = by(id);
+      notice.hidden = !storageBlocked;
+      notice.textContent = storageBlocked ? message : "";
+    }
+  }
   function refresh(state = read()) {
-    document.documentElement.dataset.theme = state.theme;
-    by("game-wordmark").textContent = state.theme === "reverse" ? "0–17" : "17–0";
+    watchOrphanedReveals(state);
+    renderStorageWarning();
+    const {theme} = visible(state);
+    document.documentElement.dataset.theme = theme;
+    by("game-wordmark").textContent = theme === "reverse" ? "0–17" : "17–0";
     clearTimeout(expiryTimer);
-    const next = Math.min(...Object.values(state.earned).map(({until}) => until));
+    const next = Math.min(...Object.values(state.earned).map(({until, revealAfter, revealOwner: owner}) => owner ? until : revealAfter ?? until));
     if (Number.isFinite(next)) expiryTimer = setTimeout(() => { save(read()); refresh(); }, Math.max(1, next - Date.now()));
     if (room.open) renderRoom(state);
   }
@@ -120,7 +220,7 @@ function initTrophies() {
     by("trophy-url").value = "";
   }
   async function copyAward(id) {
-    const url = read().earned[id]?.url;
+    const url = visible(read()).earned[id]?.url;
     if (!url) return;
     clearShare();
     const stillOpen = () => room.open && tab === "achievements" && read().earned[id]?.url === url;
@@ -157,6 +257,8 @@ function initTrophies() {
     return row;
   }
   function renderRoom(state) {
+    by("trophy-export").disabled = !Object.keys(state.earned).length;
+    state = visible(state);
     const focusedID = room.contains(document.activeElement) ? document.activeElement.id : "";
     const themesShown = tab === "themes";
     by("trophy-tab").setAttribute("aria-pressed", String(!themesShown));
@@ -234,6 +336,46 @@ function initTrophies() {
     if (returnFocus?.isConnected && returnFocus !== document.body) returnFocus.focus(); else open.focus();
   }
 
+  const backupInput = by("trophy-import-file");
+  const backupStatus = by("trophy-backup-status");
+  by("trophy-export").addEventListener("click", () => {
+    // Export the full save, even when a new award is hidden to avoid a spoiler.
+    const {earned, theme} = read();
+    if (!Object.keys(earned).length) return;
+    const awards = Object.fromEntries(Object.entries(earned).map(([id, {until, url}]) => [id, {until, url}]));
+    const blob = new Blob([JSON.stringify({version: 1, earned: awards, theme})], {type: "application/json"});
+    const url = URL.createObjectURL(blob);
+    const link = make("a", "");
+    link.href = url;
+    link.download = "17-0-trophy-room.json";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    backupStatus.textContent = "Backup download started.";
+  });
+  by("trophy-import").addEventListener("click", () => backupInput.click());
+  backupInput.addEventListener("change", async () => {
+    const file = backupInput.files?.[0];
+    backupInput.value = "";
+    if (!file) return;
+    try {
+      if (file.size > trophyBackupLimit) throw new Error("Oversized file");
+      const text = await file.text();
+      const now = Date.now();
+      const imported = restoreTrophyBackup(text, trophyState(null, now, origin), now, origin);
+      if (!imported) throw new Error("Invalid backup");
+      if (!Object.keys(imported.earned).length) {
+        backupStatus.textContent = "This backup has no unexpired unlocks.";
+        return;
+      }
+      const state = restoreTrophyBackup(text, read(), now, origin);
+      save(state);
+      refresh(state);
+      backupStatus.textContent = storageBlocked ? "Backup opened for this visit only." : "Backup restored. Original expiry dates are unchanged.";
+    } catch {
+      backupStatus.textContent = "Couldn’t open this Trophy Room backup.";
+    }
+  });
+
   open.hidden = false;
   open.addEventListener("click", () => showRoom());
   by("trophy-close").addEventListener("click", dismissRoom);
@@ -245,20 +387,42 @@ function initTrophies() {
   by("unlock-room").addEventListener("click", () => { dismissUnlock(); showRoom(); });
   unlock.addEventListener("cancel", (event) => { event.preventDefault(); dismissUnlock(); });
   addEventListener("storage", (event) => { if (event.key === trophyKey || event.key === null) refresh(); });
-  addEventListener("pageshow", () => refresh());
+  addEventListener("pageshow", () => { holdRevealLock(); refresh(); });
+  addEventListener("pagehide", () => {
+    releaseConcealment();
+    releaseOwner?.();
+    revealOwner = releaseOwner = requestedOwner = undefined;
+  });
+  holdRevealLock();
   refresh();
   return {
-    collect(awards) {
+    collect(awards, hideUntilResultsClose = false) {
       if (!awards?.length) return;
       for (const award of awards) if (!catalog.has(award.id)) catalog.set(award.id, award);
       const state = read();
-      pending.push(...recordTrophies(state, awards, Date.now(), origin));
+      const fresh = recordTrophies(state, awards, Date.now(), origin);
+      pending.push(...fresh);
+      if (hideUntilResultsClose) {
+        unlockDeferred = true;
+        // Keep sibling tabs from exposing this result. Page exit or dismissal
+        // clears the marker; the deadline also covers a killed browser process.
+        const deadline = Date.now() + trophyRevealGrace;
+        for (const {id} of fresh) {
+          state.earned[id].revealAfter = deadline;
+          if (revealOwner) state.earned[id].revealOwner = revealOwner;
+          concealed.set(id, deadline);
+        }
+      }
       save(state);
       refresh(state);
     },
     deferUnlock() { unlockDeferred = true; },
     showUnlock() {
       unlockDeferred = false;
+      if (concealed.size) {
+        releaseConcealment();
+        refresh();
+      }
       showUnlock();
     },
     whenRoomCloses(callback) {

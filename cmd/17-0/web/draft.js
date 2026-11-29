@@ -28,7 +28,6 @@ const errors = {
 let view = null;
 let busy = false;
 let resultPoll = null;
-let pendingSeasonAwards;
 let celebratedPerfect = false;
 
 function el(tag, text = "", className = "") {
@@ -228,11 +227,6 @@ function completedResults(draft) {
     wins + losses === 17 && typeof recap === "string" && recap.trim() ? results : null;
 }
 
-function collectSeasonAwards() {
-  globalThis.trophies?.collect(pendingSeasonAwards);
-  pendingSeasonAwards = undefined;
-}
-
 function clearResultsRecap() {
   resultsRecap.hidden = true;
   for (const id of ["results-recap-text", "results-roster", "results-timeline"]) byID(id).replaceChildren();
@@ -402,7 +396,7 @@ async function pollSeason(queue) {
         view = body;
         if (view.complete) globalThis.trophies?.collect(view.achievements);
         const results = completedResults(view);
-        pendingSeasonAwards = results?.achievements;
+        globalThis.trophies?.collect(results?.achievements, true);
         viewResults.hidden = !results;
         if (!viewResults.hidden) {
           const wasRetry = document.activeElement === byID("retry-season");
@@ -473,7 +467,7 @@ async function command(action, payload, source, pending, success, nextFocus, kee
     if (action === "pick" && view.complete) {
       globalThis.trophies?.collect(view.achievements);
       const results = completedResults(view);
-      pendingSeasonAwards = results?.achievements;
+      globalThis.trophies?.collect(results?.achievements, true);
       if (view.season_queue) void pollSeason(view.season_queue);
       else if (results) openResults();
       else globalThis.trophies?.showUnlock();
@@ -495,7 +489,6 @@ for (const start of starts) {
 function resetDraft() {
   resultPoll?.abort();
   resultPoll = null;
-  collectSeasonAwards();
   celebratedPerfect = false;
   clearConfetti();
   byID("perfect-season").hidden = true;
@@ -525,7 +518,6 @@ newDraft.addEventListener("click", () => {
 viewResults.addEventListener("click", openResults);
 function dismissResults() {
   resultsDialog.close();
-  collectSeasonAwards();
   clearConfetti();
   clearResultsRecap();
   clearShare();

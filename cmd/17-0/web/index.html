@@ -139,6 +139,7 @@
       <span id="results-difficulty" class="difficulty-badge"></span>
     </div>
     <p id="perfect-season" hidden>Perfect season</p>
+    <p id="results-storage-warning" class="trophy-storage-warning" role="status" hidden></p>
     <div id="results-confetti" aria-hidden="true"></div>
     <div class="results-actions">
       <button type="button" class="button primary" id="see-results" aria-controls="results-recap">See results</button>
@@ -186,7 +187,14 @@
       <div id="theme-list" class="theme-list" hidden></div>
       <p id="trophy-share-status" role="status"></p>
       <label id="trophy-manual" hidden>Achievement link <input id="trophy-url" type="url" readonly></label>
-      <p class="trophy-footnote">Each unlock lasts seven days in this browser. Shared links don’t include your roster.</p>
+      <p id="trophy-storage-warning" class="trophy-storage-warning" role="status" hidden></p>
+      <div class="trophy-backup" role="group" aria-label="Trophy Room backup">
+        <button class="button secondary" type="button" id="trophy-export">Export backup</button>
+        <button class="button secondary" type="button" id="trophy-import">Import backup</button>
+        <input type="file" id="trophy-import-file" accept=".json,application/json" hidden>
+      </div>
+      <p id="trophy-backup-status" role="status"></p>
+      <p class="trophy-footnote">Each unlock lasts seven days. Backups keep the original expiry and don’t include your roster.</p>
     </div>
   </dialog>
   <dialog id="unlock-dialog" aria-labelledby="unlock-title">
@@ -194,6 +202,7 @@
       <p class="eyebrow">Trophy Room / New hardware</p>
       <h2 id="unlock-title">Unlocked</h2>
       <ul id="unlock-list" class="unlock-list" role="list"></ul>
+      <p id="unlock-storage-warning" class="trophy-storage-warning" role="status" hidden></p>
       <div class="unlock-actions">
         <button class="button primary" id="unlock-continue" type="button" autofocus>Continue</button>
         <button class="button secondary" id="unlock-room" type="button">Trophy Room</button>
