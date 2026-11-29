@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"slices"
 	"time"
 
@@ -17,11 +18,12 @@ import (
 )
 
 type h2hAPI struct {
-	accounts       *accountHTTP
-	store          *headtohead.Store
-	catalog        *catalog.Index
-	ingress        *resultQueue
-	requireIngress bool
+	accounts        *accountHTTP
+	store           *headtohead.Store
+	catalog         *catalog.Index
+	ingress         *resultQueue
+	requireIngress  bool
+	presenceContext context.Context
 }
 
 func newH2H(ctx context.Context, accounts *accountHTTP, index *catalog.Index) (*h2hAPI, error) {
@@ -68,22 +70,24 @@ func (api *h2hAPI) createUnrankedMatch(ctx context.Context, tx *sql.Tx, a, b str
 }
 
 type h2hDraftView struct {
-	Franchise gamePair                `json:"franchise"`
-	Draw      *gamePair               `json:"draw"`
-	Roster    []gameSlot              `json:"roster"`
-	Choices   map[string][]gamePlayer `json:"choices"`
-	Revision  int                     `json:"revision"`
+	Franchise     gamePair                `json:"franchise"`
+	Draw          *gamePair               `json:"draw"`
+	Roster        []gameSlot              `json:"roster"`
+	Choices       map[string][]gamePlayer `json:"choices"`
+	EligibleSlots *[]string               `json:"eligible_slots,omitempty"`
+	Revision      int                     `json:"revision"`
 }
 
 type h2hMatchView struct {
-	ID            string         `json:"id"`
-	Status        string         `json:"status"`
-	Ranked        bool           `json:"ranked"`
-	Deadline      time.Time      `json:"deadline"`
-	Opponent      string         `json:"opponent"`
-	OpponentReady bool           `json:"opponent_ready"`
-	Draft         h2hDraftView   `json:"draft"`
-	Result        *h2hResultView `json:"result,omitempty"`
+	ID            string          `json:"id"`
+	Status        string          `json:"status"`
+	Ranked        bool            `json:"ranked"`
+	Mode          headtohead.Mode `json:"mode"`
+	Deadline      time.Time       `json:"deadline"`
+	Opponent      string          `json:"opponent"`
+	OpponentReady bool            `json:"opponent_ready"`
+	Draft         h2hDraftView    `json:"draft"`
+	Result        *h2hResultView  `json:"result,omitempty"`
 }
 
 type h2hResultView struct {
@@ -92,6 +96,8 @@ type h2hResultView struct {
 	OpponentRoster []gameSlot `json:"opponent_roster"`
 	ScoreBefore    *int       `json:"score_before,omitempty"`
 	ScoreAfter     *int       `json:"score_after,omitempty"`
+	LeagueBefore   string     `json:"league_before,omitempty"`
+	LeagueAfter    string     `json:"league_after,omitempty"`
 }
 
 func (api *h2hAPI) roster(d draft.State) []gameSlot {
@@ -113,6 +119,10 @@ func (api *h2hAPI) roster(d draft.State) []gameSlot {
 
 func (api *h2hAPI) view(v headtohead.View) h2hMatchView {
 	d := h2hDraftView{Franchise: pair(v.Draft.Franchise), Roster: api.roster(v.Draft), Choices: map[string][]gamePlayer{}, Revision: v.Revision}
+	if v.Mode == headtohead.Pro {
+		slots := []string{}
+		d.EligibleSlots = &slots
+	}
 	if !v.Draft.Complete() {
 		draw := pair(v.Draft.Draw)
 		d.Draw = &draw
@@ -125,19 +135,28 @@ func (api *h2hAPI) view(v headtohead.View) h2hMatchView {
 				if c.ID == "" || slices.ContainsFunc(v.Draft.Roster[:], func(p draft.Selection) bool { return p.ID == c.ID }) {
 					continue
 				}
+				if d.EligibleSlots != nil {
+					*d.EligibleSlots = append(*d.EligibleSlots, name)
+					break
+				}
 				d.Choices[name] = append(d.Choices[name], player(c, role, false))
 			}
 		}
 	}
-	out := h2hMatchView{ID: v.ID, Status: "drafting", Ranked: v.Ranked, Deadline: v.Deadline, Opponent: v.Opponent, OpponentReady: v.OpponentReady, Draft: d}
+	out := h2hMatchView{ID: v.ID, Status: "drafting", Ranked: v.Ranked, Mode: v.Mode, Deadline: v.Deadline, Opponent: v.Opponent, OpponentReady: v.OpponentReady, Draft: d}
 	if v.Result != nil {
 		out.Status = "settled"
-		out.Result = &h2hResultView{v.Result.Winner, v.Result.WinProbability, api.roster(v.Result.OpponentDraft), v.Result.ScoreBefore, v.Result.ScoreAfter}
+		out.Result = &h2hResultView{Winner: v.Result.Winner, WinProbability: v.Result.WinProbability, OpponentRoster: api.roster(v.Result.OpponentDraft), ScoreBefore: v.Result.ScoreBefore, ScoreAfter: v.Result.ScoreAfter}
+		if out.Result.ScoreBefore != nil && out.Result.ScoreAfter != nil {
+			out.Result.LeagueBefore = headtohead.LeagueName(*out.Result.ScoreBefore)
+			out.Result.LeagueAfter = headtohead.LeagueName(*out.Result.ScoreAfter)
+		}
 	}
 	return out
 }
 
 func registerH2H(mux *http.ServeMux, api *h2hAPI) {
+	mux.HandleFunc("GET /api/h2h/leaderboard", api.leaderboard)
 	wrap := func(action func(http.ResponseWriter, *http.Request, string)) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
 			if r.Method != http.MethodGet && r.Method != http.MethodHead && !sameGameOrigin(r) {
@@ -165,22 +184,34 @@ func registerH2H(mux *http.ServeMux, api *h2hAPI) {
 }
 
 func (api *h2hAPI) queue(w http.ResponseWriter, r *http.Request, id string) {
+	query, err := url.ParseQuery(r.URL.RawQuery)
+	mode := headtohead.Standard
+	if modes, present := query["mode"]; present {
+		if len(modes) != 1 {
+			gameError(w, 400, "invalid_mode")
+			return
+		}
+		mode = headtohead.Mode(modes[0])
+	}
+	if err != nil || !mode.Valid() {
+		gameError(w, 400, "invalid_mode")
+		return
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
 	var status headtohead.QueueStatus
-	var err error
 	switch r.Method {
 	case http.MethodPost:
-		if !api.admitMatchmaking(ctx, func() { status, err = api.store.Join(ctx, id) }) {
+		if !api.admitMatchmaking(ctx, func() { status, err = api.store.Join(ctx, id, mode) }) {
 			matchmakingBusy(w)
 			return
 		}
 	case http.MethodPut:
-		status, err = api.store.Renew(ctx, id)
+		status, err = api.store.Renew(ctx, id, mode)
 	case http.MethodDelete:
-		status, err = api.store.Cancel(ctx, id)
+		status, err = api.store.Cancel(ctx, id, mode)
 	default:
-		status, err = api.store.Queue(ctx, id)
+		status, err = api.store.Queue(ctx, id, mode)
 	}
 	if err != nil {
 		writeH2HError(w, err)

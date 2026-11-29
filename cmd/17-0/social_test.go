@@ -6,7 +6,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"strings"
 	"testing"
+	"time"
 )
 
 func TestSocialDisabled(t *testing.T) {
@@ -89,20 +91,41 @@ func TestPostgresSocialContactsArePrivate(t *testing.T) {
 
 func TestPostgresSocialPublicProfileProjection(t *testing.T) {
 	a, mux := socialTestOpen(t, nil)
-	handle, _ := socialTestPlayer(t, mux)
+	handle, cookie := socialTestPlayer(t, mux)
+	backup := map[string]any{"version": 1, "handle": handle, "earned": map[string]any{
+		"sixteen": map[string]any{"until": time.Now().Add(time.Hour).UnixMilli(), "url": "https://game.example/local-only"},
+		"first":   map[string]any{"until": time.Now().Add(-time.Hour).UnixMilli()},
+	}}
+	if w := accountRequest(mux, "POST", "/api/identity/trophies/import", backup, cookie); w.Code != 200 {
+		t.Fatalf("save browser badge: %d", w.Code)
+	}
+	profileURL := "/api/h2h/profiles/" + handle
+	before := accountRequest(mux, "GET", profileURL, nil, nil)
+	if before.Code != 200 || strings.Contains(before.Body.String(), "sixteen") {
+		t.Fatalf("private import appeared publicly: %d %s", before.Code, before.Body)
+	}
+	backup["publish"] = true
+	if w := accountRequest(mux, "POST", "/api/identity/trophies/import", backup, cookie); w.Code != 200 {
+		t.Fatalf("publish browser badge: %d", w.Code)
+	}
 	if _, err := a.db.Exec(`UPDATE players SET score=1399, wins=2, losses=1 WHERE handle=$1`, handle); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := a.db.Exec(`INSERT INTO player_trophies(player_id, achievement_id, verified_at)
 		SELECT id, 'perfect', now() FROM players WHERE handle=$1
-		UNION ALL SELECT id, 'sixteen', NULL FROM players WHERE handle=$1
 		UNION ALL SELECT id, 'not-a-public-award', now() FROM players WHERE handle=$1`, handle); err != nil {
 		t.Fatal(err)
 	}
 	w := accountRequest(mux, "GET", "/api/h2h/profiles/"+handle, nil, nil)
 	var p map[string]any
-	want := map[string]any{"handle": handle, "score": float64(1399), "tier": float64(4), "wins": float64(2), "losses": float64(1), "achievements": []any{"perfect"}}
-	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &p) != nil || !reflect.DeepEqual(p, want) {
+	want := map[string]any{"handle": handle, "score": float64(1399), "tier": float64(4), "rank": float64(1), "league": "All-Pro League", "wins": float64(2), "losses": float64(1), "achievements": []any{"perfect"}, "badges": []any{map[string]any{"id": "perfect", "name": "The Perfect Script", "source": "server"}, map[string]any{"id": "sixteen", "name": "One More Sunday", "source": "legacy"}}}
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &p) != nil {
+		t.Fatalf("public projection: %d %s", w.Code, w.Body)
+	}
+	if _, ok := p["pro"]; ok {
+		want["pro"] = map[string]any{"league": "Pro League", "score": float64(1000), "wins": float64(0), "losses": float64(0), "rank": float64(1)}
+	}
+	if !reflect.DeepEqual(p, want) {
 		t.Fatalf("public projection: %d %s", w.Code, w.Body)
 	}
 	if w := accountRequest(mux, "GET", "/api/h2h/profiles/no-such-profile", nil, nil); w.Code != 404 {

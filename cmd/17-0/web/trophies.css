@@ -97,7 +97,33 @@ html[data-theme="triage"] {
     linear-gradient(rgb(159 223 235 / 9%) 1px, transparent 1px);
 }
 
-:where(html:is([data-theme="dynasty"], [data-theme="reverse"], [data-theme="emerald"], [data-theme="triage"])) {
+html[data-theme="legendary"] {
+  color-scheme: dark;
+  --paper: #1a1029;
+  --card: #28183b;
+  --ink: #fff3de;
+  --muted: #ded0e8;
+  --line: #6a507d;
+  --control-line: #aa8ebd;
+  --accent: #ffca65;
+  --accent-hover: #ffe0a0;
+  --on-accent: #2a173d;
+  --turf: #35204f;
+  --end-zone: #221135;
+  --signal: #ffde95;
+  --mode-tag-ink: var(--on-accent);
+  --quiet: #332348;
+  --stamp: #503459;
+  --mode-surface: #301e46;
+  --field: #775884;
+  --theme-backdrop: rgb(17 8 28 / 82%);
+  --masthead-detail: radial-gradient(ellipse at 50% 0%, rgb(255 202 101 / 24%), transparent 60%),
+    repeating-linear-gradient(135deg, transparent 0 2rem, rgb(255 202 101 / 8%) 2rem calc(2rem + 1px), transparent calc(2rem + 1px) 4rem);
+}
+
+html[data-theme="legendary"] .completion { color: var(--on-accent); }
+
+:where(html:is([data-theme="dynasty"], [data-theme="reverse"], [data-theme="emerald"], [data-theme="triage"], [data-theme="legendary"])) {
   /* Apply the palette to app surfaces; semantic grades and injury bands keep their own colors. */
   & .masthead { background-color: var(--turf); background-image: var(--masthead-detail); }
   & .mode-option { background: var(--mode-surface); }
@@ -204,6 +230,24 @@ html[data-theme="triage"] .masthead::before {
 }
 .trophy-heading { justify-content: space-between; }
 .trophy-heading .button { min-width: 44px; }
+.player-profile {
+  padding: clamp(.75rem, 3vw, 1.25rem);
+  margin-block: 1rem;
+  border: 1px solid var(--control-line);
+  border-radius: .45rem;
+  background: var(--quiet);
+}
+.profile-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .65rem 1rem; }
+.profile-header .eyebrow { color: var(--accent); }
+#profile-handle { font: 800 clamp(1.1rem, 4.5vw, 1.75rem)/1.2 var(--mono); margin: .25rem 0; }
+.profile-header .button { min-height: 44px; }
+.player-profile section { margin-block-start: .85rem; }
+.player-profile section h4 { font-weight: 800; }
+.profile-stats { display: flex; flex-wrap: wrap; gap: .65rem 1.25rem; border-top: 1px solid var(--line); margin-block-start: .8rem; padding-top: .75rem; }
+.profile-stats dt { font-size: .8rem; }
+.profile-stats dd { margin: .2rem 0 0; font: 750 1.05rem var(--mono); }
+.player-profile :is([role="status"], label) { margin-top: .65rem; }
+#profile-share-url { display: block; width: 100%; }
 .trophy-switch { margin-block: 1rem; padding-block-end: .75rem; border-block-end: 1px solid var(--line); }
 .trophy-switch .button[aria-pressed="true"], .theme-choice[aria-pressed="true"]:not(:disabled) {
   border-color: var(--accent);
@@ -215,6 +259,9 @@ html[data-theme="triage"] .masthead::before {
 .trophy-list, .theme-list, .unlock-list { display: grid; gap: .65rem; list-style: none; }
 #trophy-progress { margin-block: .75rem; color: var(--muted); }
 .trophy-footnote { margin-block-start: 1rem; color: var(--muted); font-size: .85rem; }
+#ranked-badge-shelf { margin-block-start: 1.5rem; padding-block-start: 1rem; border-block-start: 1px solid var(--line); }
+#ranked-badge-title { font: 800 1.2rem/1.25 var(--mono); }
+#ranked-badge-rules, #ranked-badge-progress { margin-block: .5rem .75rem; color: var(--muted); }
 #trophy-share-status:not(:empty), #trophy-manual { display: block; margin-block-start: .75rem; }
 #trophy-url { display: block; width: 100%; padding: .4rem; border: 1px solid var(--control-line); background: var(--card); color: var(--ink); }
 .trophy-item {
@@ -279,6 +326,7 @@ html[data-theme="triage"] .masthead::before {
 .theme-choice[data-preview="reverse"] { --swatch-1: #1b151b; --swatch-2: #492338; --swatch-3: #ffadd1; }
 .theme-choice[data-preview="emerald"] { --swatch-1: #0c211b; --swatch-2: #164436; --swatch-3: #8be7bb; }
 .theme-choice[data-preview="triage"] { --swatch-1: #edf7fc; --swatch-2: #173751; --swatch-3: #00645f; }
+.theme-choice[data-preview="legendary"] { --swatch-1: #1a1029; --swatch-2: #35204f; --swatch-3: #ffca65; }
 
 @media (min-width: 32rem) {
   .trophy-item:has(> .trophy-share) { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }

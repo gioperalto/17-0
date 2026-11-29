@@ -1,9 +1,14 @@
-# Head-to-head HTTP API
+# Head-to-head API
 
-H2H uses the app's account session cookie and Postgres. JSON is private/no-store. Mutations use the same-origin check used by solo draft routes. The API is unavailable unless H2H initialization succeeds; solo play does not depend on it.
+## Online presence
+
+`GET /api/h2h/presence?mode=standard` (or `?mode=pro`) upgrades to a WebSocket for signed-in, same-origin clients while online play is enabled. The server sends `{"online": N}` when the connection opens and when the number changes. It counts unique connected accounts, including the viewer, not tabs or available opponents. Counts are scoped to the selected mode. The browser subscribes only while the Head to Head dialog is open; switching mode replaces the socket, and leaving online play or signing out closes it. Ping/pong removes unresponsive connections. Presence is ephemeral and scoped to the single app replica; it uses neither Redis admission nor persistent storage.
+
+H2H uses the app's account session cookie and Postgres. The leaderboard is public and does not require a session. JSON is served with `Cache-Control: no-store`. Mutations use the same-origin check used by solo draft routes. The API is unavailable unless H2H initialization succeeds; solo play does not depend on it.
 
 | Method and path | Body | Success |
 | --- | --- | --- |
+| `GET /api/h2h/leaderboard?mode=standard&page=1` | none | `{page, entries: [{rank, handle, score, wins, losses}], has_next}`. |
 | `POST /api/h2h/queue` | none | Join/retry ranked matchmaking. Returns queue status. |
 | `GET /api/h2h/queue` | none | Read queue status; returns `waiting`, `matched`, `settled` (latest played match), or `idle`. |
 | `PUT /api/h2h/queue` | none | Renew an existing unexpired wait without changing arrival order. Does not rejoin an expired wait. |
@@ -13,9 +18,15 @@ H2H uses the app's account session cookie and Postgres. JSON is private/no-store
 
 A wait expires 30 seconds after joining or the last heartbeat, whichever is later. The browser sends heartbeats while its Head to Head lobby is open and the page is visible. After expiry, the player must join again. A match already assigned is unaffected by queue expiry.
 
+All queue methods accept `?mode=standard` or `?mode=pro`; omit the parameter for Standard. An unsupported, empty, or repeated mode returns `400 invalid_mode`. A player may queue in one mode at a time; joining the other mode switches queues and sets a new arrival time. Poll, renew, and cancel only address the requested queue. There is still at most one active match per account: an assigned match takes precedence in all modes, and its actual `mode` is returned. Settled match lookup in the queue is mode-scoped.
+
+The leaderboard returns up to 20 players per page, capped at 100 players per mode. The `mode` parameter accepts `standard` (the default) or `pro`; other values return `400 invalid_mode`. Omit `page` for page 1; invalid pages outside 1–5 or malformed values return `400 invalid_page`. A valid page beyond the available standings returns `entries: []`. All accounts, including 0–0, rank separately in each mode by score descending, wins descending, losses ascending, then public handle in byte order. Ranks are unique, one-based positions. Each request reads live standings; a completed ranked match may move players between pages in its own mode. The [public profile](social-api.md) includes ranks even outside the top 100.
+
 Queue responses have `status` and, when applicable, `match_id`. Match responses have `id`, `status` (`drafting`/`settled`), `ranked`, `deadline` (RFC3339 UTC), `opponent` (handle), `draft` (`franchise`, `draw`, `roster`, `choices`, `revision`), and `opponent_ready`. After settlement `result` also contains `winner` (handle), `win_probability` (for the requesting player), and `opponent_roster`; ranked games include `score_before` and `score_after`. Draft slots are `QB`, `RB`, `WR1`, `WR2`, `TE`, `D/ST`, `K`. Picks start at revision 0 and advance by one. Repeating the same revision with the same payload does not pick twice. A stale or conflicting command returns `409`; ineligible picks return `422`. An expired draft settles before considering a new submission; a late request returns the settled match instead of locking a submitted pick. Non-members and unknown matches get `404`; unauthenticated requests get `401`.
 
 A join or cancellation retry is safe while queued or matched; a join after settlement starts a new search. Settings and deadlines are server-owned and the deadline applies at the point the server obtains the match lock. Both seven-slot drafts are independent. At expiry, only unfilled slots are auto-picked. Settlement uses the difference between the rosters’ neutral-site log odds with equal coaching and ownership; the match's stored random seed makes a failed settlement retry reproducible with the same catalog and model. A match settles immediately if both drafts finish before their deadline. Ranked settlement records each player's score change and ranked win/loss atomically; unranked settlement changes neither.
+
+Queue and match responses include `mode: "standard" | "pro"`. Standard lists current candidates in `draft.choices` and accepts `player_id`. Pro returns an empty `draft.choices` and includes `draft.eligible_slots`, an array of unfilled slot IDs with an available candidate on the current draw (empty once complete). The array contains no player identities. Pro rejects nonempty `player_id` and takes the best eligible candidate for the selected slot. Both matchmaking and ranked settlement use the match mode's score; records are separate. Schema version 3 preserves existing ratings, queue entries, and matches as Standard and starts Pro at 1000 with zero wins and losses. Unranked challenges retain Standard draft rules.
 
 Integration (Go): `newH2H(ctx, accounts, catalogIndex)` initializes the versioned store/schema. `registerH2H(mux, api)` accepts nil to explicitly return 503. Run `api.run(ctx)` in the app lifecycle for deadline recovery even without requests; it exits on context cancellation. Pass `api.createUnrankedMatch` to `registerSocial`. It runs in the invitation acceptance transaction, removes any ranked queue entries for both participants, and refuses if either already has an active match. It does not commit the transaction.
 

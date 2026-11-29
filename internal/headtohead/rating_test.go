@@ -5,6 +5,14 @@ import (
 	"time"
 )
 
+func TestLeagueNames(t *testing.T) {
+	for score, want := range map[int]string{0: "Garbage Time", 800: "Starter League", 1000: "Pro League", 1200: "All-Pro League", 1400: "Elite League"} {
+		if got := LeagueName(score); got != want {
+			t.Errorf("LeagueName(%d) = %q, want %q", score, got, want)
+		}
+	}
+}
+
 func TestTierBoundaries(t *testing.T) {
 	for _, c := range []struct{ score, tier int }{{0, 1}, {799, 1}, {800, 2}, {999, 2}, {1000, 3}, {1199, 3}, {1200, 4}, {1399, 4}, {1400, 5}, {2400, 5}} {
 		if got := League(c.score); got != c.tier {

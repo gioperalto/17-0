@@ -4,7 +4,7 @@ All routes are under `/api/h2h`. Errors use the game's JSON error format. Respon
 
 | Method and path | Request | Success |
 | --- | --- | --- |
-| `GET /profiles/{handle}` | No session required | `200 {handle, score, tier, wins, losses, achievements: [achievementId, ...]}`. Only publicly designated server-earned achievements appear. Missing profile: `404`. |
+| `GET /profiles/{handle}` | No session required | `200 {handle, score, tier, league, wins, losses, rank, pro?: {score, wins, losses, rank, league}, achievements: [achievementId, ...], badges: [{id, name, source}, ...]}`. Top-level standings are Standard; `pro` is Pro. Each rank includes all accounts. `achievements` lists verified IDs only. `badges` shows verified awards (`server`) and catalog badges saved from a browser (`legacy`, not verified). Browser-only storage and older private imports are not visible unless explicitly published. The browser import request sets `publish: true` only when the player uses the public-profile save button. Missing profile: `404`. |
 | `GET /contacts` | Session required | `200 {contacts: [{handle}, ...]}` sorted by handle. |
 | `PUT /contacts/{handle}` | Session required | `204`; adding the same profile twice is harmless. |
 | `DELETE /contacts/{handle}` | Session required | `204`; removal is idempotent. |

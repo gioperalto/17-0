@@ -12,6 +12,19 @@ const trophyThemes = [
   {id: "emerald", name: "Emerald Club", line: "Deep pine, fresh mint and diamond hash marks.", award: "elite"},
   {id: "triage", name: "Blue Tent", line: "Ice blue, navy and a sideline pulse trace.", award: "hospital"},
 ];
+const rankedBadges = [
+  ["h2h-pro", "Called Up", "Cross up into Pro league on either ranked ladder. Starting in Pro doesn’t count.", "↑"],
+  ["h2h-elite", "Gold Jacket", "Cross up into Elite league on either ranked ladder.", "★"],
+  ["h2h-ten", "Ten Straight", "Win 10 ranked games in a row on the same ladder.", "10"],
+  ["h2h-five", "Rebuild Year", "Lose 5 ranked games in a row on the same ladder.", "5"],
+  ["h2h-upset", "Any Given Sunday", "Win a ranked game against an opponent at least one league above you.", "1↑"],
+  ["h2h-giant", "Giant Slayer", "Win a ranked game against an opponent at least two leagues above you.", "2↑"],
+  ["h2h-first", "King of the Hill", "Reach #1 on either leaderboard after playing at least one ranked match on that ladder.", "#1"],
+  ["h2h-top-ten", "Playoff Picture", "Reach the top 10 on either ranked leaderboard.", "10"],
+];
+const rankedBadgeIDs = new Set(rankedBadges.map(([id]) => id));
+const legendaryTheme = {id: "legendary", name: "The Gold Throne", line: "Royal purple and gilded end zones. Earn King of the Hill on either ranked ladder."};
+const legendaryBadge = "h2h-first";
 
 function trophyURL(value, origin, id) {
   if (typeof value !== "string" || value.length > 512 || !validTrophyID(id)) return "";
@@ -193,10 +206,16 @@ function initTrophies() {
       notice.textContent = storageBlocked ? message : "";
     }
   }
+  function canEquipLegendary() {
+    return Boolean(accountHandle && rankedEarned?.has(legendaryBadge));
+  }
+  function equippedTheme(state) {
+    return legendaryEquipped && canEquipLegendary() ? legendaryTheme.id : state.theme;
+  }
   function refresh(state = read()) {
     watchOrphanedReveals(state);
     renderStorageWarning();
-    const {theme} = visible(state);
+    const theme = equippedTheme(visible(state));
     document.documentElement.dataset.theme = theme;
     by("game-wordmark").textContent = theme === "reverse" ? "0–17" : "17–0";
     clearTimeout(expiryTimer);
@@ -225,6 +244,7 @@ function initTrophies() {
     room.showModal();
     room.scrollTop = 0;
     void loadAccountTrophies();
+    void loadProfile();
   }
   function clearShare() {
     by("trophy-share-status").textContent = "";
@@ -283,9 +303,10 @@ function initTrophies() {
     by("trophy-progress").textContent = themesShown ? "Equip a theme to change the look of the game." :
       catalogReady ? `${count} of ${known.length} earned` : request ? "Loading achievements…" : "Couldn’t load all achievements. Reopen the Trophy Room to retry.";
     if (themesShown) {
-      by("theme-list").replaceChildren(...trophyThemes.map((theme) => {
-        const locked = Boolean(theme.award && !state.earned[theme.award]);
-        const equipped = state.theme === theme.id;
+      by("theme-list").replaceChildren(...[...trophyThemes, legendaryTheme].map((theme) => {
+        const legendary = theme === legendaryTheme;
+        const locked = legendary ? Boolean(accountRead) || !canEquipLegendary() : Boolean(theme.award && !state.earned[theme.award]);
+        const equipped = equippedTheme(state) === theme.id;
         const tile = make("button", "theme-choice");
         tile.type = "button";
         tile.id = `equip-${theme.id}`;
@@ -296,12 +317,19 @@ function initTrophies() {
         swatches.setAttribute("aria-hidden", "true");
         swatches.append(make("i", ""), make("i", ""), make("i", ""));
         const copy = make("span", "theme-copy");
+        const unlock = legendary ? "King of the Hill" : catalog.get(theme.award)?.name;
         copy.append(make("strong", "", theme.name), make("span", "", theme.line),
-          make("small", "", equipped ? "Equipped" : locked ? `Locked${catalog.has(theme.award) ? ` · ${catalog.get(theme.award).name}` : ""}` : "Equip"));
+          make("small", "", equipped ? "Equipped" : legendary && accountRead ? "Checking ranked badge…" : locked ? `Locked${unlock ? ` · ${unlock}` : ""}` : "Equip"));
         tile.append(swatches, copy);
         tile.addEventListener("click", () => {
           const next = read();
-          if (theme.award && !next.earned[theme.award]) return refresh(next);
+          if (legendary) {
+            if (!room.open || accountRead || !canEquipLegendary()) return;
+            legendaryEquipped = true;
+            return refresh(next);
+          }
+          if (theme.award && !visible(next).earned[theme.award]) return refresh(next);
+          legendaryEquipped = false;
           next.theme = theme.id;
           save(next);
           refresh(next);
@@ -319,6 +347,7 @@ function initTrophies() {
   function dismissRoom() {
     room.close();
     clearAccountTrophies();
+    clearProfile();
     open.focus();
     clearShare();
     const callback = afterRoom;
@@ -355,7 +384,112 @@ function initTrophies() {
   const accountSave = by("trophy-save-account"), accountStatus = by("trophy-account-status");
   let accountHandle = null, accountRequest, accountRead;
   let accountEntries = null;
+  let rankedEarned = null, rankedError = false, legendaryEquipped = false;
   const accountList = by("trophy-account-list"), accountSummary = by("trophy-account-summary");
+  const profile = by("player-profile"), profileStats = by("profile-stats");
+  const profileStatus = by("profile-status"), profileShare = by("profile-share");
+  const profileShareStatus = by("profile-share-status"), profileFallback = by("profile-share-fallback"), profileInput = by("profile-share-url");
+
+  let profileRead, shareAttempt = 0;
+
+  function clearProfile() {
+    profileRead?.abort();
+    profileRead = null;
+    profileStats.hidden = profileStatus.hidden = profileShareStatus.hidden = profileFallback.hidden = true;
+    profileStatus.textContent = profileShareStatus.textContent = profileInput.value = "";
+    by("profile-pro-standing").hidden = by("profile-rank-row").hidden = true;
+    for (const prefix of ["profile-", "profile-pro-"]) {
+      for (const key of ["league", "score", "record", "rank"]) by(prefix + key).textContent = "";
+    }
+    shareAttempt++;
+  }
+
+  async function loadProfile() {
+    clearProfile();
+    const handle = accountHandle;
+    if (!room.open || !handle) return;
+    const controller = new AbortController();
+    profileRead = controller;
+    profileStatus.textContent = "Loading ranked standings…";
+    profileStatus.hidden = false;
+    try {
+      const response = await fetch(`/api/h2h/profiles/${encodeURIComponent(handle)}`, {
+        cache: "no-store", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]),
+      });
+      if (!response.ok) throw new Error("Profile unavailable");
+      const player = await response.json();
+      if (profileRead !== controller || !room.open) return;
+      if (player?.handle !== handle || typeof player.league !== "string" || !player.league ||
+          ![player.score, player.wins, player.losses].every(n => Number.isSafeInteger(n) && n >= 0)) throw new Error("Invalid standings");
+      by("profile-league").textContent = player.league;
+      by("profile-score").textContent = String(player.score);
+      by("profile-record").textContent = `${player.wins}–${player.losses}`;
+      if (Number.isSafeInteger(player.rank) && player.rank > 0) {
+        by("profile-rank").textContent = `#${player.rank}`;
+        by("profile-rank-row").hidden = false;
+      }
+      const pro = player.pro;
+      if (pro && typeof pro.league === "string" && pro.league && Number.isSafeInteger(pro.rank) && pro.rank > 0 &&
+          [pro.score, pro.wins, pro.losses].every(n => Number.isSafeInteger(n) && n >= 0)) {
+        by("profile-pro-league").textContent = pro.league;
+        by("profile-pro-score").textContent = String(pro.score);
+        by("profile-pro-record").textContent = `${pro.wins}–${pro.losses}`;
+        by("profile-pro-rank").textContent = `#${pro.rank}`;
+        by("profile-pro-standing").hidden = false;
+      }
+      profileStatus.hidden = true;
+      profileStats.hidden = false;
+    } catch {
+      if (profileRead === controller && room.open) profileStatus.textContent = "Couldn’t load ranked standings. Reopen your profile to retry.";
+    }
+  }
+
+  profileShare.addEventListener("click", async () => {
+    if (!accountHandle || !room.open) return;
+    const attempt = ++shareAttempt;
+    const url = new URL("/", origin || location.origin);
+    url.searchParams.set("player", accountHandle);
+    profileFallback.hidden = profileShareStatus.hidden = true;
+    try {
+      await navigator.clipboard.writeText(url.href);
+      if (attempt !== shareAttempt || !room.open) return;
+      profileShareStatus.textContent = "Profile link copied.";
+    } catch {
+      if (attempt !== shareAttempt || !room.open) return;
+      profileFallback.hidden = false;
+      profileInput.value = url.href;
+      profileInput.focus();
+      profileInput.select();
+      profileShareStatus.textContent = "Copy the selected profile link.";
+    }
+    profileShareStatus.hidden = false;
+  });
+
+  const rankedShelf = by("ranked-badge-shelf"), rankedList = by("ranked-badge-list"), rankedProgress = by("ranked-badge-progress");
+  by("ranked-badge-rules").textContent = "Standard and Pro have separate ladders. Qualify on one ladder; earned badges are account-wide.";
+
+  function renderRankedBadges() {
+    rankedShelf.hidden = !accountHandle || tab === "themes";
+    if (!accountHandle) {
+      rankedList.replaceChildren();
+      rankedProgress.textContent = "";
+      return;
+    }
+    rankedProgress.textContent = rankedEarned ? `${rankedEarned.size} of ${rankedBadges.length} ranked badges earned` :
+      rankedError ? "Couldn’t load ranked badges. Reopen the Trophy Room to retry." : "Loading ranked badges…";
+    rankedList.replaceChildren(...rankedBadges.map(([id, name, criteria, mark]) => {
+      const earned = rankedEarned?.has(id);
+      const row = make("li", `trophy-item${rankedEarned ? earned ? " is-earned" : " is-locked" : ""}`);
+      row.dataset.badge = id;
+      const emblem = make("span", "trophy-mark", mark);
+      emblem.setAttribute("aria-hidden", "true");
+      const copy = make("div", "trophy-copy");
+      copy.append(make("strong", "", name), make("p", "", criteria),
+        make("small", "", rankedEarned ? earned ? "Earned" : "Locked" : "Not checked"));
+      row.append(emblem, copy);
+      return row;
+    }));
+  }
 
   function clearAccountTrophies() {
     accountRead?.abort();
@@ -366,6 +500,7 @@ function initTrophies() {
   }
 
   function renderAccountTrophies(state) {
+    renderRankedBadges();
     const section = by("trophy-account");
     section.hidden = !accountHandle || tab === "themes";
     // The account write can commit before the draft response arrives and
@@ -383,6 +518,7 @@ function initTrophies() {
       const copy = make("div", "trophy-copy");
       copy.append(make("strong", "", award.name), make("small", "", source === "legacy" ? "Legacy · Imported from a browser" : "Earned in game"));
       row.append(copy);
+      if (award.mark) row.prepend(make("span", "trophy-mark", award.mark));
       return [row];
     });
     accountList.replaceChildren(...rows);
@@ -391,22 +527,34 @@ function initTrophies() {
 
   async function loadAccountTrophies() {
     clearAccountTrophies();
-    if (!accountHandle || !room.open) return;
+    if (!accountHandle || !room.open) return renderRankedBadges();
+    rankedError = false;
     const controller = new AbortController();
     const handle = accountHandle;
     accountRead = controller;
     accountSummary.textContent = "Loading account trophies…";
+    renderRoom(read());
     try {
       const res = await fetch(`/api/identity/trophies?handle=${encodeURIComponent(handle)}`, {
-        cache: "no-store", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]),
+        cache: "no-store", credentials: "same-origin", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]),
       });
       if (!res.ok) throw new Error("Account trophies unavailable");
       const body = await res.json();
       if (accountRead !== controller || !room.open) return;
       accountEntries = body.filter((row) => trophyBackupIDs.has(row?.id) && ["legacy", "server"].includes(row?.source));
-      renderAccountTrophies(read());
+      rankedEarned = new Set(body.filter(row => row?.source === "server" && rankedBadgeIDs.has(row.id)).map(row => row.id));
+      accountRead = null;
+      if (!canEquipLegendary()) legendaryEquipped = false;
+      refresh();
     } catch {
-      if (accountRead === controller) accountSummary.textContent = "Couldn’t load account trophies. Check your sign-in and reopen the Trophy Room.";
+      if (accountRead === controller) {
+        accountRead = null;
+        rankedEarned = null;
+        rankedError = true;
+        legendaryEquipped = false;
+        accountSummary.textContent = "Couldn’t load account trophies. Check your sign-in and reopen the Trophy Room.";
+        refresh();
+      }
     }
   }
   accountSave.addEventListener("click", async () => {
@@ -424,11 +572,11 @@ function initTrophies() {
       const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]);
       const response = await fetch("/api/identity/trophies/import", {
         method: "POST", headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({...payload, handle}), signal,
+        body: JSON.stringify({...payload, handle, publish: true}), signal,
       });
       if (!response.ok) throw new Error("Account import failed");
       if (accountRequest === controller) {
-        accountStatus.textContent = `Browser trophies saved to @${handle}.`;
+        accountStatus.textContent = `Browser badges saved to @${handle}’s public profile.`;
         void loadAccountTrophies();
       }
     } catch {
@@ -499,15 +647,27 @@ function initTrophies() {
   refresh();
   return {
     setAccount(handle) {
-      const next = typeof handle === "string" && handle ? handle : null;
+      const next = typeof handle === "string" && /^[a-z0-9-]{1,64}$/.test(handle) ? handle : null;
       if (next === accountHandle) return;
       accountRequest?.abort();
       accountRequest = null;
       accountHandle = next;
+      const title = next ? "My profile" : "Trophy Room";
+      open.textContent = by("trophy-title").textContent = title;
+      by("trophy-kicker").textContent = next ? "Player card" : "The locker room";
+      by("trophy-close").setAttribute("aria-label", `Close ${title}`);
+      profile.hidden = !next;
+      by("profile-handle").textContent = next ? `@${next}` : "";
+      void loadProfile();
+
+      rankedEarned = null;
+      rankedError = false;
+      legendaryEquipped = false;
       by("trophy-account").hidden = !next || tab === "themes";
       void loadAccountTrophies();
+      refresh();
       accountSave.disabled = false;
-      accountStatus.textContent = next ? `Save a copy of your unexpired trophies to @${next}.` : "";
+      accountStatus.textContent = next ? `Save your unexpired browser badges so others can see them on @${next}’s profile.` : "";
     },
     collect(awards, hideUntilResultsClose = false) {
       if (!awards?.length) return;

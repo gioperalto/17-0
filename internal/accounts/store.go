@@ -73,26 +73,31 @@ func migrate(ctx context.Context, db *sql.DB) error {
 		if _, err = tx.ExecContext(ctx, `INSERT INTO account_schema_version VALUES (1)`); err != nil {
 			return err
 		}
+		fallthrough
 	case 1:
-	case 2, 3:
-		if version == 2 {
-			if err := migrateRecovery(ctx, tx); err != nil {
-				return err
-			}
+		if _, err = tx.ExecContext(ctx, `
+   CREATE TABLE account_signups (created_at timestamptz NOT NULL);
+   CREATE INDEX account_signups_created_at ON account_signups(created_at);
+   INSERT INTO account_schema_version VALUES (2);
+  `); err != nil {
+			return err
 		}
-		return tx.Commit()
+		fallthrough
+	case 2:
+		if err := migrateRecovery(ctx, tx); err != nil {
+			return err
+		}
+		fallthrough
+	case 3:
+		if _, err = tx.ExecContext(ctx, `
+   ALTER TABLE player_trophies ADD COLUMN browser_published_at timestamptz;
+   INSERT INTO account_schema_version VALUES (4);
+  `); err != nil {
+			return err
+		}
+	case 4:
 	default:
 		return fmt.Errorf("unsupported schema version %d", version)
-	}
-	if _, err = tx.ExecContext(ctx, `
-		CREATE TABLE account_signups (created_at timestamptz NOT NULL);
-		CREATE INDEX account_signups_created_at ON account_signups(created_at);
-		INSERT INTO account_schema_version VALUES (2);
-	`); err != nil {
-		return err
-	}
-	if err := migrateRecovery(ctx, tx); err != nil {
-		return err
 	}
 	return tx.Commit()
 }

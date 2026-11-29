@@ -32,5 +32,14 @@
 #h2h-lobby :is(section, article, details) { margin-block: .65rem; }
 #h2h-lobby li { padding-block: .2rem; }
 #h2h-lobby :is(section, article, li) > button + button { margin-inline-start: .35rem; }
+.h2h-header-actions, .h2h-mode-toggle:not([hidden]) { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem; }
+.h2h-header-actions { justify-content: end; }
+#h2h-lobby .h2h-mode-toggle button[aria-pressed="true"] { background: var(--quiet); border-color: var(--control-line); font-weight: 700; }
 #h2h-lobby [role="timer"] { font: 700 1.15rem var(--mono); }
+.h2h-presence:not([hidden]) { display: flex; align-items: center; gap: .4rem; font-size: .875rem; }
+.h2h-presence::before { content: ""; width: .55rem; height: .55rem; border-radius: 50%; background: #28a85a; }
+#h2h-lobby .h2h-standings { width: 100%; margin-block: .5rem; font-variant-numeric: tabular-nums; }
+#h2h-lobby .h2h-standings :is(th, td) { color: var(--ink); text-align: start; padding: .25rem; border-bottom: 1px solid var(--line); }
+#h2h-lobby .h2h-standings a { color: var(--ink); text-decoration: underline; display: inline-flex; min-height: 44px; align-items: center; }
+#h2h-leaderboard-status { margin-top: .5rem; }
 #trophy-account { margin-top: .75rem; }

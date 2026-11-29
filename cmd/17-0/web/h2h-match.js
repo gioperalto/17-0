@@ -5,10 +5,6 @@ const initH2HMatch = (() => {
   const pollDelay = 2000;
   const settledPollDelay = 5000;
 
-  function tier(score) {
-    return score < 800 ? "Rookie" : score < 1000 ? "Starter" : score < 1200 ? "Playmaker" : score < 1400 ? "All-Pro" : "Legend";
-  }
-
   function errorMessage(error) {
     switch (error.status) {
       case 401: return "Sign in to play head-to-head.";
@@ -21,7 +17,7 @@ const initH2HMatch = (() => {
     }
   }
 
-  return function initH2HMatch(root, request) {
+  return function initH2HMatch(root, request, {mode = () => "standard", onState = () => {}} = {}) {
     const api = (clientHelpers?.h2hClient ?? h2hClient)(request);
     const secondsLeft = clientHelpers?.h2hSecondsLeft ?? h2hSecondsLeft;
     const doc = root.ownerDocument;
@@ -75,6 +71,7 @@ const initH2HMatch = (() => {
     }
 
     function updateControls() {
+      onState(state, busy || (!state && !readMessage) || ["waiting", "drafting"].includes(state?.status));
       for (const [key, {button, pick}] of controls) {
         button.disabled = busy || (blocked && key !== "refresh") || (pick && refreshRequired);
       }
@@ -100,8 +97,12 @@ const initH2HMatch = (() => {
           focusTargets.set(`slot:${slot}`, {node: row});
         }
         row.append(el("p", pick ? `${slot}: ${pick.player.name} · ${team(pick.draw)}` : `${slot}: Open`));
-        const choices = draftState?.draft.choices[slot];
-        if (!pick && choices?.length) {
+        const choices = draftState?.draft.choices?.[slot];
+        if (!pick && draftState?.mode === "pro") {
+          if (draftState.draft.eligible_slots?.includes(slot)) {
+            row.append(action(`Pick ${slot}`, `pick:${slot}:default`, () => mutate(() => api.pick(draftState, slot), true), {primary: true, slot}));
+          }
+        } else if (!pick && choices?.length) {
           const options = el("div", null, "buttons");
           const submit = playerID => () => mutate(() => api.pick(draftState, slot, playerID), true);
           options.append(action(`Pick top choice: ${choices[0].name}`, `pick:${slot}:default`, submit(), {primary: true, slot}));
@@ -134,7 +135,13 @@ const initH2HMatch = (() => {
       rendered = snapshot;
       controls = new Map();
       focusTargets = new Map();
-      const nodes = [];
+      const nodes = [], rules = [];
+      if (["idle", "settled"].includes(state?.status)) {
+        rules.push(el("p", mode() === "pro"
+          ? "Pro draft: Player choices are hidden. Pick a slot and the best eligible player is added."
+          : "Standard draft: See the eligible players before you pick."));
+        rules.push(el("p", "You have 60 seconds. Any open slots are auto-picked."));
+      }
       const buttons = el("div", null, "buttons");
       switch (state?.status) {
         case "waiting":
@@ -159,7 +166,8 @@ const initH2HMatch = (() => {
           if (Number.isInteger(result.score_before) && Number.isInteger(result.score_after)) {
             const {score_before: before, score_after: after} = result;
             const delta = after - before;
-            nodes.push(el("p", `Ranked score: ${before} (${tier(before)}) → ${after} (${tier(after)}) · ${delta > 0 ? "+" : ""}${delta}`));
+            const label = (score, league) => league ? `${score} (${league})` : String(score);
+            nodes.push(el("p", `Ranked score: ${label(before, result.league_before)} → ${label(after, result.league_after)} · ${delta > 0 ? "+" : ""}${delta}`));
           } else if (!state.ranked) {
             nodes.push(el("p", "Unranked matches do not change your ranked score."));
           }
@@ -175,7 +183,7 @@ const initH2HMatch = (() => {
           status.textContent = readMessage ? "Head-to-head status unknown." : "Loading head-to-head…";
       }
       if (readMessage) buttons.append(action("Retry status", "refresh", () => refresh(true)));
-      content.replaceChildren(buttons, ...nodes);
+      content.replaceChildren(...rules, buttons, ...nodes);
       updateControls();
       updateClock();
       if (focused) restoreFocus(focused[0], focused[1].fallback);

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/gioperalto/17-0/internal/headtohead"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 type socialMatchCreator func(context.Context, *sql.Tx, string, string) (string, error)
@@ -128,42 +129,86 @@ func migrateSocial(ctx context.Context, db *sql.DB) error {
 	return tx.Commit()
 }
 
+type publicBadge struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Source string `json:"source"`
+}
+
+type publicProStanding struct {
+	Score  int    `json:"score"`
+	Wins   int    `json:"wins"`
+	Losses int    `json:"losses"`
+	Rank   int    `json:"rank"`
+	League string `json:"league"`
+}
+
 func (s socialHTTP) profile(w http.ResponseWriter, r *http.Request) {
 	p := struct {
-		Handle       string   `json:"handle"`
-		Score        int      `json:"score"`
-		Tier         int      `json:"tier"`
-		Wins         int      `json:"wins"`
-		Losses       int      `json:"losses"`
-		Achievements []string `json:"achievements"`
-	}{Achievements: []string{}}
+		Handle       string             `json:"handle"`
+		Score        int                `json:"score"`
+		Tier         int                `json:"tier"`
+		League       string             `json:"league"`
+		Rank         int                `json:"rank"`
+		Pro          *publicProStanding `json:"pro,omitempty"`
+		Wins         int                `json:"wins"`
+		Losses       int                `json:"losses"`
+		Achievements []string           `json:"achievements"`
+		Badges       []publicBadge      `json:"badges"`
+	}{Achievements: []string{}, Badges: []publicBadge{}}
 	var ids []byte
 	err := s.accounts.db.QueryRowContext(r.Context(), `
-		SELECT p.handle, p.score, p.wins, p.losses, COALESCE((
-			SELECT json_agg(t.achievement_id ORDER BY t.achievement_id) FROM player_trophies t
-			WHERE t.player_id = p.id AND t.verified_at IS NOT NULL
-		), '[]'::json) FROM players p WHERE p.handle = $1`, r.PathValue("handle")).
-		Scan(&p.Handle, &p.Score, &p.Wins, &p.Losses, &ids)
+		SELECT p.handle, p.score, p.wins, p.losses, p.rank, COALESCE((
+			SELECT json_agg(json_build_object('id', t.achievement_id, 'verified', t.verified_at IS NOT NULL) ORDER BY t.achievement_id)
+            FROM player_trophies t WHERE t.player_id = p.id
+              AND (t.verified_at IS NOT NULL OR t.browser_published_at IS NOT NULL)
+		), '[]'::json) FROM (SELECT id, handle, score, wins, losses, row_number() OVER (ORDER BY `+headtohead.RankingOrder+`) AS rank FROM players) p WHERE p.handle = $1`, r.PathValue("handle")).
+		Scan(&p.Handle, &p.Score, &p.Wins, &p.Losses, &p.Rank, &ids)
 	if errors.Is(err, sql.ErrNoRows) {
 		gameError(w, http.StatusNotFound, "profile_not_found")
 		return
 	}
-	var earned []string
+	var earned []struct {
+		ID       string `json:"id"`
+		Verified bool   `json:"verified"`
+	}
 	if err != nil || json.Unmarshal(ids, &earned) != nil {
 		gameError(w, http.StatusInternalServerError, "social_error")
 		return
 	}
-	// The public achievement catalog is the allowlist. Never expose raw trophy
-	// rows or legacy claims (which are not verified by the account store).
-	for _, id := range earned {
+	// Expose catalog badges only, and distinguish browser claims from verified awards.
+	for _, entry := range earned {
 		for _, award := range achievementCatalog {
-			if award.ID == id {
-				p.Achievements = append(p.Achievements, id)
+			if award.ID == entry.ID {
+				source := "legacy"
+				if entry.Verified {
+					source = "server"
+					p.Achievements = append(p.Achievements, award.ID)
+				}
+				p.Badges = append(p.Badges, publicBadge{award.ID, award.Name, source})
 				break
 			}
 		}
 	}
 	p.Tier = headtohead.League(p.Score)
+	p.League = headtohead.LeagueName(p.Score)
+	var pro publicProStanding
+	err = s.accounts.db.QueryRowContext(r.Context(), `
+		SELECT pro_score, pro_wins, pro_losses, rank FROM (
+			SELECT handle, pro_score, pro_wins, pro_losses,
+			       row_number() OVER (ORDER BY `+headtohead.ProRankingOrder+`) AS rank FROM players
+		) ranked WHERE handle = $1`, p.Handle).Scan(&pro.Score, &pro.Wins, &pro.Losses, &pro.Rank)
+	var pgErr *pgconn.PgError
+	switch {
+	case err == nil:
+		pro.League = headtohead.LeagueName(pro.Score)
+		p.Pro = &pro
+	case errors.Is(err, sql.ErrNoRows), errors.As(err, &pgErr) && pgErr.Code == "42703":
+		// Keep the Standard profile usable until the Pro columns are present.
+	default:
+		gameError(w, http.StatusInternalServerError, "social_error")
+		return
+	}
 	writeGameJSON(w, http.StatusOK, p)
 }
 

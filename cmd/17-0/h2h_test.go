@@ -223,6 +223,11 @@ func TestH2HPostgresQueueAndDeadlineRecovery(t *testing.T) {
 	if count != 2 || wins != 1 || losses != 1 || sum != 2000 {
 		t.Fatalf("invalid standings: %d %d %d %d", count, wins, losses, sum)
 	}
+	board := h2hRequest[testLeaderboard](t, mux, "GET", leaderboardURL, nil, nil, 200)
+	if len(board.Entries) != 3 || board.Entries[0].Handle != ready.Result.Winner || board.Entries[0].Wins != 1 ||
+		board.Entries[1].Score != 1000 || board.Entries[2].Losses != 1 {
+		t.Fatalf("ranked settlement not reflected on leaderboard: %+v", board)
+	}
 	if err := a.db.QueryRow(`SELECT count(*) FROM h2h_rating_events WHERE match_id=$1`, q.MatchID).Scan(&count); err != nil || count != 2 {
 		t.Fatalf("rating events: %d %v", count, err)
 	}
@@ -299,7 +304,8 @@ func TestH2HPostgresUnrankedAcceptanceTransaction(t *testing.T) {
 		t.Fatal(err)
 	}
 	registerSocial(mux, a, api.createUnrankedMatch)
-	h2hRequest[headtohead.QueueStatus](t, mux, "POST", h2hQueuePath, nil, aliceCookie, 200)
+	before := h2hRequest[testLeaderboard](t, mux, "GET", leaderboardURL, nil, nil, 200)
+	h2hRequest[headtohead.QueueStatus](t, mux, "POST", h2hQueuePath+"?mode=pro", nil, aliceCookie, 200)
 	c := h2hRequest[struct {
 		ID string `json:"id"`
 	}](t, mux, "POST", "/api/h2h/challenges", map[string]string{"handle": bob.Handle}, aliceCookie, 201)
@@ -313,31 +319,47 @@ func TestH2HPostgresUnrankedAcceptanceTransaction(t *testing.T) {
 	if id == "" || accept() != id {
 		t.Fatal("unranked retry changed match")
 	}
+	var queued int
+	if err := a.db.QueryRow(`SELECT count(*) FROM h2h_queue`).Scan(&queued); err != nil || queued != 0 {
+		t.Fatalf("challenge left a Pro wait behind: %d %v", queued, err)
+	}
 	if _, err := a.db.Exec(`UPDATE h2h_matches SET deadline=clock_timestamp()-interval '1 second' WHERE id=$1`, id); err != nil {
 		t.Fatal(err)
 	}
 	v := h2hRequest[h2hMatchView](t, mux, "GET", "/api/h2h/matches/"+id, nil, aliceCookie, 200)
-	if v.Ranked || v.Status != "settled" || v.Result == nil || v.Result.ScoreBefore != nil || v.Result.ScoreAfter != nil {
+	if v.Ranked || v.Mode != headtohead.Standard || v.Status != "settled" || v.Result == nil || v.Result.ScoreBefore != nil || v.Result.ScoreAfter != nil {
 		t.Fatalf("unranked settlement: %+v", v)
 	}
 	var count int
 	if err := a.db.QueryRow(`SELECT count(*) FROM h2h_rating_events`).Scan(&count); err != nil || count != 0 {
 		t.Fatalf("unranked rating events: %d %v", count, err)
 	}
+	if after := h2hRequest[testLeaderboard](t, mux, "GET", leaderboardURL, nil, nil, 200); !reflect.DeepEqual(before, after) {
+		t.Fatalf("unranked settlement changed leaderboard: before %+v, after %+v", before, after)
+	}
+	rankedTestTrophies(t, mux, aliceCookie)
+	rankedTestTrophies(t, mux, bobCookie)
 	for _, handle := range []string{alice.Handle, bob.Handle} {
 		w := accountRequest(mux, "GET", "/api/h2h/profiles/"+handle, nil, nil)
-		if w.Code != 200 || !strings.Contains(w.Body.String(), `"score":1000,"tier":3,"wins":0,"losses":0`) {
+		if w.Code != 200 || !strings.Contains(w.Body.String(), `"score":1000,"tier":3,"league":"Pro League"`) {
 			t.Fatalf("unranked game changed standings: %d %s", w.Code, w.Body)
 		}
 	}
 }
 
 func TestH2HPostgresSettlementRollsBackOnRatingFailure(t *testing.T) {
+	for _, mode := range []string{"standard", "pro"} {
+		t.Run(mode, func(t *testing.T) { testH2HSettlementRollback(t, mode) })
+	}
+}
+
+func testH2HSettlementRollback(t *testing.T, mode string) {
+	t.Helper()
 	a, mux, _ := h2hTestSetup(t, accountTestDSN(t))
 	_, one := h2hAccount(t, mux)
 	_, two := h2hAccount(t, mux)
-	h2hRequest[headtohead.QueueStatus](t, mux, "POST", h2hQueuePath, nil, one, 200)
-	q := h2hRequest[headtohead.QueueStatus](t, mux, "POST", h2hQueuePath, nil, two, 200)
+	h2hRequest[headtohead.QueueStatus](t, mux, "POST", h2hQueuePath+"?mode="+mode, nil, one, 200)
+	q := h2hRequest[headtohead.QueueStatus](t, mux, "POST", h2hQueuePath+"?mode="+mode, nil, two, 200)
 	path := "/api/h2h/matches/" + q.MatchID
 	// Reject updates for seat one, after seat zero's rating/event have been written.
 	p := httptest.NewRequest("GET", "https://game.example", nil)
@@ -350,7 +372,7 @@ func TestH2HPostgresSettlementRollsBackOnRatingFailure(t *testing.T) {
  CREATE FUNCTION test_h2h_reject_rating() RETURNS trigger LANGUAGE plpgsql AS $$
  BEGIN IF EXISTS (SELECT 1 FROM test_h2h_rating_failure f WHERE f.player_id=NEW.id)
  THEN RAISE EXCEPTION 'injected rating update failure'; END IF; RETURN NEW; END $$;
- CREATE TRIGGER test_h2h_reject_rating BEFORE UPDATE OF score ON players FOR EACH ROW EXECUTE FUNCTION test_h2h_reject_rating()`); err != nil {
+ CREATE TRIGGER test_h2h_reject_rating BEFORE UPDATE OF score,pro_score ON players FOR EACH ROW EXECUTE FUNCTION test_h2h_reject_rating()`); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := a.db.Exec(`INSERT INTO test_h2h_rating_failure VALUES($1)`, id); err != nil {
@@ -363,7 +385,7 @@ func TestH2HPostgresSettlementRollsBackOnRatingFailure(t *testing.T) {
 	var events, changed, active int
 	var settled bool
 	if err := a.db.QueryRow(`SELECT (SELECT count(*) FROM h2h_rating_events),
- (SELECT count(*) FROM players WHERE score<>1000 OR wins<>0 OR losses<>0),
+ (SELECT count(*) FROM players WHERE score<>1000 OR wins<>0 OR losses<>0 OR pro_score<>1000 OR pro_wins<>0 OR pro_losses<>0),
  (SELECT count(*) FROM h2h_members WHERE active),
  (SELECT settled_at IS NOT NULL FROM h2h_matches WHERE id=$1)`, q.MatchID).Scan(&events, &changed, &active, &settled); err != nil {
 		t.Fatal(err)

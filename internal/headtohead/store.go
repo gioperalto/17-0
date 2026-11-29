@@ -17,7 +17,17 @@ var (
 	ErrBusy     = errors.New("player already in an active match")
 	ErrConflict = errors.New("draft revision conflict")
 	ErrPick     = errors.New("ineligible pick")
+	ErrMode     = errors.New("invalid ranked mode")
 )
+
+type Mode string
+
+const (
+	Standard Mode = "standard"
+	Pro      Mode = "pro"
+)
+
+func (m Mode) Valid() bool { return m == Standard || m == Pro }
 
 const schema = `
 CREATE TABLE h2h_queue (
@@ -53,6 +63,16 @@ CREATE TABLE h2h_rating_events (
  FOREIGN KEY (match_id, player_id) REFERENCES h2h_members(match_id, player_id)
 );`
 
+const rankedModesMigration = `
+ALTER TABLE players
+ ADD COLUMN pro_score integer NOT NULL DEFAULT 1000 CHECK (pro_score BETWEEN 0 AND 2400),
+ ADD COLUMN pro_wins integer NOT NULL DEFAULT 0 CHECK (pro_wins >= 0),
+ ADD COLUMN pro_losses integer NOT NULL DEFAULT 0 CHECK (pro_losses >= 0);
+ALTER TABLE h2h_queue ADD COLUMN mode text NOT NULL DEFAULT 'standard' CHECK (mode IN ('standard','pro'));
+CREATE INDEX h2h_queue_mode ON h2h_queue(mode);
+ALTER TABLE h2h_matches ADD COLUMN mode text NOT NULL DEFAULT 'standard' CHECK (mode IN ('standard','pro') AND (ranked OR mode='standard'));
+INSERT INTO h2h_schema_version VALUES (3);`
+
 // Store keeps the queue and all authoritative match state in PostgreSQL.
 type Store struct {
 	db     *sql.DB
@@ -87,9 +107,14 @@ func Open(ctx context.Context, db *sql.DB, source draft.Source) (*Store, error) 
 			if _, err := tx.ExecContext(ctx, `ALTER TABLE h2h_queue ADD COLUMN expires_at timestamptz NOT NULL DEFAULT '-infinity'; CREATE INDEX h2h_queue_expiry ON h2h_queue(expires_at)`); err != nil {
 				return err
 			}
-			_, err := tx.ExecContext(ctx, `INSERT INTO h2h_schema_version VALUES (2)`)
-			return err
+			if _, err := tx.ExecContext(ctx, `INSERT INTO h2h_schema_version VALUES (2)`); err != nil {
+				return err
+			}
+			fallthrough
 		case 2:
+			_, err := tx.ExecContext(ctx, rankedModesMigration)
+			return err
+		case 3:
 			return nil
 		default:
 			return fmt.Errorf("unsupported H2H schema version %d", version)
@@ -113,8 +138,8 @@ func transact(ctx context.Context, db *sql.DB, act func(*sql.Tx) error) error {
 	return tx.Commit()
 }
 
-// The queue is one league-wide pool. Serialize claims/cancellations and
-// challenge creation so that every claim sees one consistent set of waiters.
+// Serialize claims, queue switches, cancellations and challenge creation
+// across both pools to preserve the global one-active-match invariant.
 // This lock is never taken by a match reader or settlement worker.
 func queueLock(ctx context.Context, tx *sql.Tx) error {
 	_, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(170, 21001)`)
@@ -124,67 +149,80 @@ func queueLock(ctx context.Context, tx *sql.Tx) error {
 type QueueStatus struct {
 	Status  string `json:"status"`
 	MatchID string `json:"match_id,omitempty"`
+	Mode    Mode   `json:"mode"`
 }
 
-func (s *Store) Queue(ctx context.Context, player string) (out QueueStatus, err error) {
-	return queueStatus(ctx, s.db, player)
+func (s *Store) Queue(ctx context.Context, player string, mode Mode) (QueueStatus, error) {
+	if !mode.Valid() {
+		return QueueStatus{}, ErrMode
+	}
+	return queueStatus(ctx, s.db, player, mode)
 }
 
 type querier interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
 }
 
-func queueStatus(ctx context.Context, q querier, player string) (QueueStatus, error) {
+func queueStatus(ctx context.Context, q querier, player string, mode Mode) (QueueStatus, error) {
 	var out QueueStatus
 	err := q.QueryRowContext(ctx, `
- SELECT status, match_id FROM (
+ SELECT status, match_id, mode FROM (
   SELECT CASE WHEN m.active THEN 'matched' ELSE 'settled' END AS status,
-    g.id AS match_id, CASE WHEN m.active THEN 1 ELSE 3 END AS priority, g.settled_at
-  FROM h2h_members m JOIN h2h_matches g ON g.id=m.match_id WHERE m.player_id=$1
-  UNION ALL SELECT 'waiting', '', 2, NULL FROM h2h_queue WHERE player_id=$1 AND expires_at > clock_timestamp()
-  UNION ALL SELECT 'idle', '', 4, NULL
- ) candidates ORDER BY priority, settled_at DESC, match_id LIMIT 1`, player).Scan(&out.Status, &out.MatchID)
+    g.id AS match_id, g.mode, CASE WHEN m.active THEN 1 ELSE 3 END AS priority, g.settled_at
+  FROM h2h_members m JOIN h2h_matches g ON g.id=m.match_id WHERE m.player_id=$1 AND (m.active OR g.mode=$2)
+  UNION ALL SELECT 'waiting', '', mode, 2, NULL FROM h2h_queue WHERE player_id=$1 AND mode=$2 AND expires_at > clock_timestamp()
+  UNION ALL SELECT 'idle', '', $2, 4, NULL
+ ) candidates ORDER BY priority, settled_at DESC, match_id LIMIT 1`, player, mode).Scan(&out.Status, &out.MatchID, &out.Mode)
 	return out, err
 }
 
 // Renew extends an existing live entry without changing its FIFO position.
 // An expired or cancelled entry requires a new explicit join.
-func (s *Store) Renew(ctx context.Context, player string) (out QueueStatus, err error) {
+func (s *Store) Renew(ctx context.Context, player string, mode Mode) (out QueueStatus, err error) {
+	if !mode.Valid() {
+		return out, ErrMode
+	}
 	err = transact(ctx, s.db, func(tx *sql.Tx) error {
 		if err := queueLock(ctx, tx); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE h2h_queue SET expires_at=statement_timestamp()+interval '30 seconds' WHERE player_id=$1 AND expires_at > statement_timestamp()`, player); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE h2h_queue SET expires_at=statement_timestamp()+interval '30 seconds' WHERE player_id=$1 AND mode=$2 AND expires_at > statement_timestamp()`, player, mode); err != nil {
 			return err
 		}
 		var e error
-		out, e = queueStatus(ctx, tx, player)
+		out, e = queueStatus(ctx, tx, player, mode)
 		return e
 	})
 	return out, err
 }
 
-func (s *Store) Cancel(ctx context.Context, player string) (out QueueStatus, err error) {
+func (s *Store) Cancel(ctx context.Context, player string, mode Mode) (out QueueStatus, err error) {
+	if !mode.Valid() {
+		return out, ErrMode
+	}
 	err = transact(ctx, s.db, func(tx *sql.Tx) error {
 		if err := queueLock(ctx, tx); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM h2h_queue WHERE player_id=$1`, player); err != nil {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM h2h_queue WHERE player_id=$1 AND mode=$2`, player, mode); err != nil {
 			return err
 		}
 		var e error
-		out, e = queueStatus(ctx, tx, player)
+		out, e = queueStatus(ctx, tx, player, mode)
 		return e
 	})
 	return out, err
 }
 
-func (s *Store) Join(ctx context.Context, player string) (out QueueStatus, err error) {
+func (s *Store) Join(ctx context.Context, player string, mode Mode) (out QueueStatus, err error) {
+	if !mode.Valid() {
+		return out, ErrMode
+	}
 	err = transact(ctx, s.db, func(tx *sql.Tx) error {
 		if err := queueLock(ctx, tx); err != nil {
 			return err
 		}
-		status, err := queueStatus(ctx, tx, player)
+		status, err := queueStatus(ctx, tx, player, mode)
 		if err != nil {
 			return err
 		}
@@ -195,15 +233,17 @@ func (s *Store) Join(ctx context.Context, player string) (out QueueStatus, err e
 		if _, err := tx.ExecContext(ctx, `DELETE FROM h2h_queue WHERE expires_at <= statement_timestamp()`); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO h2h_queue(player_id, expires_at) VALUES($1, statement_timestamp()+interval '30 seconds') ON CONFLICT (player_id) DO UPDATE SET expires_at=EXCLUDED.expires_at`, player); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO h2h_queue(player_id,mode,expires_at) VALUES($1,$2,statement_timestamp()+interval '30 seconds')
+ ON CONFLICT (player_id) DO UPDATE SET mode=EXCLUDED.mode, expires_at=EXCLUDED.expires_at,
+ joined_at=CASE WHEN h2h_queue.mode=EXCLUDED.mode THEN h2h_queue.joined_at ELSE EXCLUDED.joined_at END`, player, mode); err != nil {
 			return err
 		}
 		var entrant QueueEntry
 		entrant.PlayerID = player
-		if err := tx.QueryRowContext(ctx, `SELECT score FROM players WHERE id=$1`, player).Scan(&entrant.Score); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT CASE WHEN $2='pro' THEN pro_score ELSE score END FROM players WHERE id=$1`, player, mode).Scan(&entrant.Score); err != nil {
 			return err
 		}
-		rows, err := tx.QueryContext(ctx, `SELECT q.player_id,p.score,q.joined_at FROM h2h_queue q JOIN players p ON p.id=q.player_id WHERE q.player_id<>$1 AND q.expires_at > statement_timestamp()`, player)
+		rows, err := tx.QueryContext(ctx, `SELECT q.player_id,CASE WHEN q.mode='pro' THEN p.pro_score ELSE p.score END,q.joined_at FROM h2h_queue q JOIN players p ON p.id=q.player_id WHERE q.player_id<>$1 AND q.mode=$2 AND q.expires_at > statement_timestamp()`, player, mode)
 		if err != nil {
 			return err
 		}
@@ -222,14 +262,14 @@ func (s *Store) Join(ctx context.Context, player string) (out QueueStatus, err e
 		}
 		opponent, ok := FindOpponent(entrant, candidates)
 		if !ok {
-			out = QueueStatus{Status: "waiting"}
+			out = QueueStatus{Status: "waiting", Mode: mode}
 			return nil
 		}
-		id, err := s.createMatch(ctx, tx, opponent.PlayerID, player, true)
+		id, err := s.createMatch(ctx, tx, opponent.PlayerID, player, true, mode)
 		if err != nil {
 			return err
 		}
-		out = QueueStatus{"matched", id}
+		out = QueueStatus{Status: "matched", MatchID: id, Mode: mode}
 		return nil
 	})
 	return out, err
@@ -252,10 +292,10 @@ func (s *Store) CreateChallenge(ctx context.Context, tx *sql.Tx, a, b string) (s
 	if busy {
 		return "", ErrBusy
 	}
-	return s.createMatch(ctx, tx, a, b, false)
+	return s.createMatch(ctx, tx, a, b, false, Standard)
 }
 
-func (s *Store) createMatch(ctx context.Context, tx *sql.Tx, a, b string, ranked bool) (string, error) {
+func (s *Store) createMatch(ctx context.Context, tx *sql.Tx, a, b string, ranked bool, mode Mode) (string, error) {
 	state := matchState{Version: 1}
 	rand.Read(state.Seed[:])
 	for side := range state.Drafts {
@@ -275,10 +315,10 @@ func (s *Store) createMatch(ctx context.Context, tx *sql.Tx, a, b string, ranked
 	if err != nil {
 		return "", err
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO h2h_matches(id,ranked,deadline,state) VALUES($1,$2,clock_timestamp()+interval '60 seconds',$3::jsonb)`, id, ranked, string(data)); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO h2h_matches(id,ranked,deadline,state,mode) VALUES($1,$2,clock_timestamp()+interval '60 seconds',$3::jsonb,$4)`, id, ranked, string(data), mode); err != nil {
 		return "", err
 	}
-	res, err := tx.ExecContext(ctx, `INSERT INTO h2h_members(match_id,player_id,seat,score_before) SELECT $1,id,CASE WHEN id=$2 THEN 0 ELSE 1 END,score FROM players WHERE id IN ($2,$3)`, id, a, b)
+	res, err := tx.ExecContext(ctx, `INSERT INTO h2h_members(match_id,player_id,seat,score_before) SELECT $1,id,CASE WHEN id=$2 THEN 0 ELSE 1 END,CASE WHEN $4='pro' THEN pro_score ELSE score END FROM players WHERE id IN ($2,$3)`, id, a, b, mode)
 	if err != nil {
 		return "", err
 	}

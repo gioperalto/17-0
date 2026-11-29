@@ -53,6 +53,7 @@ type member struct {
 type match struct {
 	id       string
 	ranked   bool
+	mode     Mode
 	deadline time.Time
 	members  [2]member
 	matchState
@@ -62,6 +63,7 @@ type match struct {
 type View struct {
 	ID            string
 	Ranked        bool
+	Mode          Mode
 	Deadline      time.Time
 	Opponent      string
 	OpponentReady bool
@@ -79,7 +81,7 @@ type Result struct {
 
 func (m match) view(side int) View {
 	other := 1 - side
-	v := View{ID: m.id, Ranked: m.ranked, Deadline: m.deadline.UTC(), Opponent: m.members[other].handle,
+	v := View{ID: m.id, Ranked: m.ranked, Mode: m.mode, Deadline: m.deadline.UTC(), Opponent: m.members[other].handle,
 		OpponentReady: m.Drafts[other].Complete(), Draft: m.Drafts[side], Revision: len(m.Picks[side])}
 	if m.Outcome != nil {
 		chance := m.Outcome.Chance
@@ -158,9 +160,9 @@ func loadMatch(ctx context.Context, tx *sql.Tx, id, player string) (match, error
 	m := match{id: id}
 	var raw []byte
 	err := tx.QueryRowContext(ctx, `
- SELECT ranked,deadline,state FROM h2h_matches g WHERE g.id=$1
+ SELECT ranked,mode,deadline,state FROM h2h_matches g WHERE g.id=$1
  AND ($2='' OR EXISTS(SELECT 1 FROM h2h_members WHERE match_id=g.id AND player_id=$2))
- FOR UPDATE`, id, player).Scan(&m.ranked, &m.deadline, &raw)
+ FOR UPDATE`, id, player).Scan(&m.ranked, &m.mode, &m.deadline, &raw)
 	if errors.Is(err, sql.ErrNoRows) {
 		return m, ErrMissing
 	}
@@ -196,6 +198,9 @@ func loadMatch(ctx context.Context, tx *sql.Tx, id, player string) (match, error
 }
 
 func (s *Store) applyPick(m *match, side int, p Pick) (bool, error) {
+	if m.mode == Pro && p.PlayerID != "" {
+		return false, ErrPick
+	}
 	history := m.Picks[side]
 	if p.Revision < 0 || p.Revision > len(history) {
 		return false, ErrConflict
@@ -283,13 +288,22 @@ func (s *Store) settle(ctx context.Context, tx *sql.Tx, m *match) error {
 	}
 	scores := [2]int{m.members[0].score, m.members[1].score}
 	if m.ranked {
+		// Serialize ranked standings writes and their placement snapshot across
+		// disjoint matches, including matches settled by the deadline worker.
+		if _, err := tx.ExecContext(ctx, rankedSettlementLock); err != nil {
+			return err
+		}
 		scores[winner], scores[1-winner] = Settle(scores[winner], scores[1-winner])
+		update := `UPDATE players SET score=$2,wins=wins+CASE WHEN $3 THEN 1 ELSE 0 END,losses=losses+CASE WHEN $3 THEN 0 ELSE 1 END WHERE id=$1 AND score=$4`
+		if m.mode == Pro {
+			update = `UPDATE players SET pro_score=$2,pro_wins=pro_wins+CASE WHEN $3 THEN 1 ELSE 0 END,pro_losses=pro_losses+CASE WHEN $3 THEN 0 ELSE 1 END WHERE id=$1 AND pro_score=$4`
+		}
 		for side, p := range m.members {
 			won := side == winner
 			if _, err := tx.ExecContext(ctx, `INSERT INTO h2h_rating_events(match_id,player_id,score_before,score_after,won) VALUES($1,$2,$3,$4,$5)`, m.id, p.id, p.score, scores[side], won); err != nil {
 				return err
 			}
-			res, err := tx.ExecContext(ctx, `UPDATE players SET score=$2,wins=wins+CASE WHEN $3 THEN 1 ELSE 0 END,losses=losses+CASE WHEN $3 THEN 0 ELSE 1 END WHERE id=$1 AND score=$4`, p.id, scores[side], won, p.score)
+			res, err := tx.ExecContext(ctx, update, p.id, scores[side], won, p.score)
 			if err != nil {
 				return err
 			}
@@ -301,6 +315,11 @@ func (s *Store) settle(ctx context.Context, tx *sql.Tx, m *match) error {
 	m.Outcome = &outcome{Winner: winner, Chance: chance, After: scores}
 	if err := saveMatch(ctx, tx, *m); err != nil {
 		return err
+	}
+	if m.ranked {
+		if err := settlementAwards(ctx, tx, m); err != nil {
+			return err
+		}
 	}
 	_, err := tx.ExecContext(ctx, `UPDATE h2h_members SET active=false WHERE match_id=$1`, m.id)
 	return err

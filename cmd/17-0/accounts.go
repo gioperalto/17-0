@@ -217,7 +217,8 @@ func (a *accountHTTP) trophies(w http.ResponseWriter, r *http.Request) {
 }
 
 func accountAchievement(id string) bool {
-	for _, award := range achievementCatalog {
+	// Browser imports and signed solo results can only award solo IDs.
+	for _, award := range soloAchievementCatalog {
 		if award.ID == id {
 			return true
 		}
@@ -238,7 +239,8 @@ func (a *accountHTTP) importTrophies(w http.ResponseWriter, r *http.Request) {
 			Until int64  `json:"until"`
 			URL   string `json:"url,omitempty"` // A share link does not prove ownership.
 		} `json:"earned"`
-		Theme string `json:"theme,omitempty"` // Theme selection remains browser-local.
+		Theme   string `json:"theme,omitempty"` // Theme selection remains browser-local.
+		Publish bool   `json:"publish,omitempty"`
 	}
 	if !readGameJSON(w, r, &req) {
 		return
@@ -258,7 +260,7 @@ func (a *accountHTTP) importTrophies(w http.ResponseWriter, r *http.Request) {
 			ids = append(ids, id)
 		}
 	}
-	if err := a.store.RecordTrophies(r.Context(), sessionToken(r), p.ID, ids, false); err != nil {
+	if err := a.store.RecordTrophies(r.Context(), sessionToken(r), p.ID, ids, false, req.Publish); err != nil {
 		identityError(w, err)
 		return
 	}
@@ -292,5 +294,5 @@ func (a *accountHTTP) persistAwards(r *http.Request, playerID string, roster []a
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), accountTimeout)
 	defer cancel()
-	return a.store.RecordTrophies(ctx, sessionToken(r), playerID, ids, true)
+	return a.store.RecordTrophies(ctx, sessionToken(r), playerID, ids, true, false)
 }

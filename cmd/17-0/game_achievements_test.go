@@ -98,7 +98,10 @@ func TestAchievementCatalog(t *testing.T) {
 	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &got) != nil {
 		t.Fatalf("catalog: %d %s", w.Code, w.Body.String())
 	}
-	want := []string{"perfect", "sixteen", "injured", "homecoming", "winless", "elite", "hospital", "first", "pro", "streak", "road", "clean"}
+	want := []string{
+		"perfect", "sixteen", "injured", "homecoming", "winless", "elite", "hospital", "first", "pro", "streak", "road", "clean",
+		"h2h-pro", "h2h-elite", "h2h-ten", "h2h-five", "h2h-upset", "h2h-giant", "h2h-first", "h2h-top-ten",
+	}
 	if !slices.Equal(achievementIDs(got), want) {
 		t.Fatalf("catalog IDs: %v", achievementIDs(got))
 	}

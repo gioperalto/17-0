@@ -2,8 +2,10 @@ package main
 
 import (
 	"net/http"
+	"slices"
 
 	"github.com/gioperalto/17-0/internal/draft"
+	"github.com/gioperalto/17-0/internal/headtohead"
 	"github.com/gioperalto/17-0/internal/simulation"
 )
 
@@ -16,7 +18,7 @@ type achievement struct {
 	URL      string `json:"url,omitempty"`
 }
 
-var achievementCatalog = [...]achievement{
+var soloAchievementCatalog = [...]achievement{
 	{ID: "perfect", Name: "The Perfect Script", Criteria: "Finish a season 17–0.", Mark: "17–0", Theme: "dynasty"},
 	{ID: "sixteen", Name: "One More Sunday", Criteria: "Go 16–0 through the first 16 games.", Mark: "16–0"},
 	{ID: "injured", Name: "Full Waiting Room", Criteria: "Have at least three different drafted players miss a game due to injury in one season.", Mark: "IR"},
@@ -31,9 +33,22 @@ var achievementCatalog = [...]achievement{
 	{ID: "clean", Name: "Clean Bill", Criteria: "Finish a season without any players missing a game due to injury.", Mark: "0 IR"},
 }
 
+var rankedAchievementCatalog = [...]achievement{
+	{ID: headtohead.AwardPro, Name: "Called Up", Criteria: "Advance to Pro League from below it in ranked play.", Mark: "PRO"},
+	{ID: headtohead.AwardElite, Name: "Gold Jacket", Criteria: "Advance to Elite League in ranked play.", Mark: "ELITE"},
+	{ID: headtohead.AwardTen, Name: "Ten Straight", Criteria: "Win 10 consecutive ranked games.", Mark: "10W"},
+	{ID: headtohead.AwardFive, Name: "Rebuild Year", Criteria: "Lose 5 consecutive ranked games.", Mark: "5L"},
+	{ID: headtohead.AwardUpset, Name: "Any Given Sunday", Criteria: "Win a ranked game against an opponent at least one league above you.", Mark: "+1"},
+	{ID: headtohead.AwardGiant, Name: "Giant Slayer", Criteria: "Win a ranked game against an opponent at least two leagues above you.", Mark: "+2"},
+	{ID: headtohead.AwardFirst, Name: "King of the Hill", Criteria: "Reach #1 on the leaderboard after playing a ranked game.", Mark: "#1"},
+	{ID: headtohead.AwardTopTen, Name: "Playoff Picture", Criteria: "Reach the leaderboard top 10 after playing a ranked game.", Mark: "TOP 10"},
+}
+
+var achievementCatalog = slices.Concat(soloAchievementCatalog[:], rankedAchievementCatalog[:])
+
 func earnedAchievements(earned map[string]bool) []achievement {
 	var awards []achievement
-	for _, a := range achievementCatalog {
+	for _, a := range soloAchievementCatalog {
 		if earned[a.ID] {
 			awards = append(awards, a)
 		}

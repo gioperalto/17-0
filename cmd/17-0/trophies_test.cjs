@@ -74,7 +74,7 @@ function draftWithTrophies(outcome = {ok: true, body: {...completed, results: re
     addEventListener(type, callback) { this.listeners[type] = callback; },
     append(...children) { this.children.push(...children); },
     replaceChildren(...children) { this.children = children; },
-    setAttribute() {}, removeAttribute() {}, focus() { document.activeElement = this; },
+    setAttribute() {}, removeAttribute() {}, focus() { document.activeElement = this; }, select() { this.selected = true; },
     closest() { return null; }, contains() { return false; }, querySelectorAll() { return []; },
     close() { this.open = false; },
     showModal() {
@@ -107,6 +107,7 @@ function draftWithTrophies(outcome = {ok: true, body: {...completed, results: re
       }
       if (url === '/api/draft/results') return wireResponse(outcome.body, outcome.ok);
       if (url.startsWith('/api/identity/trophies?handle=')) return wireResponse(await platform.accountTrophies?.(url) ?? []);
+      if (url.startsWith('/api/h2h/profiles/')) return wireResponse(await platform.profile?.(url));
       assert.fail(`Unexpected fetch: ${url}`);
     },
   });
@@ -172,6 +173,52 @@ test('a completed roster without season results exposes a retry and confirms a s
   assert.equal(app.get('roster-trophy-save-status').hidden, true);
 });
 
+test('account profile shows standings and copies only the canonical public link', async () => {
+  let copied;
+  const app = draftWithTrophies(undefined, false, {}, {
+    navigator: {clipboard: {async writeText(url) { copied = url; }}},
+    profile: async url => {
+      assert.equal(url, '/api/h2h/profiles/velvet-blitz');
+      return {handle: 'velvet-blitz', tier: 3, league: 'Pro League', score: 1012, wins: 2, losses: 1, rank: 27,
+        pro: {league: 'Elite League', score: 1450, wins: 25, losses: 5, rank: 3}};
+    },
+  });
+  app.run('trophies.setAccount("velvet-blitz")');
+  assert.equal(app.get('trophy-open').textContent, 'My profile');
+  app.click('trophy-open');
+  await new Promise(setImmediate);
+  assert.equal(app.get('profile-handle').textContent, '@velvet-blitz');
+  assert.equal(app.get('profile-league').textContent, 'Pro League');
+  assert.equal(app.get('profile-score').textContent, '1012');
+  assert.equal(app.get('profile-record').textContent, '2–1');
+  assert.equal(app.get('profile-rank').textContent, '#27');
+  assert.equal(app.get('profile-pro-standing').hidden, false);
+  assert.equal(app.get('profile-pro-score').textContent, '1450');
+  assert.equal(app.get('profile-pro-record').textContent, '25–5');
+  assert.equal(app.get('profile-pro-rank').textContent, '#3');
+  await app.click('profile-share');
+  assert.equal(copied, `${origin}/?player=velvet-blitz`);
+  assert.match(app.get('profile-share-status').textContent, /copied/);
+  app.run('trophies.setAccount(null)');
+  assert.equal(app.get('trophy-open').textContent, 'Trophy Room');
+  assert.equal(app.get('player-profile').hidden, true);
+  assert.equal(app.get('profile-share-status').textContent, '');
+});
+
+test('profile sharing offers a selectable link when clipboard access is denied', async () => {
+  const app = draftWithTrophies(undefined, false, {}, {
+    navigator: {clipboard: {async writeText() { throw new Error('denied'); }}},
+  });
+  app.run('trophies.setAccount("velvet-blitz")');
+  app.click('trophy-open');
+  await app.click('profile-share');
+  assert.equal(app.get('profile-share-fallback').hidden, false);
+  assert.equal(app.get('profile-share-url').value, `${origin}/?player=velvet-blitz`);
+  assert.equal(app.get('profile-share-url').selected, true);
+  app.click('trophy-close');
+  assert.equal(app.get('profile-share-url').value, '');
+});
+
 test('a fresh browser shows permanent private trophies and never caches them locally', async () => {
   const app = draftWithTrophies(undefined, false, {}, {accountTrophies: async (url) => {
     assert.equal(url, '/api/identity/trophies?handle=velvet-blitz');
@@ -187,6 +234,149 @@ test('a fresh browser shows permanent private trophies and never caches them loc
   app.run('trophies.setAccount(null)');
   assert.equal(app.get('trophy-account').hidden, true);
   assert.equal(app.get('trophy-account-list').children.length, 0);
+});
+
+const rankedIDs = ['pro', 'elite', 'ten', 'five', 'upset', 'giant', 'first', 'top-ten'].map(id => `h2h-${id}`);
+const rankedNames = ['Called Up', 'Gold Jacket', 'Ten Straight', 'Rebuild Year', 'Any Given Sunday', 'Giant Slayer', 'King of the Hill', 'Playoff Picture'];
+const flush = () => new Promise(setImmediate);
+
+test('the signed-in ranked shelf shows eight criteria and counts only known server trophies', async () => {
+  const app = draftWithTrophies(undefined, false, {}, {accountTrophies: async () => [
+    {id: 'h2h-pro', source: 'server'}, {id: 'h2h-pro', source: 'server'},
+    {id: 'h2h-first', source: 'legacy'}, {id: 'h2h-unknown', source: 'server'},
+    {id: 'homecoming', source: 'legacy'},
+  ]});
+  app.run('trophies.setAccount("velvet-blitz")');
+  app.click('trophy-open');
+  await flush();
+  const rows = app.get('ranked-badge-list').children;
+  assert.deepEqual(Array.from(rows, row => row.children[1].children[0].textContent), rankedNames);
+  assert.deepEqual(Array.from(rows, row => row.dataset.badge), rankedIDs);
+  for (const [i, pattern] of [/into Pro/, /into Elite/, /10 ranked games in a row/, /5 ranked games in a row/, /at least one league/, /at least two leagues/, /#1.*at least one ranked match/, /top 10/].entries()) {
+    assert.match(rows[i].children[1].children[1].textContent, pattern);
+  }
+  assert.equal(app.get('ranked-badge-progress').textContent, '1 of 8 ranked badges earned');
+  assert.match(app.get('ranked-badge-rules').textContent, /Standard and Pro.*separate ladders.*one ladder.*account-wide/i);
+  assert.match(rows[0].className, /is-earned/);
+  assert.match(rows[6].className, /is-locked/);
+  assert.equal(app.get('trophy-account-list').children.length, 1);
+  assert.equal(app.get('trophy-progress').textContent, '0 of 2 earned');
+  assert.deepEqual(app.earned(), []);
+});
+
+test('Legendary requires King of the Hill from the signed-in account and preserves the solo theme on logout', async () => {
+  const shared = {stored: JSON.stringify({theme: 'reverse', earned: {winless: {until: Date.now() + 60_000}}})};
+  const app = draftWithTrophies(undefined, false, shared, {accountTrophies: async () => [
+    {id: 'h2h-first', source: 'server'},
+  ]});
+  const theme = () => app.get('theme-list').children.find(tile => tile.id === 'equip-legendary');
+  app.click('trophy-open');
+  app.click('theme-tab');
+  assert.equal(theme().disabled, true);
+  assert.match(theme().children[1].children[2].textContent, /King of the Hill/);
+  assert.match(theme().children[1].children[1].textContent, /either ranked ladder/);
+  app.run('trophies.setAccount("velvet-blitz")');
+  await flush();
+  assert.equal(theme().disabled, false);
+  theme().listeners.click();
+  assert.equal(app.run('document.documentElement.dataset.theme'), 'legendary');
+  app.click('trophy-export');
+  const backup = await app.backup();
+  assert.equal(backup.theme, 'reverse');
+  assert.deepEqual(Object.keys(backup.earned), ['winless']);
+  assert.equal(JSON.parse(shared.stored).theme, 'reverse');
+  app.click('trophy-close');
+  assert.equal(app.run('document.documentElement.dataset.theme'), 'legendary');
+  app.run('trophies.setAccount(null)');
+  assert.equal(app.run('document.documentElement.dataset.theme'), 'reverse');
+  assert.equal(app.get('ranked-badge-shelf').hidden, true);
+  assert.equal(app.get('ranked-badge-list').children.length, 0);
+  app.click('trophy-open');
+  app.click('theme-tab');
+  assert.equal(theme().disabled, true);
+});
+
+test('a stale ranked reply cannot unlock the theme after logout or account switch', async () => {
+  let deliver;
+  const oldReply = new Promise(resolve => { deliver = resolve; });
+  let oldSignal;
+  const app = draftWithTrophies(undefined, false, {}, {
+    accountTrophies: url => url.endsWith('velvet-blitz') ? oldReply : [{id: 'h2h-first', source: 'legacy'}],
+    observeRequest(url, options) {
+      if (url.endsWith('velvet-blitz')) {
+        assert.equal(options.credentials, 'same-origin');
+        assert.equal(options.cache, 'no-store');
+        oldSignal = options.signal;
+      }
+    },
+  });
+  app.run('trophies.setAccount("velvet-blitz")');
+  app.click('trophy-open');
+  assert.match(app.get('ranked-badge-progress').textContent, /Loading/);
+  app.run('trophies.setAccount(null)');
+  assert.equal(oldSignal.aborted, true);
+  app.run('trophies.setAccount("other-player")');
+  await flush();
+  deliver([{id: 'h2h-first', source: 'server'}]);
+  await flush();
+  assert.equal(app.get('ranked-badge-progress').textContent, '0 of 8 ranked badges earned');
+  app.click('theme-tab');
+  assert.equal(app.get('theme-list').children.find(tile => tile.id === 'equip-legendary').disabled, true);
+});
+
+test('a pending entitlement refresh cannot equip Legendary before the room closes', async () => {
+  let rejectRefresh;
+  let reads = 0;
+  const app = draftWithTrophies(undefined, false, {}, {
+    accountTrophies: async () => ++reads === 1 ? [{id: 'h2h-first', source: 'server'}] :
+      new Promise((_, reject) => { rejectRefresh = reject; }),
+  });
+  const tile = () => app.get('theme-list').children.find(node => node.id === 'equip-legendary');
+  app.run('trophies.setAccount("velvet-blitz")');
+  app.click('trophy-open');
+  await flush();
+  app.click('theme-tab');
+  assert.equal(tile().disabled, false);
+  const staleClick = tile().listeners.click;
+  app.click('trophy-close');
+  app.click('trophy-open');
+  app.click('theme-tab');
+  assert.equal(tile().disabled, true);
+  staleClick();
+  app.click('trophy-close');
+  rejectRefresh(new Error('unavailable'));
+  await flush();
+  assert.equal(app.run('document.documentElement.dataset.theme'), 'light');
+});
+
+test('a failed entitlement refresh falls back to the previously selected solo theme', async () => {
+  let unavailable = false;
+  const shared = {stored: JSON.stringify({theme: 'reverse', earned: {winless: {until: Date.now() + 60_000}}})};
+  const app = draftWithTrophies(undefined, false, shared, {accountTrophies: async () => {
+    if (unavailable) throw new Error('Read failed');
+    return [{id: 'h2h-first', source: 'server'}];
+  }});
+  app.run('trophies.setAccount("velvet-blitz")');
+  app.click('trophy-open');
+  await flush();
+  app.click('theme-tab');
+  app.get('theme-list').children.find(tile => tile.id === 'equip-legendary').listeners.click();
+  app.click('trophy-close');
+  unavailable = true;
+  app.click('trophy-open');
+  await flush();
+  assert.match(app.get('ranked-badge-progress').textContent, /Couldn’t load/);
+  assert.equal(app.run('document.documentElement.dataset.theme'), 'reverse');
+  assert.equal(JSON.parse(shared.stored).theme, 'reverse');
+});
+
+test('browser storage and backups cannot grant Legendary or ranked badges', () => {
+  const forged = {version: 1, earned: {'h2h-first': {until: now + 100}, winless: {until: now + 100}}, theme: 'legendary'};
+  const fresh = logic.trophyState(null, now, origin);
+  for (const state of [logic.trophyState(forged, now, origin), logic.restoreTrophyBackup(JSON.stringify(forged), fresh, now, origin)]) {
+    assert.equal(state.theme, 'light');
+    assert.deepEqual(Object.keys(state.earned), ['winless']);
+  }
 });
 
 test('a successful poll saves the award immediately without revealing it in the open Trophy Room', async () => {
@@ -414,7 +604,7 @@ test('mode badge text meets WCAG AA against every theme signal color', () => {
       .map((s) => s <= .04045 ? s / 12.92 : ((s + .055) / 1.055) ** 2.4)
       .reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);
   };
-  for (const theme of ['light', 'dynasty', 'reverse', 'emerald', 'triage']) {
+  for (const theme of ['light', 'dynasty', 'reverse', 'emerald', 'triage', 'legendary']) {
     const palette = {...base, ...(theme === 'light' ? {} : declarations(trophyCSS, `html[data-theme="${theme}"]`))};
     const resolve = (value) => value.startsWith('var(') ? resolve(palette[value.slice(4, -1)]) : value;
     const [low, high] = [badge.color, badge.background].map(resolve).map(luminance).sort((a, b) => a - b);

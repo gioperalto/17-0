@@ -53,7 +53,7 @@ function initH2HIdentity(root, request, {onSession, onMatch} = {}) {
   }
 
   function publishSession() {
-    if (!active || player === undefined) return;
+    if (player === undefined) return;
     const session = confirmingRecovery ? null : player;
     const handle = session?.handle ?? null;
     if (reported === handle) return;
@@ -106,10 +106,9 @@ function initH2HIdentity(root, request, {onSession, onMatch} = {}) {
     }).finally(() => {
       pending = undefined;
       if (issuing && !recovery) protectCode(false);
-      if (active) {
-        render();
-        publishSession();
-      }
+      if (active) render();
+      // Account changes also affect the profile outside the lobby.
+      publishSession();
     });
     return pending;
   }
@@ -201,14 +200,19 @@ function initH2HIdentity(root, request, {onSession, onMatch} = {}) {
   }
 
   function renderProfile() {
-    const {handle, score, tier, wins, losses, achievements} = profile;
+    const {handle, score, league, wins, losses, achievements} = profile;
     node('h2', handle);
-    node('p', `Score: ${score} · Tier: ${tier} · Ranked record: ${wins}–${losses}`);
-    node('h3', 'Verified achievements');
-    if (achievements?.length) {
+    if (Number.isSafeInteger(profile.rank) && profile.rank > 0) node('p', `Standard rank: #${profile.rank}`);
+    node('p', `${league ? `${league} · ` : ''}Ranked score: ${score} · Ranked record: ${wins}–${losses}`);
+    if (profile.pro) node('p', `Pro rank: #${profile.pro.rank} · ${profile.pro.league || ""} · Score: ${profile.pro.score} · Ranked record: ${profile.pro.wins}–${profile.pro.losses}`);
+    node('h3', 'Achievements');
+    const badges = profile.badges ?? achievements?.map(id => ({name: id, source: 'server'}));
+    if (badges?.length) {
       const list = node('ul');
-      achievements.forEach(id => node('li', id, list));
-    } else node('p', 'No verified achievements yet.');
+      for (const {name, source} of badges) {
+        node('li', source === 'legacy' ? `${name} · Browser import` : name, list);
+      }
+    } else node('p', 'No achievements on this profile yet.');
     node('a', 'Public profile link').href = `/?player=${encodeURIComponent(handle)}`;
     if (player && player.handle !== handle) {
       button('Add contact', () => run(async () => {

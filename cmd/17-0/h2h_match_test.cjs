@@ -63,6 +63,19 @@ test('resume a match and lock a non-default receiver by its current revision and
   assert.equal(button('Other Receiver'), undefined);
 });
 
+test('Pro picks submit only the slot and do not show player choices', async t => {
+  const draft = match({mode: 'pro'});
+  draft.draft.eligible_slots = ['WR2'];
+  const {root, ui, button} = mount(t, async (_path, method, body) => {
+    if (method === 'POST') assert.deepEqual(body, {revision: 0, slot: 'WR2'});
+    return draft;
+  });
+  await ui.openMatch(draft.id);
+  assert.doesNotMatch(root.text, /Top Receiver|Other Receiver/);
+  assert.equal(button('Pick QB'), undefined);
+  await button('Pick WR2').click();
+});
+
 const httpError = status => Object.assign(new Error(`HTTP ${status}`), {status});
 
 test('a stale revision refreshes the draft without replaying the rejected pick', async t => {
@@ -100,7 +113,7 @@ test('a zero local clock does not block picks or manufacture a result', async t 
     assert.deepEqual(body, {slot: 'WR2', revision: 0});
     return match({status: 'settled', draft: {...draft.draft, draw: null, choices: {}}, result: {
       winner: 'Visitor-42', win_probability: 0, opponent_roster: roster,
-      score_before: 1000, score_after: 984,
+      score_before: 1000, score_after: 984, league_before: 'Pro League', league_after: 'Starter League',
     }});
   });
   await ui.openMatch(draft.id);
@@ -109,7 +122,8 @@ test('a zero local clock does not block picks or manufacture a result', async t 
   await button('Pick top choice: Top Receiver').click();
   assert.match(root.text, /Winner: Visitor-42/);
   assert.ok(root.text.includes(`Your win probability: ${new Intl.NumberFormat(undefined, {style: 'percent'}).format(0)}`));
-  assert.match(root.text, /1000 \(Playmaker\) → 984 \(Starter\) · -16/);
+  assert.match(root.text, /1000 \(Pro League\) → 984 \(Starter League\) · -16/);
+  assert.match(root.text, /Standard draft: See the eligible players before you pick/);
   assert.match(root.text, /Visitor-42's roster/);
   assert.doesNotMatch(root.text, /seconds on this clock/);
 });
@@ -196,6 +210,6 @@ test('two clients draft and settle through the real HTTP handlers', {skip: !orig
   aliceUI.ui.stop();
   await aliceUI.ui.start();
   assert.ok(aliceUI.root.text.includes(winner), 'settled result must resume after reopening');
-  assert.match(aliceUI.root.text, /Ranked score: 1000 \(Playmaker\)/);
+  assert.match(aliceUI.root.text, /Ranked score: 1000 \(Pro League\)/);
   assert.ok(aliceUI.root.text.includes(`${bob.handle}'s roster`));
 });

@@ -187,23 +187,76 @@
   <dialog id="h2h-lobby" aria-labelledby="h2h-title" aria-describedby="h2h-beta-notice">
     <header class="trophy-heading">
       <div><p class="eyebrow">Online play</p><h2 id="h2h-title" class="title is-4">Head to Head Beta</h2></div>
-      <button class="button secondary" type="button" id="h2h-close" aria-label="Close Head to Head Beta" autofocus>×</button>
+      <div class="h2h-header-actions">
+        <div id="h2h-mode-toggle" class="h2h-mode-toggle" role="group" aria-label="Ranked lobby mode" hidden>
+          <button class="button secondary" type="button" id="h2h-mode-standard" aria-pressed="true">Standard</button>
+          <button class="button secondary" type="button" id="h2h-mode-pro" aria-pressed="false">Pro</button>
+        </div>
+        <button class="button secondary" type="button" id="h2h-close" aria-label="Close Head to Head Beta" autofocus>×</button>
+      </div>
     </header>
     <p id="h2h-beta-notice">Accounts, ranked records, and trophies saved to your account may be reset during the beta.</p>
     <div class="h2h-nav" role="group" aria-label="Head-to-head view">
       <button class="button secondary" type="button" id="h2h-account-tab" aria-pressed="true">Account</button>
       <button class="button secondary" type="button" id="h2h-match-tab" aria-pressed="false" hidden>Match room</button>
+      <button class="button secondary" type="button" id="h2h-leaderboard-tab" aria-pressed="false">Leaderboard</button>
     </div>
     <section id="h2h-account-view" aria-label="Player account"></section>
+    <p id="h2h-presence" class="h2h-presence" role="status" hidden><span id="h2h-presence-count"></span></p>
     <section id="h2h-match-view" aria-label="Match room" hidden></section>
+    <section id="h2h-leaderboard-view" aria-labelledby="h2h-leaderboard-title" hidden>
+      <h3 class="title is-5" id="h2h-leaderboard-title">Ranked leaderboard</h3>
+      <div class="h2h-nav" role="group" aria-label="Ranked mode">
+        <button class="button secondary" type="button" id="h2h-leaderboard-standard" aria-pressed="true">Standard</button>
+        <button class="button secondary" type="button" id="h2h-leaderboard-pro" aria-pressed="false">Pro</button>
+      </div>
+      <p>Top 100 per mode. Ties in score are broken by most wins, then fewest losses, then handle.</p>
+      <p id="h2h-leaderboard-status" role="status" tabindex="-1"></p>
+      <table class="h2h-standings" id="h2h-leaderboard-table" aria-label="Ranked standings" hidden>
+        <thead><tr><th scope="col">Rank</th><th scope="col">Player</th><th scope="col">Score</th><th scope="col">W–L</th></tr></thead>
+        <tbody id="h2h-leaderboard-rows"></tbody>
+      </table>
+      <nav aria-label="Leaderboard pages">
+        <button class="button secondary" type="button" id="h2h-leaderboard-prev" disabled>Previous</button>
+        <button class="button secondary" type="button" id="h2h-leaderboard-next" disabled>Next</button>
+        <button class="button secondary" type="button" id="h2h-leaderboard-retry" hidden>Retry</button>
+      </nav>
+    </section>
   </dialog>
   <dialog id="trophy-room" aria-labelledby="trophy-title">
     <div class="trophy-panel">
       <header class="trophy-heading">
-        <div><p class="eyebrow">The locker room</p><h2 id="trophy-title">Trophy Room</h2></div>
+        <div><p class="eyebrow" id="trophy-kicker">The locker room</p><h2 id="trophy-title">Trophy Room</h2></div>
         <button class="button secondary" id="trophy-close" type="button" aria-label="Close Trophy Room" autofocus>×</button>
       </header>
-      <div class="trophy-switch" role="group" aria-label="Trophy Room view">
+      <section class="player-profile" id="player-profile" aria-labelledby="profile-handle" hidden>
+        <header class="profile-header">
+          <div><p class="eyebrow">Head to Head</p><h3 id="profile-handle"></h3></div>
+          <button class="button primary" id="profile-share" type="button">Share my profile</button>
+        </header>
+        <section id="profile-stats" hidden aria-label="Standard standings">
+          <h4>Standard</h4>
+          <dl class="profile-stats">
+          <div><dt>League</dt><dd id="profile-league"></dd></div>
+          <div><dt>Ranked score</dt><dd id="profile-score"></dd></div>
+          <div><dt>Ranked record</dt><dd id="profile-record"></dd></div>
+          <div id="profile-rank-row" hidden><dt>Rank</dt><dd id="profile-rank"></dd></div>
+          </dl>
+        </section>
+        <section id="profile-pro-standing" hidden aria-label="Pro standings">
+          <h4>Pro</h4>
+          <dl class="profile-stats">
+            <div><dt>League</dt><dd id="profile-pro-league"></dd></div>
+            <div><dt>Ranked score</dt><dd id="profile-pro-score"></dd></div>
+            <div><dt>Ranked record</dt><dd id="profile-pro-record"></dd></div>
+            <div><dt>Rank</dt><dd id="profile-pro-rank"></dd></div>
+          </dl>
+        </section>
+        <p id="profile-status" role="status" hidden></p>
+        <p id="profile-share-status" role="status" hidden></p>
+        <label id="profile-share-fallback" hidden>Public profile link <input type="url" id="profile-share-url" readonly></label>
+      </section>
+      <div class="trophy-switch" role="group" aria-label="Trophy and theme views">
         <button class="button secondary" type="button" id="trophy-tab" aria-pressed="true">Achievements</button>
         <button class="button secondary" type="button" id="theme-tab" aria-pressed="false">Themes</button>
       </div>
@@ -223,8 +276,14 @@
         <h3 id="trophy-account-title">Saved to your account</h3>
         <p id="trophy-account-summary" role="status"></p>
         <ul id="trophy-account-list" class="trophy-list" role="list"></ul>
-        <button class="button secondary" type="button" id="trophy-save-account">Save browser trophies to account</button>
+        <button class="button secondary" type="button" id="trophy-save-account">Save browser badges to public profile</button>
         <p id="trophy-account-status" role="status"></p>
+      </section>
+      <section id="ranked-badge-shelf" aria-labelledby="ranked-badge-title" hidden>
+        <h3 id="ranked-badge-title">Ranked Badges</h3>
+        <p id="ranked-badge-rules"></p>
+        <p id="ranked-badge-progress" role="status"></p>
+        <ul id="ranked-badge-list" class="trophy-list" role="list"></ul>
       </section>
       <p class="trophy-footnote">Browser unlocks last seven days. Account trophies don’t expire. Backups keep the original browser expiry and don’t include your roster.</p>
     </div>

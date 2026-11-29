@@ -92,6 +92,20 @@ test('creation keeps the one-time code in memory, warns on unload, and clears it
   f.done();
 });
 
+test('completed sign-out updates account consumers after the lobby closes', async () => {
+  let finish;
+  const logout = new Promise(resolve => { finish = resolve; });
+  const f = fixture([get(me, player), post('/api/identity/logout', {}, logout)]);
+  await f.identity.start();
+  const pending = f.click('Sign out');
+  f.identity.stop();
+  finish(null);
+  await pending;
+  assert.deepEqual(f.sessions, [player, null]);
+  assert.equal(f.text(), '');
+  f.done();
+});
+
 test('recovery retains the replacement until confirmation succeeds', async () => {
   const f = fixture([
     get(me, error(401, 'identity_required')),
@@ -126,14 +140,15 @@ test('recovery retains the replacement until confirmation succeeds', async () =>
 
 const contacts = '/api/h2h/contacts';
 const challenges = '/api/h2h/challenges';
-const other = {handle: 'player-0000000002', score: 0, tier: 1, wins: 0, losses: 3, achievements: ['elite']};
+const other = {handle: 'player-0000000002', score: 0, tier: 1, league: 'Garbage Time', wins: 0, losses: 3, achievements: ['elite'], badges: [{id: 'elite', name: 'All-Pro Assembly', source: 'server'}, {id: 'perfect', name: 'The Perfect Script', source: 'legacy'}]};
 const otherProfile = `/api/h2h/profiles/${other.handle}`;
 
 test('public profile opens without a session and links to the public route only', async () => {
   const f = fixture([get(me, error(401)), get(otherProfile, other)]);
   await f.identity.showProfile(other.handle);
-  assert.match(f.text(), /Score: 0/);
-  assert.match(f.text(), /elite/);
+  assert.match(f.text(), /Garbage Time · Ranked score: 0/);
+  assert.match(f.text(), /All-Pro Assembly/);
+  assert.match(f.text(), /The Perfect Script.*Browser import/);
   assert.equal(f.find('a', 'Public profile link').href, `/?player=${other.handle}`);
   assert.doesNotMatch(f.text(), /Add contact|Send unranked challenge/);
   f.done();

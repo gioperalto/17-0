@@ -12,6 +12,11 @@ const (
 	StartingScore = 1000
 )
 
+// LeagueName returns the player-facing name for the score's league.
+func LeagueName(score int) string {
+	return [...]string{"Garbage Time", "Starter League", "Pro League", "All-Pro League", "Elite League"}[League(score)-1]
+}
+
 // League returns the one-based tier for a score, from lowest to highest.
 func League(score int) int {
 	switch {

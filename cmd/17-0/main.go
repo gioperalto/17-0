@@ -105,6 +105,7 @@ func (app *application) onlineHandler(ctx context.Context) (http.Handler, func()
 	}
 	app.accounts, app.h2h = accounts, h2h
 	worker, cancel := context.WithCancel(ctx)
+	h2h.presenceContext = worker
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -183,6 +184,13 @@ func (app *application) handler() http.Handler {
 	registerAchievements(mux, origin, key)
 	app.accounts.register(mux)
 	registerH2H(mux, app.h2h)
+	if app.h2h != nil && app.h2h.presenceContext != nil {
+		mux.HandleFunc("GET /api/h2h/presence", presenceByMode(app.h2h.presenceContext, app.accounts.current))
+	} else {
+		mux.HandleFunc("GET /api/h2h/presence", func(w http.ResponseWriter, r *http.Request) {
+			gameError(w, http.StatusServiceUnavailable, "online_unavailable")
+		})
+	}
 	registerSocial(mux, app.accounts, app.h2h.createUnrankedMatch, app.h2h)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")

@@ -50,7 +50,7 @@ func registerAchievementShare(mux *http.ServeMux, origin string, key shareKey) {
 		w.Header().Set("Cache-Control", "no-store")
 		id := r.PathValue("id")
 		var award achievement
-		for _, a := range achievementCatalog {
+		for _, a := range soloAchievementCatalog {
 			if a.ID == id {
 				award = a
 				break
