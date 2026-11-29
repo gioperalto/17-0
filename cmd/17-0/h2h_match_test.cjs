@@ -182,7 +182,9 @@ test('a zero local clock does not block picks or manufacture a result', async t 
     if (method === 'GET') return draft;
     assert.deepEqual(body, {slot: 'WR2', revision: 0});
     return match({status: 'settled', draft: {...draft.draft, draw: null, choices: {}}, result: {
-      winner: 'Visitor-42', win_probability: 0, opponent_roster: roster,
+      winner: 'Visitor-42', win_probability: 0,
+      opponent_franchise: {franchise: 'MIA', name: 'Miami Dolphins', season: 1984},
+      opponent_roster: roster.map((r,i) => i ? r : {...r, pick: {draw, player: candidates[0]}}),
       score_before: 1000, score_after: 984, league_before: 'Pro League', league_after: 'Starter League',
     }});
   });
@@ -200,6 +202,11 @@ test('a zero local clock does not block picks or manufacture a result', async t 
   const tabs = root.find(node => node.attributes.role === 'tablist').children;
   const panels = tabs.map(tab => root.find(node => node.id === tab.attributes['aria-controls']));
   assert.deepEqual(panels.map(panel => panel.hidden), [false, true]);
+  assert.match(panels[0].text, /1990 Buffalo Bills/);
+  assert.doesNotMatch(panels[0].text, /Miami Dolphins|Top Receiver/);
+  assert.match(panels[1].text, /1984 Miami Dolphins.*Top Receiver/);
+  assert.doesNotMatch(panels[1].text, /Buffalo Bills/);
+  assert.doesNotMatch(root.text, /No further draws/);
   tabs[0].listeners.keydown({key: 'ArrowRight', preventDefault() {}});
   assert.equal(tabs[1].ownerDocument.activeElement, tabs[1]);
   assert.equal(tabs[1].attributes['aria-selected'], 'true');
@@ -320,6 +327,9 @@ test('two clients draft and settle through the real HTTP handlers', {skip: !orig
   await finish(bob.request, await bob.request(path));
   const settled = await finish(alice.request, updated);
   assert.equal(settled.status, 'settled');
+  const bobResult = await bob.request(path);
+  assert.deepEqual(settled.result.opponent_franchise, bobResult.draft.franchise);
+  assert.deepEqual(bobResult.result.opponent_franchise, settled.draft.franchise);
   const winner = settled.result.winner === alice.handle ? 'You won' : 'Opponent won';
   await waitFor(() => aliceUI.root.text.includes(winner));
   assert.ok(aliceUI.root.text.includes(winner), 'active view must poll for settlement');

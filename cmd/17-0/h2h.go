@@ -95,13 +95,14 @@ type h2hMatchView struct {
 }
 
 type h2hResultView struct {
-	Winner         string     `json:"winner"`
-	WinProbability float64    `json:"win_probability"`
-	OpponentRoster []gameSlot `json:"opponent_roster"`
-	ScoreBefore    *int       `json:"score_before,omitempty"`
-	ScoreAfter     *int       `json:"score_after,omitempty"`
-	LeagueBefore   string     `json:"league_before,omitempty"`
-	LeagueAfter    string     `json:"league_after,omitempty"`
+	Winner            string     `json:"winner"`
+	WinProbability    float64    `json:"win_probability"`
+	OpponentFranchise gamePair   `json:"opponent_franchise"`
+	OpponentRoster    []gameSlot `json:"opponent_roster"`
+	ScoreBefore       *int       `json:"score_before,omitempty"`
+	ScoreAfter        *int       `json:"score_after,omitempty"`
+	LeagueBefore      string     `json:"league_before,omitempty"`
+	LeagueAfter       string     `json:"league_after,omitempty"`
 }
 
 func (api *h2hAPI) roster(d draft.State, standard bool) []gameSlot {
@@ -164,7 +165,7 @@ func (api *h2hAPI) view(v headtohead.View) h2hMatchView {
 	out := h2hMatchView{ID: v.ID, Status: "drafting", Ranked: v.Ranked, Mode: v.Mode, Deadline: v.Deadline, Opponent: v.Opponent, OpponentReady: v.OpponentReady, Draft: d}
 	if v.Result != nil {
 		out.Status = "settled"
-		out.Result = &h2hResultView{Winner: v.Result.Winner, WinProbability: v.Result.WinProbability, OpponentRoster: api.roster(v.Result.OpponentDraft, standard), ScoreBefore: v.Result.ScoreBefore, ScoreAfter: v.Result.ScoreAfter}
+		out.Result = &h2hResultView{Winner: v.Result.Winner, WinProbability: v.Result.WinProbability, OpponentFranchise: pair(v.Result.OpponentDraft.Franchise), OpponentRoster: api.roster(v.Result.OpponentDraft, standard), ScoreBefore: v.Result.ScoreBefore, ScoreAfter: v.Result.ScoreAfter}
 		if out.Result.ScoreBefore != nil && out.Result.ScoreAfter != nil {
 			out.Result.LeagueBefore = headtohead.LeagueName(*out.Result.ScoreBefore)
 			out.Result.LeagueAfter = headtohead.LeagueName(*out.Result.ScoreAfter)

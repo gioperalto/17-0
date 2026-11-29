@@ -153,17 +153,19 @@ const initH2HMatch = (() => {
       return key;
     }
 
-    function draftPanels(draft, disclose) {
-      const panels = el("div", null, "draws");
+    function draftPanels(draft, disclose, {settled = false, title = "Your Franchise"} = {}) {
+      const panels = el("div", null, settled ? "h2h-result-franchise" : "draws");
       const panel = (title, value) => {
         const card = el("section", null, "box draw-panel");
         card.append(el("h3", title, "eyebrow"), el("p", value, "pair"));
         panels.append(card);
         return card;
       };
-      const franchise = panel("Your Franchise", team(draft.franchise));
-      franchise.append(el("p", "Each player gets their own franchise draw.", "slot-note"));
-      panel("Player Draw", draft.draw ? team(draft.draw) : "No further draws");
+      const franchise = panel(title, team(draft.franchise));
+      if (!settled) {
+        franchise.append(el("p", "Each player gets their own franchise draw.", "slot-note"));
+        panel("Player Draw", draft.draw ? team(draft.draw) : "No further draws");
+      }
       if (draft.division?.name) {
         const division = draft.division.name;
         const tiers = {easy: ["Easy", "light-green"], balanced: ["Balanced", "yellow"], hard: ["Hard", "red"]};
@@ -277,8 +279,16 @@ const initH2HMatch = (() => {
       const tablist = el("div", null, "h2h-roster-tabs");
       tablist.setAttribute("role", "tablist");
       tablist.setAttribute("aria-label", "Match rosters");
-      const panels = [rosterView("Your roster", draft.roster, {standard}),
-        rosterView(`${displayName(opponent)}'s roster`, result.opponent_roster, {standard})];
+      const panels = [
+        ["Your roster", draft.roster, draftPanels(draft, true, {settled: true})],
+        [`${displayName(opponent)}'s roster`, result.opponent_roster, result.opponent_franchise?.franchise
+          ? draftPanels({franchise: result.opponent_franchise}, false, {settled: true, title: "Opponent Franchise"}) : null],
+      ].map(([label, roster, franchise]) => {
+        const panel = el("div");
+        if (franchise) panel.append(franchise);
+        panel.append(rosterView(label, roster, {standard}));
+        return panel;
+      });
       const tabs = ["Your roster", "Opponent roster"].map((label, index) => {
         const tab = el("button", label, "button secondary");
         tab.type = "button";
@@ -400,7 +410,7 @@ const initH2HMatch = (() => {
         case "settled": {
           const {draft, result, opponent} = state;
           status.textContent = `${state.ranked ? "Ranked" : "Unranked"} ${state.mode === "pro" ? "Pro" : "Standard"} match vs. ${displayName(opponent)} complete.`;
-          nodes.push(scorecard(result, opponent, state.ranked), resultRosters(draft, result, opponent, state.mode !== "pro"), draftPanels(draft, true));
+          nodes.push(scorecard(result, opponent, state.ranked), resultRosters(draft, result, opponent, state.mode !== "pro"));
           buttons.append(action("Find a ranked match", "join", joinRanked, {primary: true}));
           break;
         }

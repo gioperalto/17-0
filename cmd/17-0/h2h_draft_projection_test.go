@@ -66,4 +66,21 @@ func TestH2HDraftDisplayDisclosure(t *testing.T) {
 	if locked.Draft.FranchiseRatings == nil || locked.Draft.Leadership == nil || locked.Result != nil || locked.Draft.Draw != nil {
 		t.Fatalf("Pro should reveal own franchise context after the final pick without a result: %+v", locked)
 	}
+	opponent := catalog.TeamKey{Franchise: "MIA", Season: 1984}
+	view.Result = &headtohead.Result{OpponentDraft: draft.State{Franchise: opponent}}
+	settled, err := json.Marshal(api.view(view))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var completed struct {
+		Result struct {
+			OpponentFranchise gamePair `json:"opponent_franchise"`
+		} `json:"result"`
+	}
+	if err := json.Unmarshal(settled, &completed); err != nil {
+		t.Fatal(err)
+	}
+	if completed.Result.OpponentFranchise != pair(opponent) {
+		t.Fatalf("settled result should include the opponent's own franchise: %+v", completed.Result)
+	}
 }
