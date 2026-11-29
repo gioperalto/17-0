@@ -63,7 +63,34 @@
 #h2h-lobby [role="timer"] { font: 700 1.15rem var(--mono); }
 .h2h-presence:not([hidden]) { display: flex; align-items: center; gap: .4rem; font-size: .875rem; }
 .h2h-presence::before { content: ""; width: .55rem; height: .55rem; border-radius: 50%; background: #28a85a; }
-#h2h-lobby .h2h-standings { width: 100%; margin-block: .5rem; font-variant-numeric: tabular-nums; }
+#h2h-lobby .h2h-standings { width: 100%; table-layout: fixed; margin-block: .5rem; font-variant-numeric: tabular-nums; }
+.h2h-standings thead th:nth-child(1) { width: 3rem; }
+.h2h-standings thead th:nth-child(3) { width: 3.4rem; }
+.h2h-standings thead th:nth-child(4) { width: 3.9rem; }
+#h2h-lobby .h2h-standings a { max-width: 100%; overflow-wrap: anywhere; }
+#h2h-lobby .h2h-standings :is(thead th, td:nth-child(n+3)) { white-space: nowrap; }
+.h2h-draft-brief { display: flex; flex-wrap: wrap; gap: .2rem 1rem; margin-block: .4rem .75rem; color: var(--muted); font-size: .875rem; }
+#h2h-match-view > h2 { margin-block-end: .45rem; }
+#h2h-match-view [role="status"]:empty { margin: 0; }
+.h2h-player-card { border: 1px solid var(--line); border-radius: .55rem; padding: .75rem; background: var(--quiet); }
+.h2h-player-name { font: 800 1.2rem/1.25 var(--mono); margin-block-end: .5rem; }
+.h2h-profile-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
+.h2h-note { color: var(--muted); font-size: .8rem; margin-block-start: .45rem; }
+#h2h-account-view h2 { font-size: 1.2rem; font-weight: 800; margin-block-end: .35rem; }
+#h2h-account-view h3 { font-weight: 800; margin-block: .8rem .25rem; }
+#h2h-account-view > form { padding-block-start: .65rem; border-block-start: 1px solid var(--line); }
+#h2h-account-view > form label { flex: 1 1 12rem; }
+#h2h-account-view > form input { display: block; width: 100%; }
+.h2h-social-list > li { display: flex; flex-wrap: wrap; gap: .4rem; border-block-end: 1px solid var(--line); }
+#h2h-account-view > a { color: var(--ink); text-decoration: underline; }
+#h2h-account-view > p { margin-block: .25rem; }
+@media (max-width: 390px) {
+  #h2h-lobby .h2h-nav .button { padding-inline: .55rem; font-size: .85rem; }
+  #h2h-lobby .h2h-standings { font-size: .85rem; }
+  .h2h-standings thead th:nth-child(1) { width: 2.4rem; }
+  .h2h-standings thead th:nth-child(3) { width: 2.8rem; }
+  .h2h-standings thead th:nth-child(4) { width: 3.4rem; }
+}
 #h2h-lobby .h2h-standings :is(th, td) { color: var(--ink); text-align: start; padding: .25rem; border-bottom: 1px solid var(--line); }
 #h2h-lobby .h2h-standings a { color: var(--ink); text-decoration: underline; display: inline-flex; min-height: 44px; align-items: center; }
 #h2h-leaderboard-status { margin-top: .5rem; }

@@ -187,7 +187,7 @@ test('account profile shows standings and copies only the canonical public link'
   assert.equal(app.get('trophy-open').textContent, 'My profile');
   app.click('trophy-open');
   await new Promise(setImmediate);
-  assert.equal(app.get('profile-handle').textContent, '@velvet-blitz');
+  assert.equal(app.get('profile-handle').textContent, 'velvet-blitz');
   assert.equal(app.get('profile-league').textContent, 'Pro League');
   assert.equal(app.get('profile-score').textContent, '1012');
   assert.equal(app.get('profile-record').textContent, '2–1');

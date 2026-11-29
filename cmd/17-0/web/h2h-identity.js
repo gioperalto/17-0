@@ -1,6 +1,7 @@
 "use strict";
 
 function initH2HIdentity(root, request, {onSession, onMatch} = {}) {
+  const displayName = typeof module !== "undefined" && module.exports ? require("./h2h-client.js").h2hDisplayName : h2hDisplayName;
   const doc = root.ownerDocument;
   const page = doc.defaultView;
   const identity = '/api/identity';
@@ -178,14 +179,18 @@ function initH2HIdentity(root, request, {onSession, onMatch} = {}) {
       if (failure) button('Retry account check', () => run(refreshSession));
       else notice('Checking your session…');
     } else if (player) {
-      node('p', `Signed in as ${player.handle}.`);
-      button('View my public profile', () => showProfile(player.handle));
-      node('p', 'Keep your recovery code handy before signing out.');
+      const card = node('section');
+      card.className = 'h2h-player-card';
+      node('p', displayName(player.handle), card).className = 'h2h-player-name';
+      const actions = node('div', undefined, card);
+      actions.className = 'h2h-profile-actions';
+      button('View my public profile', () => showProfile(player.handle), actions);
       button('Sign out', () => run(async () => {
         await request(`${identity}/logout`, 'POST', {});
         player = null;
         clearPrivateView();
-      }));
+      }), actions);
+      node('p', 'Keep your recovery code handy before signing out.', card).className = 'h2h-note';
     } else {
       button('Create account', () => authenticate());
       node('p', 'After you confirm your new recovery code, your old code and other sessions stop working.');
@@ -201,7 +206,7 @@ function initH2HIdentity(root, request, {onSession, onMatch} = {}) {
 
   function renderProfile() {
     const {handle, score, league, wins, losses, achievements} = profile;
-    node('h2', handle);
+    node('h2', displayName(handle));
     if (Number.isSafeInteger(profile.rank) && profile.rank > 0) node('p', `Standard rank: #${profile.rank}`);
     node('p', `${league ? `${league} · ` : ''}Ranked score: ${score} · Ranked record: ${wins}–${losses}`);
     if (profile.pro) node('p', `Pro rank: #${profile.pro.rank} · ${profile.pro.league || ""} · Score: ${profile.pro.score} · Ranked record: ${profile.pro.wins}–${profile.pro.losses}`);
@@ -254,15 +259,28 @@ function initH2HIdentity(root, request, {onSession, onMatch} = {}) {
   }
 
   function renderSocial() {
+    const byName = new Map();
+    const counterparts = challenges.map(({sender, recipient}) => recipient === player.handle ? sender : recipient);
+    for (const handle of new Set([...contacts.map(contact => contact.handle), ...counterparts, player.handle])) {
+      const name = displayName(handle);
+      byName.set(name, (byName.get(name) ?? 0) + 1);
+    }
+    function socialName(handle) {
+      const name = displayName(handle);
+      if (byName.get(name) < 2) return name;
+      const suffix = /^[a-z]+-[a-z]+-([0-9a-f]{8})$/.exec(handle)?.[1];
+      return `${name} · ${suffix ?? handle}`;
+    }
     node('h2', 'Contacts and invitations');
     button('Refresh contacts and invitations', refreshSocial);
     node('h3', 'Private contacts');
     if (contacts.length) {
       const list = node('ul');
+      list.className = 'h2h-social-list';
       for (const {handle} of contacts) {
         const item = node('li', undefined, list);
-        button(handle, () => showProfile(handle), item);
-        button(`Remove ${handle}`, () => run(async () => {
+        button(socialName(handle), () => showProfile(handle), item);
+        button(`Remove ${socialName(handle)}`, () => run(async () => {
           await request(`${social}/contacts/${encodeURIComponent(handle)}`, 'DELETE');
           contacts = contacts.filter(contact => contact.handle !== handle);
           message = 'Contact removed.';
@@ -279,7 +297,7 @@ function initH2HIdentity(root, request, {onSession, onMatch} = {}) {
     for (const {id, sender, recipient, status, expiresAt, matchId} of challenges) {
       const incoming = recipient === player.handle;
       const item = node('li', undefined, list);
-      node('p', `${incoming ? `From ${sender}` : `To ${recipient}`} — ${status}`, item);
+      node('p', `${incoming ? `From ${socialName(sender)}` : `To ${socialName(recipient)}`} — ${status}`, item);
       if (status === 'pending') {
         if (expiresAt) {
           const label = node('p', 'Expires: ', item);
@@ -309,10 +327,26 @@ function initH2HIdentity(root, request, {onSession, onMatch} = {}) {
       else if (screen === 'social') renderSocial();
       else renderAccount();
       const nav = node('nav');
+      nav.className = 'h2h-profile-actions';
       nav.setAttribute('aria-label', 'Player account navigation');
       if (screen !== 'account') button('Back to account', () => navigate('account'), nav);
       if (player && screen !== 'social') button('Contacts and invitations', openSocial, nav);
-      form('Public handle', 'Find profile', showProfile);
+      if (screen === 'account') form('Profile link or handle', 'Find profile', value => {
+        let handle = value;
+        if (value.startsWith('/?')) {
+          handle = new URLSearchParams(value.slice(2).split('#', 1)[0]).get('player');
+        } else if (!/^[a-z0-9-]{1,64}$/.test(value)) {
+          try {
+            const link = new URL(value);
+            handle = /^https?:$/.test(link.protocol) && link.pathname === '/' ? link.searchParams.get('player') : null;
+          } catch { handle = null; }
+        }
+        if (!handle || !/^[a-z0-9-]{1,64}$/.test(handle)) {
+          failure = 'Paste a profile link or its full handle.';
+          return render();
+        }
+        return showProfile(handle);
+      });
     }
     if (focused) {
       const heading = root.querySelector?.('h2');

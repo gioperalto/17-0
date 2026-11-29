@@ -1,6 +1,7 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {initH2HMatch} = require('./web/h2h-match.js');
+const {h2hDisplayName} = require('./web/h2h-client.js');
 
 class Element {
   constructor(ownerDocument, tagName) {
@@ -53,7 +54,7 @@ test('resume a match and lock a non-default receiver by its current revision and
   await ui.start();
   assert.match(root.text, /Buffalo Bills/);
   assert.match(root.text, /San Francisco 49ers/);
-  assert.match(root.text, /Visitor-42/);
+  assert.match(root.text, /Visitor 42/);
   await button('Other Receiver').click();
   assert.deepEqual(calls, [
     ['/api/h2h/queue', 'GET', undefined], [matchPath, 'GET', undefined],
@@ -118,14 +119,24 @@ test('a zero local clock does not block picks or manufacture a result', async t 
   });
   await ui.openMatch(draft.id);
   assert.match(root.text, /0 seconds on this clock/);
-  assert.doesNotMatch(root.text, /Winner:|Visitor-42's roster/);
+  assert.doesNotMatch(root.text, /You won|Opponent won|Visitor 42's roster/);
   await button('Pick top choice: Top Receiver').click();
-  assert.match(root.text, /Winner: Visitor-42/);
+  assert.match(root.text, /Opponent won/);
   assert.ok(root.text.includes(`Your win probability: ${new Intl.NumberFormat(undefined, {style: 'percent'}).format(0)}`));
   assert.match(root.text, /1000 \(Pro League\) → 984 \(Starter League\) · -16/);
-  assert.match(root.text, /Standard draft: See the eligible players before you pick/);
-  assert.match(root.text, /Visitor-42's roster/);
+  assert.match(root.text, /Standard · See player choices/);
+  assert.match(root.text, /Visitor 42's roster/);
   assert.doesNotMatch(root.text, /seconds on this clock/);
+});
+
+test('players with the same display name see the result from their own perspective', async t => {
+  const winner = 'velvet-blitz-deadbeef', loser = 'velvet-blitz-12345678';
+  for (const [opponent, label] of [[loser, 'You won'], [winner, 'Opponent won']]) {
+    const state = match({status: 'settled', opponent, result: {winner, win_probability: 0.5, opponent_roster: roster}});
+    const {root, ui} = mount(t, async () => state);
+    await ui.openMatch(state.id);
+    assert.ok(root.text.includes(label));
+  }
 });
 
 test('stopping ignores a late response from a previously opened match', async t => {
@@ -140,8 +151,8 @@ test('stopping ignores a late response from a previously opened match', async t 
   await ui.start();
   returnMatch(match());
   await pending;
-  assert.match(root.text, /Ready to search/);
-  assert.doesNotMatch(root.text, /Visitor-42/);
+  assert.match(root.text, /Find a ranked match/);
+  assert.doesNotMatch(root.text, /Visitor 42/);
 });
 
 // Point at an isolated loopback instance with at least two WR choices per draw.
@@ -177,7 +188,7 @@ test('two clients draft and settle through the real HTTP handlers', {skip: !orig
   assert.equal(assigned.status, 'matched');
   const path = `/api/h2h/matches/${assigned.match_id}`;
   await aliceUI.button('Cancel search').click();
-  assert.ok(aliceUI.root.text.includes(bob.handle));
+  assert.ok(aliceUI.root.text.includes(h2hDisplayName(bob.handle)));
   const initial = await alice.request(path);
   assert.ok(initial.draft.choices.WR2.length >= 2);
   const alternative = initial.draft.choices.WR2[1];
@@ -193,7 +204,7 @@ test('two clients draft and settle through the real HTTP handlers', {skip: !orig
   const updated = await alice.request(path);
   assert.equal(updated.draft.revision, 1);
   assert.equal(updated.draft.roster.find(slot => slot.slot === 'WR2').pick.player.id, alternative.id);
-  assert.doesNotMatch(aliceUI.root.text, /Winner:/);
+  assert.doesNotMatch(aliceUI.root.text, /You won|Opponent won/);
 
   async function finish(request, view) {
     for (const {slot} of view.draft.roster.filter(row => !row.pick)) {
@@ -204,12 +215,12 @@ test('two clients draft and settle through the real HTTP handlers', {skip: !orig
   await finish(bob.request, await bob.request(path));
   const settled = await finish(alice.request, updated);
   assert.equal(settled.status, 'settled');
-  const winner = `Winner: ${settled.result.winner}`;
+  const winner = settled.result.winner === alice.handle ? 'You won' : 'Opponent won';
   await waitFor(() => aliceUI.root.text.includes(winner));
   assert.ok(aliceUI.root.text.includes(winner), 'active view must poll for settlement');
   aliceUI.ui.stop();
   await aliceUI.ui.start();
   assert.ok(aliceUI.root.text.includes(winner), 'settled result must resume after reopening');
   assert.match(aliceUI.root.text, /Ranked score: 1000 \(Pro League\)/);
-  assert.ok(aliceUI.root.text.includes(`${bob.handle}'s roster`));
+  assert.ok(aliceUI.root.text.includes(`${h2hDisplayName(bob.handle)}'s roster`));
 });

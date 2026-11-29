@@ -147,10 +147,39 @@ test('public profile opens without a session and links to the public route only'
   const f = fixture([get(me, error(401)), get(otherProfile, other)]);
   await f.identity.showProfile(other.handle);
   assert.match(f.text(), /Garbage Time · Ranked score: 0/);
+  assert.match(f.text(), /Player 0000000002/);
+  assert.doesNotMatch(f.text(), /player-0000000002/);
   assert.match(f.text(), /All-Pro Assembly/);
   assert.match(f.text(), /The Perfect Script.*Browser import/);
   assert.equal(f.find('a', 'Public profile link').href, `/?player=${other.handle}`);
   assert.doesNotMatch(f.text(), /Add contact|Send unranked challenge/);
+  f.done();
+});
+
+test('profile lookup accepts the same relative link shown on a profile', async () => {
+  const f = fixture([get(me, player), get(otherProfile, other)]);
+  await f.identity.start();
+  f.find('input').value = `/?player=${other.handle}`;
+  await f.submit();
+  assert.equal(f.find('a', 'Public profile link').href, `/?player=${other.handle}`);
+  f.done();
+});
+
+test('same-name contacts and invitation senders remain distinguishable', async () => {
+  const a = 'velvet-blitz-deadbeef', b = 'velvet-blitz-12345678';
+  const incoming = sender => ({id: sender, sender, recipient: player.handle, status: 'pending'});
+  const f = fixture([
+    get(me, player), get(contacts, {contacts: [{handle: a}, {handle: b}]}),
+    get(challenges, {challenges: [incoming(a), incoming(b)]}),
+    ['DELETE', `${contacts}/${b}`, undefined, undefined],
+  ]);
+  await f.identity.start();
+  await f.click('Contacts and invitations');
+  assert.match(f.text(), /From Velvet Blitz · deadbeef/);
+  assert.match(f.text(), /From Velvet Blitz · 12345678/);
+  await f.click('Remove Velvet Blitz · 12345678');
+  f.find('button', 'Remove Velvet Blitz · deadbeef');
+  assert.doesNotMatch(f.text(), /Remove Velvet Blitz · 12345678/);
   f.done();
 });
 
@@ -166,7 +195,7 @@ test('contacts can be added from a profile and removed from the private list', a
   await f.click('Add contact');
   assert.match(f.text(), /Contact added/);
   await f.click('Contacts and invitations');
-  await f.click(`Remove ${other.handle}`);
+  await f.click('Remove Player 0000000002');
   assert.match(f.text(), /No contacts yet/);
   assert.doesNotMatch(f.text(), new RegExp(other.handle));
   f.done();
@@ -223,7 +252,7 @@ test('an expired session clears the private contacts view and reports sign-out',
   ]);
   await f.identity.start();
   await f.click('Contacts and invitations');
-  await f.click(`Remove ${other.handle}`);
+  await f.click('Remove Player 0000000002');
   assert.match(f.text(), /Sign in again/);
   assert.doesNotMatch(f.text(), new RegExp(other.handle));
   assert.deepEqual(f.sessions, [player, null]);

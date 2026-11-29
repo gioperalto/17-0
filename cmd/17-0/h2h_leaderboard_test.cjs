@@ -29,6 +29,7 @@ function fixture(...responses) {
     get activeElement() { return active; },
   };
   vm.runInNewContext(source, {
+    h2hDisplayName: require("./web/h2h-client.js").h2hDisplayName,
     document, URL, AbortSignal, clearTimeout, addEventListener() {}, location: {href: 'http://localhost/'},
     initH2HMatch: () => ({stop() {}}),
     initH2HIdentity: () => ({async start() {}, stop() {}}),
@@ -92,7 +93,7 @@ test('leaderboard offers retry after failure and displays an empty standings mes
 
 test('switching modes starts at page one and ignores late results from the other ladder', async () => {
   let stale;
-  const f = fixture(new Promise(resolve => { stale = resolve; }), {page: 1, entries: [row(1, 'pro-player')], has_next: false});
+  const f = fixture(new Promise(resolve => { stale = resolve; }), {page: 1, entries: [row(1, 'velvet-blitz-deadbeef')], has_next: false});
   f.by('open').click();
   f.by('leaderboard-tab').click();
   f.by('leaderboard-pro').click();
@@ -101,6 +102,8 @@ test('switching modes starts at page one and ignores late results from the other
   await tick();
   assert.equal(f.by('leaderboard-pro').attributes['aria-pressed'], 'true');
   assert.equal(f.by('leaderboard-standard').attributes['aria-pressed'], 'false');
-  assert.equal(f.by('leaderboard-rows').children[0].children[1].children[0].textContent, 'pro-player');
+  const player = f.by('leaderboard-rows').children[0].children[1].children[0];
+  assert.equal(player.textContent, 'Velvet Blitz');
+  assert.equal(player.href, '/?player=velvet-blitz-deadbeef');
   assert.deepEqual(f.requests, ['/api/h2h/leaderboard?page=1', '/api/h2h/leaderboard?mode=pro&page=1']);
 });

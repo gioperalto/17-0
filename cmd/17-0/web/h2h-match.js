@@ -20,6 +20,7 @@ const initH2HMatch = (() => {
   return function initH2HMatch(root, request, {mode = () => "standard", onState = () => {}} = {}) {
     const api = (clientHelpers?.h2hClient ?? h2hClient)(request);
     const secondsLeft = clientHelpers?.h2hSecondsLeft ?? h2hSecondsLeft;
+    const displayName = clientHelpers?.h2hDisplayName ?? h2hDisplayName;
     const doc = root.ownerDocument;
     const el = (tag, text, className) => {
       const node = doc.createElement(tag);
@@ -83,7 +84,7 @@ const initH2HMatch = (() => {
       clock.hidden = seconds === null;
       clock.textContent = seconds === null ? "" : seconds === 0
         ? "0 seconds on this clock. The server decides when the draft closes and fills open slots."
-        : `${seconds} seconds remaining · Open slots are automatically picked at the deadline.`;
+        : `${seconds}s left · Open slots auto-fill`;
     }
 
     function rosterView(label, roster, draftState) {
@@ -138,9 +139,9 @@ const initH2HMatch = (() => {
       const nodes = [], rules = [];
       if (["idle", "settled"].includes(state?.status)) {
         rules.push(el("p", mode() === "pro"
-          ? "Pro draft: Player choices are hidden. Pick a slot and the best eligible player is added."
-          : "Standard draft: See the eligible players before you pick."));
-        rules.push(el("p", "You have 60 seconds. Any open slots are auto-picked."));
+          ? "Pro · Blind picks"
+          : "Standard · See player choices"));
+        rules.push(el("p", "60 seconds · Open slots auto-fill"));
       }
       const buttons = el("div", null, "buttons");
       switch (state?.status) {
@@ -151,7 +152,7 @@ const initH2HMatch = (() => {
         case "drafting": {
           const {draft, opponent, opponent_ready: ready} = state;
           const complete = draft.roster.every(slot => slot.pick);
-          status.textContent = `Draft vs. ${opponent} · ${state.ranked ? "Ranked" : "Unranked"}. ${ready ? "Opponent is ready." : "Opponent is drafting."}`;
+          status.textContent = `Draft vs. ${displayName(opponent)} · ${state.ranked ? "Ranked" : "Unranked"}. ${ready ? "Opponent is ready." : "Opponent is drafting."}`;
           nodes.push(el("p", `Franchise: ${team(draft.franchise)}`));
           if (draft.draw) nodes.push(el("p", `Player Draw: ${team(draft.draw)}`));
           if (complete) nodes.push(el("p", "Your roster is locked. Waiting for the result…"));
@@ -160,8 +161,8 @@ const initH2HMatch = (() => {
         }
         case "settled": {
           const {draft, result, opponent} = state;
-          status.textContent = `${state.ranked ? "Ranked" : "Unranked"} match vs. ${opponent} complete.`;
-          nodes.push(el("h3", `Winner: ${result.winner}`, "subtitle is-5"));
+          status.textContent = `${state.ranked ? "Ranked" : "Unranked"} match vs. ${displayName(opponent)} complete.`;
+          nodes.push(el("h3", result.winner === opponent ? "Opponent won" : "You won", "subtitle is-5"));
           nodes.push(el("p", `Your win probability: ${new Intl.NumberFormat(undefined, {style: "percent", maximumFractionDigits: 1}).format(result.win_probability)}`));
           if (Number.isInteger(result.score_before) && Number.isInteger(result.score_after)) {
             const {score_before: before, score_after: after} = result;
@@ -171,19 +172,21 @@ const initH2HMatch = (() => {
           } else if (!state.ranked) {
             nodes.push(el("p", "Unranked matches do not change your ranked score."));
           }
-          nodes.push(rosterView("Your roster", draft.roster), rosterView(`${opponent}'s roster`, result.opponent_roster));
+          nodes.push(rosterView("Your roster", draft.roster), rosterView(`${displayName(opponent)}'s roster`, result.opponent_roster));
           buttons.append(action("Find a ranked match", "join", joinRanked, {primary: true}));
           break;
         }
         case "idle":
-          status.textContent = "Ready to search for a ranked match.";
+          status.textContent = "";
           buttons.append(action("Find a ranked match", "join", joinRanked, {primary: true}));
           break;
         default:
           status.textContent = readMessage ? "Head-to-head status unknown." : "Loading head-to-head…";
       }
       if (readMessage) buttons.append(action("Retry status", "refresh", () => refresh(true)));
-      content.replaceChildren(...rules, buttons, ...nodes);
+      const brief = el("div", null, "h2h-draft-brief");
+      brief.append(...rules);
+      content.replaceChildren(...(rules.length ? [brief] : []), buttons, ...nodes);
       updateControls();
       updateClock();
       if (focused) restoreFocus(focused[0], focused[1].fallback);

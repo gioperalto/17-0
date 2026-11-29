@@ -127,7 +127,7 @@
         place.textContent = rank;
         const player = document.createElement("td");
         const link = document.createElement("a");
-        link.textContent = handle;
+        link.textContent = h2hDisplayName(handle);
         link.href = `/?player=${encodeURIComponent(handle)}`;
         player.append(link);
         const rating = document.createElement("td");

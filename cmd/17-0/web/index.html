@@ -191,8 +191,8 @@
     </header>
     <p id="h2h-beta-notice">Accounts, ranked records, and trophies saved to your account may be reset during the beta.</p>
     <div class="h2h-nav" role="group" aria-label="Head-to-head view">
-      <button class="button secondary" type="button" id="h2h-account-tab" aria-pressed="true">Profile &amp; contacts</button>
       <button class="button secondary" type="button" id="h2h-match-tab" aria-pressed="false" hidden>Play</button>
+      <button class="button secondary" type="button" id="h2h-account-tab" aria-pressed="true">Profile</button>
       <button class="button secondary" type="button" id="h2h-leaderboard-tab" aria-pressed="false">Leaderboard</button>
     </div>
     <section id="h2h-account-view" aria-label="Profile and contacts"></section>
@@ -210,10 +210,10 @@
         <button class="button secondary" type="button" id="h2h-leaderboard-standard" aria-pressed="true">Standard</button>
         <button class="button secondary" type="button" id="h2h-leaderboard-pro" aria-pressed="false">Pro</button>
       </div>
-      <p>Top 100 per mode. Ties in score are broken by most wins, then fewest losses, then handle.</p>
+      <p>Top 100 · Score first, then record.</p>
       <p id="h2h-leaderboard-status" role="status" tabindex="-1"></p>
       <table class="h2h-standings" id="h2h-leaderboard-table" aria-label="Ranked standings" hidden>
-        <thead><tr><th scope="col">Rank</th><th scope="col">Player</th><th scope="col">Score</th><th scope="col">W–L</th></tr></thead>
+        <thead><tr><th scope="col" aria-label="Rank">#</th><th scope="col">Player</th><th scope="col">Score</th><th scope="col">W–L</th></tr></thead>
         <tbody id="h2h-leaderboard-rows"></tbody>
       </table>
       <nav aria-label="Leaderboard pages">

@@ -1,5 +1,10 @@
 "use strict";
 
+function h2hDisplayName(handle) {
+  return String(handle ?? "").replace(/^([a-z]+-[a-z]+)-[0-9a-f]{8}$/, "$1")
+    .split("-").map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
+}
+
 function h2hSecondsLeft(deadline, now = Date.now()) {
   const end = Date.parse(deadline);
   return Number.isFinite(end) ? Math.max(0, Math.ceil((end - now) / 1000)) : null;
@@ -27,4 +32,4 @@ function h2hClient(request) {
   };
 }
 
-if (typeof module !== "undefined") module.exports = {h2hClient, h2hSecondsLeft};
+if (typeof module !== "undefined") module.exports = {h2hClient, h2hSecondsLeft, h2hDisplayName};

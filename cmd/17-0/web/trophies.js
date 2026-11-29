@@ -576,7 +576,7 @@ function initTrophies() {
       });
       if (!response.ok) throw new Error("Account import failed");
       if (accountRequest === controller) {
-        accountStatus.textContent = `Browser badges saved to @${handle}’s public profile.`;
+        accountStatus.textContent = `Browser badges saved to ${globalThis.h2hDisplayName?.(handle) ?? handle}’s public profile.`;
         void loadAccountTrophies();
       }
     } catch {
@@ -657,7 +657,7 @@ function initTrophies() {
       by("trophy-kicker").textContent = next ? "Player card" : "The locker room";
       by("trophy-close").setAttribute("aria-label", `Close ${title}`);
       profile.hidden = !next;
-      by("profile-handle").textContent = next ? `@${next}` : "";
+      by("profile-handle").textContent = next ? (globalThis.h2hDisplayName?.(next) ?? next) : "";
       void loadProfile();
 
       rankedEarned = null;
@@ -667,7 +667,7 @@ function initTrophies() {
       void loadAccountTrophies();
       refresh();
       accountSave.disabled = false;
-      accountStatus.textContent = next ? `Save your unexpired browser badges so others can see them on @${next}’s profile.` : "";
+      accountStatus.textContent = next ? `Save your unexpired browser badges so others can see them on ${globalThis.h2hDisplayName?.(next) ?? next}’s profile.` : "";
     },
     collect(awards, hideUntilResultsClose = false) {
       if (!awards?.length) return;
