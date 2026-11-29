@@ -12,8 +12,37 @@ import (
 	"github.com/coder/websocket/wsjson"
 )
 
+func TestPresenceOriginBehindTLSProxy(t *testing.T) {
+	for _, tc := range []struct {
+		name, host, origin, site string
+		want                     int
+	}{
+		{"configured HTTPS", "game.example", "https://game.example", "", 401},
+		{"unconfigured HTTPS", "other.example", "https://other.example", "", 403},
+		{"mismatched host", "other.example", "https://game.example", "", 403},
+		{"foreign origin", "game.example", "https://other.example", "", 403},
+		{"cross site", "game.example", "https://game.example", "cross-site", 403},
+		{"missing origin", "game.example", "", "", 403},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := httptest.NewRequest("GET", "http://"+tc.host+"/api/h2h/presence", nil)
+			if tc.origin != "" {
+				r.Header.Set("Origin", tc.origin)
+			}
+			if tc.site != "" {
+				r.Header.Set("Sec-Fetch-Site", tc.site)
+			}
+			w := httptest.NewRecorder()
+			presenceByMode(t.Context(), "https://game.example", func(*http.Request) (string, bool) { return "", false })(w, r)
+			if w.Code != tc.want {
+				t.Fatalf("response %d, want %d", w.Code, tc.want)
+			}
+		})
+	}
+}
+
 func TestPresenceCountsAccountsNotTabs(t *testing.T) {
-	srv := httptest.NewServer(presenceByMode(t.Context(), func(r *http.Request) (string, bool) {
+	srv := httptest.NewServer(presenceByMode(t.Context(), "https://game.example", func(r *http.Request) (string, bool) {
 		id := sessionToken(r)
 		return id, id == "first" || id == "second"
 	}))

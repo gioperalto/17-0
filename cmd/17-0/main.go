@@ -185,7 +185,7 @@ func (app *application) handler() http.Handler {
 	app.accounts.register(mux)
 	registerH2H(mux, app.h2h)
 	if app.h2h != nil && app.h2h.presenceContext != nil {
-		mux.HandleFunc("GET /api/h2h/presence", presenceByMode(app.h2h.presenceContext, app.accounts.current))
+		mux.HandleFunc("GET /api/h2h/presence", presenceByMode(app.h2h.presenceContext, origin, app.accounts.current))
 	} else {
 		mux.HandleFunc("GET /api/h2h/presence", func(w http.ResponseWriter, r *http.Request) {
 			gameError(w, http.StatusServiceUnavailable, "online_unavailable")

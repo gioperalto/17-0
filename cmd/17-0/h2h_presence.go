@@ -22,9 +22,9 @@ func newPresence() *presence {
 }
 
 // Each mode has a separate subscription and set of connected accounts.
-func presenceByMode(lifetime context.Context, current func(*http.Request) (string, bool)) http.HandlerFunc {
-	standard := newPresence().handler(lifetime, current)
-	pro := newPresence().handler(lifetime, current)
+func presenceByMode(lifetime context.Context, canonicalOrigin string, current func(*http.Request) (string, bool)) http.HandlerFunc {
+	standard := newPresence().handler(lifetime, canonicalOrigin, current)
+	pro := newPresence().handler(lifetime, canonicalOrigin, current)
 	return func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Query().Get("mode") {
 		case "", "standard":
@@ -78,9 +78,15 @@ func (p *presence) count() int {
 	return len(p.players)
 }
 
-func (p *presence) handler(lifetime context.Context, current func(*http.Request) (string, bool)) http.HandlerFunc {
+func (p *presence) handler(lifetime context.Context, canonicalOrigin string, current func(*http.Request) (string, bool)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Origin") == "" || !sameGameOrigin(r) {
+		origins := r.Header.Values("Origin")
+		// Some browsers omit Fetch Metadata on WebSocket upgrades. Behind
+		// TLS termination, only the server-configured HTTPS origin may match
+		// without it, and only when the request has that same Host.
+		canonical := len(origins) == 1 && origins[0] == canonicalOrigin &&
+			canonicalOrigin == "https://"+r.Host && r.Header.Get("Sec-Fetch-Site") == ""
+		if len(origins) != 1 || (!sameGameOrigin(r) && !canonical) {
 			gameError(w, 403, "cross_origin")
 			return
 		}
