@@ -6,7 +6,7 @@ import (
 )
 
 func TestLeagueNames(t *testing.T) {
-	for score, want := range map[int]string{0: "Garbage Time", 800: "Starter League", 1000: "Pro League", 1200: "All-Pro League", 1400: "Elite League"} {
+	for score, want := range map[int]string{0: "Garbage Time", 1200: "Rookie League", 1500: "Pro League", 1800: "Contender League", 2100: "Elite League"} {
 		if got := LeagueName(score); got != want {
 			t.Errorf("LeagueName(%d) = %q, want %q", score, got, want)
 		}
@@ -14,7 +14,7 @@ func TestLeagueNames(t *testing.T) {
 }
 
 func TestTierBoundaries(t *testing.T) {
-	for _, c := range []struct{ score, tier int }{{0, 1}, {799, 1}, {800, 2}, {999, 2}, {1000, 3}, {1199, 3}, {1200, 4}, {1399, 4}, {1400, 5}, {2400, 5}} {
+	for _, c := range []struct{ score, tier int }{{0, 1}, {1000, 1}, {1199, 1}, {1200, 2}, {1499, 2}, {1500, 3}, {1799, 3}, {1800, 4}, {2099, 4}, {2100, 5}, {2400, 5}} {
 		if got := League(c.score); got != c.tier {
 			t.Errorf("score %d: got tier %d want %d", c.score, got, c.tier)
 		}
@@ -27,7 +27,7 @@ func TestRatingRewardsUpsetsAndPromotesAtTheBoundary(t *testing.T) {
 	cheap, weaker := Settle(1199, 799)
 	_, lossToStronger := Settle(1400, 1199)
 	_, lossToWeaker := Settle(799, 1199)
-	if !(up > even && even > cheap && League(up) == 4 && stronger < 1400 && weaker < 799 && lossToStronger > lossToWeaker) {
+	if !(up > even && even > cheap && League(up) == 2 && stronger < 1400 && weaker < 799 && lossToStronger > lossToWeaker) {
 		t.Fatalf("unexpected settlements: up=%d even=%d cheap=%d losses=%d/%d", up, even, cheap, lossToStronger, lossToWeaker)
 	}
 	if win, loss := Settle(2400, 0); win != 2400 || loss != 0 {
@@ -37,13 +37,13 @@ func TestRatingRewardsUpsetsAndPromotesAtTheBoundary(t *testing.T) {
 
 func TestOpponentPrefersNearestLeagueThenFIFO(t *testing.T) {
 	now := time.Unix(100, 0)
-	player := QueueEntry{PlayerID: "me", Score: 1020, Joined: now}
+	player := QueueEntry{PlayerID: "me", Score: 1520, Joined: now}
 	entries := []QueueEntry{
-		{PlayerID: "me", Score: 1020, Joined: now.Add(-10 * time.Second)},
-		{PlayerID: "far", Score: 700, Joined: now.Add(-9 * time.Second)},
+		{PlayerID: "me", Score: 1520, Joined: now.Add(-10 * time.Second)},
+		{PlayerID: "far", Score: 1100, Joined: now.Add(-9 * time.Second)},
 		{PlayerID: "adjacent", Score: 1200, Joined: now.Add(-8 * time.Second)},
-		{PlayerID: "same-new", Score: 1199, Joined: now},
-		{PlayerID: "same-old", Score: 1000, Joined: now.Add(-1 * time.Second)},
+		{PlayerID: "same-new", Score: 1799, Joined: now},
+		{PlayerID: "same-old", Score: 1500, Joined: now.Add(-1 * time.Second)},
 	}
 	for n, want := range map[int]string{5: "same-old", 4: "same-new", 3: "adjacent", 2: "far"} {
 		got, ok := FindOpponent(player, entries[:n])

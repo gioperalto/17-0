@@ -4,8 +4,8 @@ The Standard and Pro settlement transactions grant the server trophies below. It
 
 | Key | Name | Requirement |
 | --- | --- | --- |
-| `h2h-pro` | Called Up | Cross into Pro (tier 3, 1000+) from below. Starting at 1000 does not qualify. |
-| `h2h-elite` | Gold Jacket | Cross into Elite (tier 5, 1400+) from below. |
+| `h2h-pro` | Called Up | Cross into Pro (tier 3, 1500+) from below. |
+| `h2h-elite` | Gold Jacket | Cross into Elite (tier 5, 2100+) from below. |
 | `h2h-ten` | Ten Straight | Win 10 consecutive ranked games. |
 | `h2h-five` | Rebuild Year | Lose 5 consecutive ranked games. |
 | `h2h-upset` | Any Given Sunday | Win against a player at least one tier higher before the match. |

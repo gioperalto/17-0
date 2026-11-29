@@ -13,7 +13,7 @@ const trophyThemes = [
   {id: "triage", name: "Blue Tent", line: "Ice blue, navy and a sideline pulse trace.", award: "hospital"},
 ];
 const rankedBadges = [
-  ["h2h-pro", "Called Up", "Cross up into Pro league on either ranked ladder. Starting in Pro doesn’t count.", "↑"],
+  ["h2h-pro", "Called Up", "Cross up into Pro League on either ranked ladder.", "↑"],
   ["h2h-elite", "Gold Jacket", "Cross up into Elite league on either ranked ladder.", "★"],
   ["h2h-ten", "Ten Straight", "Win 10 ranked games in a row on the same ladder.", "10"],
   ["h2h-five", "Rebuild Year", "Lose 5 ranked games in a row on the same ladder.", "5"],
