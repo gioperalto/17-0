@@ -72,7 +72,7 @@ test('anonymous leaderboard paginates, links profiles, and leaves lobby navigati
   f.by('leaderboard-prev').click();
   await tick();
   assert.equal(body.children[0].children[0].textContent, 1);
-  assert.deepEqual(f.requests, ['/api/h2h/leaderboard?page=1', '/api/h2h/leaderboard?page=2', '/api/h2h/leaderboard?page=1']);
+  assert.deepEqual(f.requests, ['/api/h2h/leaderboard?mode=pro&page=1', '/api/h2h/leaderboard?mode=pro&page=2', '/api/h2h/leaderboard?mode=pro&page=1']);
   f.by('account-tab').click();
   assert.equal(f.by('leaderboard-view').hidden, true);
   assert.equal(f.by('account-view').hidden, false);
@@ -95,16 +95,16 @@ test('switching modes starts at page one and ignores late results from the other
   let stale;
   const f = fixture(pageURL, new Promise(resolve => { stale = resolve; }), {page: 1, entries: [row(1, 'velvet-blitz-deadbeef')], has_next: false});
   f.by('leaderboard-tab').click();
-  f.by('leaderboard-pro').click();
+  f.by('leaderboard-standard').click();
   await tick();
-  stale({page: 1, entries: [row(1, 'standard-player')], has_next: true});
+  stale({page: 1, entries: [row(1, 'pro-player')], has_next: true});
   await tick();
-  assert.equal(f.by('leaderboard-pro').attributes['aria-pressed'], 'true');
-  assert.equal(f.by('leaderboard-standard').attributes['aria-pressed'], 'false');
+  assert.equal(f.by('leaderboard-pro').attributes['aria-pressed'], 'false');
+  assert.equal(f.by('leaderboard-standard').attributes['aria-pressed'], 'true');
   const player = f.by('leaderboard-rows').children[0].children[1].children[0];
   assert.equal(player.textContent, 'Velvet Blitz');
   assert.equal(player.href, '/?player=velvet-blitz-deadbeef');
-  assert.deepEqual(f.requests, ['/api/h2h/leaderboard?page=1', '/api/h2h/leaderboard?mode=pro&page=1']);
+  assert.deepEqual(f.requests, ['/api/h2h/leaderboard?mode=pro&page=1', '/api/h2h/leaderboard?page=1']);
 });
 
 test('a direct profile URL opens the public profile for an anonymous visitor', async () => {

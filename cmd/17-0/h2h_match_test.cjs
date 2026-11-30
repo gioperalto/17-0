@@ -42,6 +42,84 @@ function mount(t, request, options) {
   return {root, ui, button};
 }
 
+
+test('Quick Play starts without a live join or timer and submits its opaque token', async t => {
+  const calls = [];
+  const draft = match({mode: 'quickplay', ranked: false, opponent: 'House roster', opponent_ready: true,
+    deadline: null, token: 'opaque-token', wait_seconds: 0});
+  const {root, ui, button} = mount(t, async (path, method, body) => {
+    calls.push([path, method, body]);
+    if (path === '/api/h2h/queue') return {status: 'settled', match_id: draft.id};
+    if (path === '/api/quickplay/match') return draft;
+    if (path === '/api/quickplay/match/pick') return {...draft, token: 'new-token'};
+    throw new Error('unexpected call');
+  }, {mode: () => 'quickplay'});
+  await ui.start();
+  assert.match(root.text, /No matchmaking wait/);
+  await button('Start Quick Play').click();
+  assert.match(root.text, /House roster/i);
+  assert.match(root.text, /Quick Play/);
+  assert.equal(root.find(node => node.attributes.role === 'timer').hidden, true);
+  await button('Pick WR2', 'WR2').click();
+  assert.deepEqual(calls, [
+    ['/api/h2h/queue', 'GET', undefined],
+    ['/api/quickplay/match', 'GET', undefined],
+    ['/api/quickplay/match/pick', 'POST', {token: 'opaque-token', revision: 0, slot: 'WR2'}],
+  ]);
+});
+
+test('Quick Play refreshes stale picks without replaying them and can exit the current draft', async t => {
+  const calls = [];
+  const base = match({mode: 'quickplay', ranked: false, opponent: 'House roster', token: 'initial'});
+  let starts = 0;
+  const {ui, button} = mount(t, async (path, method, body) => {
+    calls.push([path, method, body]);
+    if (path === '/api/h2h/queue') return {status: 'idle'};
+    if (path === '/api/quickplay/match') { starts++; return base; }
+    if (path === '/api/quickplay/match/status') return {...base, token: 'fresh', draft: {...base.draft, revision: 1}};
+    if (path.endsWith('/pick')) throw Object.assign(new Error('stale'), {status: 409, code: 'draft_revision_conflict'});
+    if (path.endsWith('/abandon')) return null;
+    throw new Error('unexpected request');
+  }, {mode: () => 'quickplay'});
+  await ui.start();
+  await button('Start Quick Play').click();
+  await button('Pick WR2', 'WR2').click();
+  assert.equal(starts, 1);
+  assert.deepEqual(calls.at(-1), ['/api/quickplay/match/status', 'GET', undefined]);
+  assert.equal(calls.filter(([p]) => p.endsWith('/pick')).length, 1);
+  await button('Exit Quick Play').click();
+  assert.deepEqual(calls.at(-1), ['/api/quickplay/match/abandon', 'POST', {token: 'fresh'}]);
+  assert.ok(button('Start Quick Play'));
+});
+
+test('a settled Quick Play result stays visible until a live match is assigned', async t => {
+  t.mock.timers.enable({apis: ['setTimeout', 'setInterval']});
+  const quick = match({id: 'quick', mode: 'quickplay', opponent: 'House roster', token: 'initial', ranked: false});
+  const settled = {...quick, status: 'settled', result: {winner: 'You', win_probability: 0.5, opponent_roster: roster}};
+  let activeLive = false, reads = 0;
+  const {ui, root, button} = mount(t, async path => {
+    if (path === '/api/h2h/queue') {
+      reads++;
+      return activeLive ? {status: 'matched', match_id: match().id} : {status: 'idle'};
+    }
+    if (path === '/api/quickplay/match') return quick;
+    if (path === '/api/quickplay/match/pick') return settled;
+    if (path === matchPath) return match({mode: 'pro'});
+    throw new Error('unexpected request');
+  }, {mode: () => 'quickplay'});
+  await ui.start();
+  await button('Start Quick Play').click();
+  await button('Pick WR2', 'WR2').click();
+  t.mock.timers.tick(5000);
+  await new Promise(setImmediate);
+  assert.equal(reads, 2);
+  assert.match(root.text, /Quick Play match.*complete/);
+  activeLive = true;
+  t.mock.timers.tick(5000);
+  await new Promise(setImmediate);
+  assert.match(root.text, /Ranked · Pro Arena/);
+});
+
 test('starting the queue after stopping an invitation clears the explicit resume target', async t => {
   let followsQueue = 0;
   const {ui} = mount(t, async path => path === matchPath ? match() : {status: 'idle'}, {
@@ -378,6 +456,8 @@ test('stopping ignores a late response from a previously opened match', async t 
 
 // Point at an isolated loopback instance with at least two WR choices per draw.
 const origin = process.env.H2H_TEST_ORIGIN;
+// The historical rollback harness targets a pre-Quick Play activation binary.
+const legacyRerolls = process.env.H2H_TEST_LEGACY_REROLLS === "1";
 test('two clients draft and settle through the real HTTP handlers', {skip: !origin, timeout: 15000}, async t => {
   async function account() {
     const created = await fetch(`${origin}/api/identity/create`, {
@@ -398,49 +478,70 @@ test('two clients draft and settle through the real HTTP handlers', {skip: !orig
   assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(new URL(origin).hostname), 'use a disposable loopback server');
   const [alice, bob] = await Promise.all([account(), account()]);
   let matchReads = 0;
+  const liveQueue = legacyRerolls ? '/api/h2h/queue' : '/api/h2h/queue?mode=pro';
   const aliceUI = mount(t, async (path, method, body) => {
-    const response = await alice.request(path, method, body);
+    const response = await alice.request(path === '/api/h2h/queue' ? liveQueue : path, method, body);
     if (method === 'GET' && path.startsWith('/api/h2h/matches/')) matchReads++;
     return response;
-  });
+  }, {mode: () => legacyRerolls ? 'standard' : 'pro'});
   await aliceUI.ui.start();
   await aliceUI.button('Find a ranked match').click();
-  const assigned = await bob.request('/api/h2h/queue', 'POST');
+  const assigned = await bob.request(liveQueue, 'POST');
   assert.equal(assigned.status, 'matched');
   const path = `/api/h2h/matches/${assigned.match_id}`;
   await aliceUI.button('Cancel search').click();
   assert.ok(aliceUI.root.text.includes(h2hDisplayName(bob.handle)));
-  const initial = await alice.request(path);
-  await aliceUI.root.find(node => node.id === 'h2h-reroll-franchise_team').click();
-  const rerolled = await alice.request(path);
-  assert.equal(rerolled.draft.revision, initial.draft.revision + 1);
-  assert.equal(rerolled.draft.rerolls_used.franchise_team, true);
-  assert.equal(rerolled.draft.franchise.season, initial.draft.franchise.season);
-  assert.notEqual(rerolled.draft.franchise.franchise, initial.draft.franchise.franchise);
-  assert.deepEqual(rerolled.draft.draw, initial.draft.draw);
-  assert.ok(aliceUI.root.text.includes(`Franchise team rerolled: ${rerolled.draft.franchise.season} ${rerolled.draft.franchise.name}.`));
-  assert.ok(initial.draft.choices.WR2.length >= 2);
-  const alternative = initial.draft.choices.WR2[1];
-  const choice = aliceUI.button(`Pick ${alternative.name}`, 'WR2');
+  let current = await alice.request(path);
+  let slot, label, chosenId;
+  if (legacyRerolls) {
+    const before = current;
+    await aliceUI.root.find(node => node.id === 'h2h-reroll-franchise_team').click();
+    current = await alice.request(path);
+    assert.equal(current.draft.revision, before.draft.revision + 1);
+    assert.equal(current.draft.rerolls_used.franchise_team, true);
+    assert.equal(current.draft.franchise.season, before.draft.franchise.season);
+    assert.notEqual(current.draft.franchise.franchise, before.draft.franchise.franchise);
+    assert.deepEqual(current.draft.draw, before.draft.draw);
+    slot = Object.keys(current.draft.choices).find(key => current.draft.choices[key].length >= 2);
+    assert.ok(slot);
+    const player = current.draft.choices[slot][1];
+    label = `Pick ${player.name}`;
+    chosenId = player.id;
+  } else {
+    assert.equal(current.mode, 'pro');
+    assert.deepEqual(current.draft.choices, {});
+    slot = current.draft.eligible_slots[0];
+    assert.ok(slot);
+    label = `Pick ${slot}`;
+  }
+  const choice = aliceUI.button(label, slot);
   async function waitFor(predicate) {
     const waitUntil = Date.now() + 5000;
     while (!predicate() && Date.now() < waitUntil) await new Promise(resolve => setTimeout(resolve, 25));
   }
   await waitFor(() => matchReads >= 2);
   assert.ok(matchReads >= 2, 'active view must poll the match');
-  assert.equal(aliceUI.button(`Pick ${alternative.name}`, 'WR2'), choice, 'unchanged poll must keep the picker mounted');
-  await aliceUI.button(`Pick ${alternative.name}`, 'WR2').click();
+  assert.ok(choice);
+  assert.equal(aliceUI.button(label, slot), choice, 'unchanged poll must keep the picker mounted');
+  await choice.click();
   const updated = await alice.request(path);
-  assert.equal(updated.draft.revision, rerolled.draft.revision + 1);
-  assert.equal(aliceUI.root.find(node => node.id === 'h2h-reroll-franchise_year').disabled, true);
-  assert.equal(aliceUI.root.find(node => node.id === 'h2h-reroll-player_year').disabled, false);
-  assert.equal(updated.draft.roster.find(slot => slot.slot === 'WR2').pick.player.id, alternative.id);
+  assert.equal(updated.draft.revision, current.draft.revision + 1);
+  const committed = updated.draft.roster.find(row => row.slot === slot).pick.player.id;
+  assert.ok(committed);
+  if (legacyRerolls) {
+    assert.equal(committed, chosenId);
+    assert.equal(aliceUI.root.find(node => node.id === 'h2h-reroll-franchise_year').disabled, true);
+    assert.equal(aliceUI.root.find(node => node.id === 'h2h-reroll-player_year').disabled, false);
+  }
   assert.doesNotMatch(aliceUI.root.text, /You won|Opponent won/);
 
   async function finish(request, view) {
-    for (const {slot} of view.draft.roster.filter(row => !row.pick)) {
-      view = await request(`${path}/pick`, 'POST', {slot, revision: view.draft.revision});
+    for (let i = 0; i < 7; i++) {
+      const eligible = legacyRerolls ? Object.keys(view.draft.choices) : view.draft.eligible_slots;
+      if (!eligible.length) break;
+      view = await request(`${path}/pick`, 'POST', {slot: eligible[0], revision: view.draft.revision});
     }
+    assert.ok(view.draft.roster.every(row => row.pick));
     return view;
   }
   await finish(bob.request, await bob.request(path));
@@ -456,7 +557,9 @@ test('two clients draft and settle through the real HTTP handlers', {skip: !orig
   await aliceUI.ui.start();
   assert.ok(aliceUI.root.text.includes(winner), 'settled result must resume after reopening');
   assert.match(aliceUI.root.text, /Ranked score/);
-  assert.ok(aliceUI.root.text.includes(`${(1000).toLocaleString()} Rookie League`));
+  assert.equal(settled.result.score_before, 1000);
+  assert.ok(settled.result.league_before);
+  assert.ok(aliceUI.root.text.includes(`${settled.result.score_before.toLocaleString()} ${settled.result.league_before}`));
   assert.ok(aliceUI.root.text.includes(`${h2hDisplayName(bob.handle)}'s roster`));
   assert.equal(aliceUI.root.find(node => node.id?.startsWith('h2h-reroll-')), undefined);
 });

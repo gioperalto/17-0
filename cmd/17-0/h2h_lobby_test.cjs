@@ -16,7 +16,7 @@ test('H2H starts directly and restores presence after browser navigation', async
     return nodes.get(id);
   };
   const click = id => by(id).events.click();
-  let status = 'waiting';
+  let status = 'idle';
   vm.runInNewContext(readFileSync(`${__dirname}/web/h2h-lobby.js`, 'utf8'), {
     document: {getElementById: by, querySelector: () => null},
     location: {href: 'https://example.test/head-to-head'}, URL, AbortSignal, setTimeout, clearTimeout,
@@ -25,7 +25,7 @@ test('H2H starts directly and restores presence after browser navigation', async
     initH2HMatch(_root, _request, {onState, onFollowQueue}) {
       publishState = onState;
       followQueue = onFollowQueue;
-      return {stop() {}, openMatch(id) { explicitOpens.push(id); }, start() { matchStarts++; onFollowQueue?.(); onState({status}, status === "waiting" || status === "drafting"); }};
+      return {stop() {}, openMatch(id) { explicitOpens.push(id); }, start() { matchStarts++; onFollowQueue?.(); onState({status, mode: "pro"}, status === "waiting" || status === "drafting"); }};
     },
     initH2HIdentity(_root, _request, {onSession, onMatch}) {
       openInvitation = onMatch;
@@ -42,10 +42,15 @@ test('H2H starts directly and restores presence after browser navigation', async
   assert.ok(matchStarts > 0);
   assert.equal(by('h2h-account-view').hidden, true);
   assert.equal(by('h2h-match-view').hidden, false);
+  assert.equal(by('h2h-mode-quickplay').pressed, 'true');
+  assert.equal(sockets.length, 0, 'Quick Play does not participate in live presence');
   click('h2h-account-tab');
   assert.equal(by('h2h-mode-toggle').hidden, true);
   click('h2h-match-tab');
+  click('h2h-mode-pro');
   assert.equal(sockets.length, 1);
+  assert.equal(sockets[0].url.searchParams.get('mode'), 'pro');
+  publishState({status: 'waiting'}, true);
   sockets[0].events.message({data: '{"online":1}'});
   assert.equal(by('h2h-presence').hidden, false);
   assert.equal(by('h2h-mode-pro').disabled, true);
@@ -61,9 +66,11 @@ test('H2H starts directly and restores presence after browser navigation', async
   sockets[1].events.message({data: '{"online":1}'});
   assert.equal(by('h2h-presence').hidden, false);
   assert.equal(by('h2h-presence-count').textContent, '1 player online');
-  assert.equal(sockets[1].url.searchParams.get('mode'), 'standard');
-  click('h2h-mode-pro');
+  assert.equal(sockets[1].url.searchParams.get('mode'), 'pro');
+  click('h2h-mode-quickplay');
   assert.equal(sockets[1].closed, true);
+  assert.equal(sockets.length, 2);
+  click('h2h-mode-pro');
   assert.equal(sockets.length, 3);
   assert.equal(sockets[2].url.searchParams.get('mode'), 'pro');
   assert.equal(by('h2h-presence').hidden, true);

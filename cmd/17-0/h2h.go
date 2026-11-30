@@ -21,14 +21,16 @@ import (
 const releaseH2HRerollsEnabled = false
 
 type h2hAPI struct {
-	accounts        *accountHTTP
-	store           *headtohead.Store
-	catalog         *catalog.Index
-	presentation    *gameAPI // optional solo display data, configured before serving
-	ingress         *resultQueue
-	requireIngress  bool
-	presenceContext context.Context
-	rerollsEnabled  bool
+	accounts         *accountHTTP
+	store            *headtohead.Store
+	catalog          *catalog.Index
+	presentation     *gameAPI // optional solo display data, configured before serving
+	ingress          *resultQueue
+	requireIngress   bool
+	presenceContext  context.Context
+	rerollsEnabled   bool
+	allowLegacyQueue bool // legacy test fixtures only; the public live queue is Pro Arena
+	quickPlayEnabled bool
 }
 
 func newH2H(ctx context.Context, accounts *accountHTTP, index *catalog.Index) (*h2hAPI, error) {
@@ -93,7 +95,7 @@ type h2hMatchView struct {
 	Status        string          `json:"status"`
 	Ranked        bool            `json:"ranked"`
 	Mode          headtohead.Mode `json:"mode"`
-	Deadline      time.Time       `json:"deadline"`
+	Deadline      time.Time       `json:"deadline,omitzero"`
 	Opponent      string          `json:"opponent"`
 	OpponentReady bool            `json:"opponent_ready"`
 	Draft         h2hDraftView    `json:"draft"`
@@ -221,7 +223,10 @@ func registerH2H(mux *http.ServeMux, api *h2hAPI) {
 
 func (api *h2hAPI) queue(w http.ResponseWriter, r *http.Request, id string) {
 	query, err := url.ParseQuery(r.URL.RawQuery)
-	mode := headtohead.Standard
+	mode := headtohead.Pro
+	if api.allowLegacyQueue {
+		mode = headtohead.Standard
+	}
 	if modes, present := query["mode"]; present {
 		if len(modes) != 1 {
 			gameError(w, 400, "invalid_mode")
@@ -231,6 +236,10 @@ func (api *h2hAPI) queue(w http.ResponseWriter, r *http.Request, id string) {
 	}
 	if err != nil || !mode.Valid() {
 		gameError(w, 400, "invalid_mode")
+		return
+	}
+	if !api.allowLegacyQueue && mode == headtohead.Standard && (r.Method == http.MethodPost || r.Method == http.MethodPut) {
+		gameError(w, http.StatusGone, "use_quickplay")
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)

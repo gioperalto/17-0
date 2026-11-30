@@ -146,9 +146,9 @@ const otherProfile = `/api/h2h/profiles/${other.handle}`;
 test('public profile opens without a session and links to the public route only', async () => {
   const f = fixture([get(me, error(401)), get(otherProfile, other)]);
   await f.identity.showProfile(other.handle);
-  assert.match(f.text(), /Standard Garbage Time Score 0 Record \(W–L\) 0–3/);
+  assert.match(f.text(), /Standard \(legacy\) Garbage Time Score 0 Record \(W–L\) 0–3/);
   assert.doesNotMatch(f.text(), /#undefined|\bRank\b/);
-  assert.match(f.text(), /Pro Standings unavailable\./);
+  assert.match(f.text(), /Pro Arena Standings unavailable\./);
   assert.match(f.text(), /Player 0000000002/);
   assert.doesNotMatch(f.text(), /player-0000000002/);
   assert.match(f.text(), /All-Pro Assembly/);
@@ -164,7 +164,7 @@ test('public profile keeps each ladder’s stats under its own heading', async (
   await f.identity.showProfile(other.handle);
   const pairs = list => list.children.map(group => group.children.map(item => item.textContent));
   f.find('h3', 'Ranked standings');
-  const cards = ['Standard', 'Pro'].map(mode => {
+  const cards = ['Standard (legacy)', 'Pro Arena'].map(mode => {
     const heading = f.find('h4', mode);
     return f.find('div', undefined, n => n.children.includes(heading));
   });

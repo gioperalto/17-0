@@ -77,6 +77,31 @@ const initH2HMatch = (() => {
     let announcement = "";
     let readMessage = "";
 
+    const quickPlayURL = "/api/quickplay/match";
+    const isQuickPlay = () => state?.mode === "quickplay";
+    const modeName = selected => selected === "quickplay" ? "Quick Play" : selected === "pro" ? "Pro Arena" : "Standard";
+
+    function startQuickPlay() {
+      return mutate(() => request(quickPlayURL, "GET"));
+    }
+
+    function exitQuickPlay() {
+      return mutate(async () => {
+        try {
+          await request(`${quickPlayURL}/abandon`, "POST", {token: state.token});
+        } catch (error) {
+          // Another tab resumed or advanced it. Never abandon a newer token.
+          if (error.code !== "draft_revision_conflict") throw error;
+        }
+        return {status: "idle"};
+      }, "exit");
+    }
+
+    function draftCommand(verb, current, data, live) {
+      if (current.mode !== "quickplay") return live();
+      return request(`${quickPlayURL}/${verb}`, "POST", {token: current.token, revision: current.draft.revision, ...data});
+    }
+
     function joinRanked() {
       return mutate(() => {
         followQueue = true;
@@ -105,7 +130,7 @@ const initH2HMatch = (() => {
     }
 
     function updateClock() {
-      const seconds = state?.status === "drafting" ? secondsLeft(state.deadline) : null;
+      const seconds = state?.status === "drafting" && !isQuickPlay() ? secondsLeft(state.deadline) : null;
       clock.hidden = seconds === null;
       const time = seconds === null ? "" : `${seconds}s left`;
       const note = seconds === null ? "" : seconds === 0 ? "Server is closing the draft" : "Open slots auto-fill";
@@ -117,7 +142,7 @@ const initH2HMatch = (() => {
       const drafting = state?.status === "drafting";
       banner.hidden = !drafting;
       const opponent = drafting ? `vs. ${displayName(state.opponent)}` : "";
-      const ready = drafting ? state.opponent_ready ? "Opponent is ready" : "Opponent is drafting" : "";
+      const ready = !drafting ? "" : isQuickPlay() ? "Opponent roster is set" : state.opponent_ready ? "Opponent is ready" : "Opponent is drafting";
       if (opponentLine.textContent !== opponent) opponentLine.textContent = opponent;
       if (readyLine.textContent !== ready) readyLine.textContent = ready;
       readyLine.className = `h2h-match-readiness ${drafting && state.opponent_ready ? "is-ready" : "is-drafting"}`;
@@ -183,7 +208,7 @@ const initH2HMatch = (() => {
         const used = draft.rerolls_used[control] === true;
         const unavailable = used || locked || complete;
         const caption = `Reroll ${axis}${used ? " · Used" : unavailable ? " · Locked" : ""}`;
-        const button = action(caption, `reroll:${control}`, () => mutate(() => api.reroll(draftState, control), "reroll", updated => {
+        const button = action(caption, `reroll:${control}`, () => mutate(() => draftCommand("reroll", draftState, {control}, () => api.reroll(draftState, control)), "reroll", updated => {
           const pair = franchise ? updated.draft?.franchise : updated.draft?.draw;
           return updated.status === "drafting" && pair ? `${label} ${axis} rerolled: ${team(pair)}.` : "";
         }), {draftAction: true, unavailable, fallback});
@@ -281,7 +306,8 @@ const initH2HMatch = (() => {
           head.append(el("span", "Locked", "tag locked-tag"));
           playerDetails(details, pick.player, "", standard, pick.draw);
         } else if (draftState) {
-          const submit = playerID => () => mutate(() => api.pick(draftState, slot, playerID), "pick");
+          const submit = playerID => () => mutate(() => draftCommand("pick", draftState,
+            {slot, ...(playerID ? {player_id: playerID} : {})}, () => api.pick(draftState, slot, playerID)), "pick");
           // Never render the candidates for Pro, even if accidentally present.
           const [top, ...others] = standard ? draftState.draft.choices?.[slot] ?? [] : [];
           if (standard ? top : draftState.draft.eligible_slots?.includes(slot)) {
@@ -430,9 +456,15 @@ const initH2HMatch = (() => {
       controls = new Map();
       focusTargets = new Map();
       const nodes = [], rules = [];
-      if (["idle", "settled"].includes(state?.status)) {
+      const quickLobby = mode() === "quickplay";
+      const startLabel = quickLobby ? "Start Quick Play" : "Find a ranked match";
+      const startMatch = quickLobby ? startQuickPlay : joinRanked;
+      if (["idle", "settled"].includes(state?.status) && quickLobby) {
+        rules.push(el("p", "No matchmaking wait · Play against a saved roster"));
+        rules.push(el("p", "See player choices · No draft timer · Unranked"));
+      } else if (["idle", "settled"].includes(state?.status)) {
         rules.push(el("p", mode() === "pro"
-          ? "Pro · Blind picks"
+          ? "Pro Arena · Blind picks"
           : "Standard · See player choices"));
         rules.push(el("p", "60 seconds · Open slots auto-fill"));
       }
@@ -446,6 +478,7 @@ const initH2HMatch = (() => {
           const {draft} = state;
           const complete = draft.roster.every(slot => slot.pick);
           const standard = state.mode !== "pro";
+          if (isQuickPlay()) buttons.append(action("Exit Quick Play", "exit", exitQuickPlay));
           if (standard) nodes.push(injuryKey());
           nodes.push(draftPanels(draft, standard || complete, complete));
           if (complete) nodes.push(el("p", "Your roster is locked. Waiting for the result…", "completion"));
@@ -454,14 +487,14 @@ const initH2HMatch = (() => {
         }
         case "settled": {
           const {draft, result, opponent} = state;
-          status.textContent = `${state.ranked ? "Ranked" : "Unranked"} ${state.mode === "pro" ? "Pro" : "Standard"} match vs. ${displayName(opponent)} complete.`;
+          status.textContent = `${state.ranked ? "Ranked" : "Unranked"} ${modeName(state.mode)} match vs. ${displayName(opponent)} complete.`;
           nodes.push(scorecard(result, opponent, state.ranked), resultRosters(draft, result, opponent, state.mode !== "pro"));
-          buttons.append(action("Find a ranked match", "join", joinRanked, {primary: true}));
+          buttons.append(action(startLabel, "join", startMatch, {primary: true}));
           break;
         }
         case "idle":
           status.textContent = "";
-          buttons.append(action("Find a ranked match", "join", joinRanked, {primary: true}));
+          buttons.append(action(startLabel, "join", startMatch, {primary: true}));
           break;
         default:
           status.textContent = readMessage ? "Head-to-head status unknown." : "Loading head-to-head…";
@@ -472,7 +505,7 @@ const initH2HMatch = (() => {
       const drafting = state?.status === "drafting";
       heading.textContent = drafting ? "Draft Room" : "Head-to-head";
       matchMode.hidden = !drafting;
-      matchMode.textContent = drafting ? `${state.ranked ? "Ranked" : "Unranked"} · ${state.mode === "pro" ? "Pro" : "Standard"}` : "";
+      matchMode.textContent = drafting ? `${state.ranked ? "Ranked" : "Unranked"} · ${modeName(state.mode)}` : "";
       content.replaceChildren(...(rules.length ? [brief] : []), ...(buttons.children.length ? [buttons] : []), ...nodes);
       updateControls();
       if (focused) restoreFocus(focused[0], focused[1].fallback);
@@ -480,7 +513,8 @@ const initH2HMatch = (() => {
 
     function schedule() {
       clearTimeout(poll);
-      if (active && !blocked && (followQueue || state?.status !== "settled")) {
+      const readyForLive = isQuickPlay() ? state.status === "settled" : followQueue || state?.status !== "settled";
+      if (active && !blocked && readyForLive) {
         poll = setTimeout(refresh, state?.status === "settled" ? settledPollDelay : pollDelay);
       }
     }
@@ -511,7 +545,21 @@ const initH2HMatch = (() => {
       try {
         // A new challenge can arrive while the last ranked result is visible.
         // An explicitly opened match, in contrast, stays on its own result.
-        const next = await (!target || (followQueue && state?.status === "settled") ? api.status(state, !doc.hidden) : api.match(target));
+        if (isQuickPlay() && state.status === "settled") {
+          // Pending invitations can assign a live draft after a Quick Play
+          // result. Do not replace the scorecard with idle or old live history.
+          const live = await api.status(null, false, true);
+          if (ticket === generation) {
+            if (live.status === "drafting") accept(live);
+            else { blocked = false; readMessage = ""; }
+          }
+          return;
+        }
+        // Auto-resume an active live draft, but keep old live results out of
+        // the default Quick Play lobby. Explicit invitations still open.
+        const next = await (!target || (followQueue && state?.status === "settled")
+          ? api.status(state, !doc.hidden, mode() === "quickplay" && !target)
+          : isQuickPlay() ? request(`${quickPlayURL}/status`, "GET") : api.match(target));
         if (ticket === generation) accept(next);
       } catch (error) {
         if (ticket === generation) readFailed(error);
@@ -542,10 +590,11 @@ const initH2HMatch = (() => {
         if (ticket !== generation) return;
         actionMessage = errorMessage(error, operation);
         if ([401, 403, 404].includes(error.status)) readFailed(error);
-        if (operation && [409, 422].includes(error.status)) {
+        const quick = isQuickPlay();
+        if (operation && (quick ? error.code === "draft_revision_conflict" : [409, 422].includes(error.status))) {
           refreshRequired = true;
           try {
-            const next = await api.match(target);
+            const next = await (quick ? request(`${quickPlayURL}/status`, "GET") : api.match(target));
             if (ticket === generation) accept(next);
           } catch (readError) {
             if (ticket === generation) readFailed(readError);

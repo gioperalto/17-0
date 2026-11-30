@@ -255,8 +255,8 @@ function initH2HIdentity(root, request, {onSession, onMatch} = {}) {
     node('h3', 'Ranked standings', ranked);
     const ladders = node('div', undefined, ranked);
     ladders.className = 'h2h-standing-grid';
-    renderStanding('Standard', profile, ladders);
-    renderStanding('Pro', profile.pro, ladders);
+    renderStanding('Pro Arena', profile.pro, ladders);
+    renderStanding('Standard (legacy)', profile, ladders);
 
     const awards = node('section');
     awards.className = 'h2h-profile-section';

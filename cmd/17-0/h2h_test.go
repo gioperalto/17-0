@@ -36,6 +36,7 @@ func h2hTestSetupWith(t *testing.T, dsn string, configure func(*h2hAPI)) (*accou
 	if err != nil {
 		t.Fatal(err)
 	}
+	api.allowLegacyQueue = true // exercise existing Standard match behavior as well as Pro
 	if configure != nil {
 		configure(api)
 	}
@@ -433,6 +434,36 @@ func TestH2HPostgresRejectsUnversionedSchema(t *testing.T) {
 	}
 	if _, err := newH2H(t.Context(), a, index); err == nil {
 		t.Fatal("opened an unverified H2H schema")
+	}
+}
+
+func TestProArenaPublicQueueUsesProMatchmaking(t *testing.T) {
+	_, mux, _ := h2hTestSetupWith(t, accountTestDSN(t), func(api *h2hAPI) { api.allowLegacyQueue = false })
+	_, alice := h2hAccount(t, mux)
+	_, bob := h2hAccount(t, mux)
+	h2hRequest[any](t, mux, "POST", h2hQueuePath+"?mode=standard", nil, alice, http.StatusGone)
+	first := h2hRequest[headtohead.QueueStatus](t, mux, "POST", h2hQueuePath, nil, alice, http.StatusOK)
+	if first.Status != "waiting" || first.Mode != headtohead.Pro {
+		t.Fatalf("default live queue: %+v", first)
+	}
+	second := h2hRequest[headtohead.QueueStatus](t, mux, "POST", h2hQueuePath+"?mode=pro", nil, bob, http.StatusOK)
+	if second.Status != "matched" || second.MatchID == "" || second.Mode != headtohead.Pro {
+		t.Fatalf("Pro Arena pair: %+v", second)
+	}
+	view := h2hRequest[h2hMatchView](t, mux, "GET", "/api/h2h/matches/"+second.MatchID, nil, alice, http.StatusOK)
+	if !view.Ranked || view.Mode != headtohead.Pro || view.Draft.EligibleSlots == nil || len(view.Draft.Choices) != 0 {
+		t.Fatalf("not a ranked blind draft: %+v", view)
+	}
+}
+
+func TestRetiredStandardMatchmakingDoesNotAdmit(t *testing.T) {
+	api := &h2hAPI{}
+	for _, method := range []string{http.MethodPost, http.MethodPut} {
+		w := httptest.NewRecorder()
+		api.queue(w, httptest.NewRequest(method, h2hQueuePath+"?mode=standard", nil), "fixture")
+		if w.Code != http.StatusGone || !strings.Contains(w.Body.String(), "use_quickplay") {
+			t.Fatalf("%s: got %d %s", method, w.Code, w.Body.String())
+		}
 	}
 }
 

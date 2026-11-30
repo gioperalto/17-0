@@ -5,9 +5,9 @@
   const account = by("h2h-account-view"), match = by("h2h-match-view");
   const accountTab = by("h2h-account-tab"), matchTab = by("h2h-match-tab");
   const modeToggle = by("h2h-mode-toggle");
-  const modes = {standard: by("h2h-mode-standard"), pro: by("h2h-mode-pro")};
+  const modes = {quickplay: by("h2h-mode-quickplay"), pro: by("h2h-mode-pro")};
   const viewToggle = by("h2h-view-toggle"), playTools = by("h2h-play-tools"), betaNotice = by("h2h-beta-notice");
-  let handle, matchID, mode = "standard", drafting = false, modeLocked = false;
+  let handle, matchID, mode = "quickplay", drafting = false, modeLocked = false;
   const presence = by("h2h-presence"), count = by("h2h-presence-count");
   let socket, reconnect, online, retryDelay = 1000, leaving = false;
   let pageVisit = 0, resumePlay = false;
@@ -30,9 +30,9 @@
   }
 
   function startPresence() {
-    if (socket || reconnect || leaving || !handle || !globalThis.WebSocket) return;
+    if (socket || reconnect || leaving || !handle || match.hidden || mode !== "pro" || !globalThis.WebSocket) return;
     const url = new URL("/api/h2h/presence", location.href);
-    url.searchParams.set("mode", mode);
+    url.searchParams.set("mode", "pro");
     url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
     const connection = socket = new WebSocket(url);
     connection.addEventListener("message", ({data}) => {
@@ -93,12 +93,12 @@
     startPresence();
   }
   const game = initH2HMatch(match, (path, method, body) => request(
-    path === "/api/h2h/queue" ? `${path}?mode=${mode}` : path, method, body,
+    path === "/api/h2h/queue" ? `${path}?mode=pro` : path, method, body,
   ), {
     mode: () => mode,
     onFollowQueue() { matchID = undefined; },
     onState(state, locked) {
-      if (state?.status === "drafting" && Object.hasOwn(modes, state.mode)) setMode(state.mode);
+      if (["drafting", "waiting"].includes(state?.status) && Object.hasOwn(modes, state.mode)) setMode(state.mode);
       drafting = state?.status === "drafting";
       modeLocked = locked;
       syncControls();
@@ -193,13 +193,15 @@
     accountTab.setAttribute("aria-pressed", String(!account.hidden));
     leaderboardTab.setAttribute("aria-pressed", String(!leaderboard.hidden));
     syncControls();
+    if (match.hidden) stopPresence();
+    else startPresence();
     if (!match.hidden) {
       if (id) {
         matchID = id;
         void game.openMatch(id);
       } else void game.start();
     }
-    if (!leaderboard.hidden) switchMode("standard");
+    if (!leaderboard.hidden) switchMode("pro");
     if (focus) {
       const target = view === "match" && viewToggle.hidden
         ? match.querySelector("h2")

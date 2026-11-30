@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Head to Head | Online Football Draft | 17–0</title>
-  <meta name="description" content="Draft a seven-slot roster from NFL history in 60 seconds and play a ranked Head to Head game in Standard or Pro mode.">
+  <meta name="description" content="Draft a seven-slot NFL roster in instant Quick Play, or face a live opponent in a ranked 60-second Pro Arena draft.">
   <!-- lobby-canonical -->
   <link rel="icon" href="/assets/field.svg" type="image/svg+xml">
   <!-- achievement-share-origin -->
@@ -43,18 +43,18 @@
     </div>
     <section id="h2h-account-view" aria-label="Profile and contacts"></section>
     <div id="h2h-play-tools" class="h2h-play-tools" hidden>
-        <div id="h2h-mode-toggle" class="h2h-mode-toggle" role="group" aria-label="Ranked lobby mode" hidden>
-          <button class="button secondary" type="button" id="h2h-mode-standard" aria-pressed="true">Standard</button>
-          <button class="button secondary" type="button" id="h2h-mode-pro" aria-pressed="false">Pro</button>
+        <div id="h2h-mode-toggle" class="h2h-mode-toggle" role="group" aria-label="Head-to-head mode" hidden>
+          <button class="button secondary" type="button" id="h2h-mode-quickplay" aria-pressed="true">Quick Play</button>
+          <button class="button secondary" type="button" id="h2h-mode-pro" aria-pressed="false">Pro Arena</button>
         </div>
-      <p id="h2h-presence" class="h2h-presence" role="status" hidden><span id="h2h-presence-count"></span></p>
+      <p id="h2h-presence" class="h2h-presence" role="status" hidden><span id="h2h-presence-count" class="tag is-success"></span></p>
     </div>
     <section id="h2h-match-view" aria-label="Match room" hidden></section>
     <section id="h2h-leaderboard-view" aria-labelledby="h2h-leaderboard-title" hidden>
       <h3 class="title is-5" id="h2h-leaderboard-title">Ranked leaderboard</h3>
       <div class="h2h-nav" role="group" aria-label="Ranked mode">
-        <button class="button secondary" type="button" id="h2h-leaderboard-standard" aria-pressed="true">Standard</button>
-        <button class="button secondary" type="button" id="h2h-leaderboard-pro" aria-pressed="false">Pro</button>
+        <button class="button secondary" type="button" id="h2h-leaderboard-standard" aria-pressed="false">Standard (legacy)</button>
+        <button class="button secondary" type="button" id="h2h-leaderboard-pro" aria-pressed="true">Pro Arena</button>
       </div>
       <p>Top 100 · Score first, then record.</p>
       <p id="h2h-leaderboard-status" role="status" tabindex="-1"></p>

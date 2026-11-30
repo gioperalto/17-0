@@ -199,7 +199,7 @@ def main():
             with launch(active.resolve(), tmp, dsn.replace('/postgres?', '/h2h_ui?'), 'active-ui') as server:
                 suite = Path(__file__).resolve().parents[1] / 'cmd/17-0/h2h_match_test.cjs'
                 subprocess.run(['node', '--test', '--test-name-pattern', 'real HTTP handlers', suite],
-                               env=dict(os.environ, H2H_TEST_ORIGIN=server.origin), check=True)
+                               env=dict(os.environ, H2H_TEST_ORIGIN=server.origin, H2H_TEST_LEGACY_REROLLS="1"), check=True)
         finally:
             subprocess.run(['pg_ctl', '-D', data, '-m', 'immediate', '-w', 'stop'], check=True)
 

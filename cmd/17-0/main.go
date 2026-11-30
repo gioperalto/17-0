@@ -104,6 +104,12 @@ func (app *application) onlineHandler(ctx context.Context) (http.Handler, func()
 		return app.handler(), func() {}
 	}
 	app.accounts, app.h2h = accounts, h2h
+	if err := h2h.store.InitQuickPlay(startup); err != nil {
+		slog.Warn("Quick Play unavailable: database setup failed", "error", err)
+	} else {
+		h2h.quickPlayEnabled = true
+	}
+
 	worker, cancel := context.WithCancel(ctx)
 	h2h.presenceContext = worker
 	done := make(chan struct{})
@@ -185,6 +191,7 @@ func (app *application) handler() http.Handler {
 	registerAchievements(mux, origin, key)
 	app.accounts.register(mux)
 	registerH2H(mux, app.h2h)
+	registerQuickPlay(mux, app.h2h)
 	if app.h2h != nil && app.h2h.presenceContext != nil {
 		mux.HandleFunc("GET /api/h2h/presence", presenceByMode(app.h2h.presenceContext, origin, app.accounts.current))
 	} else {
