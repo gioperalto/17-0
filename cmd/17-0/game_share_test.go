@@ -114,7 +114,7 @@ func TestShareCardAndMetadata(t *testing.T) {
 		req.Header.Set("X-Forwarded-Host", "other.example")
 		w := httptest.NewRecorder()
 		mux.ServeHTTP(w, req)
-		for _, want := range []string{origin + path, origin + path + "/card.png", `name="twitter:card" content="summary_large_image"`, `property="og:image:type" content="image/png"`, "17–0", "S+", "Verified result", `<time datetime="2026-11-28T06:23:45Z">Saturday, November 28, 2026 at 06:23:45 UTC</time>`, `class="button primary" href="/"`, `/assets/bulma.min.css?v=`, `/assets/draft.css?v=`} {
+		for _, want := range []string{origin + path, origin + path + "/card.png", `name="robots" content="noindex"`, `name="twitter:card" content="summary_large_image"`, `property="og:image:type" content="image/png"`, "17–0", "S+", "Verified result", `<time datetime="2026-11-28T06:23:45Z">Saturday, November 28, 2026 at 06:23:45 UTC</time>`, `class="button primary" href="/"`, `/assets/bulma.min.css?v=`, `/assets/draft.css?v=`} {
 			if w.Code != 200 || !strings.Contains(html.UnescapeString(w.Body.String()), want) || strings.Contains(w.Body.String(), ".example") {
 				t.Fatalf("metadata missing %q (status %d)", want, w.Code)
 			}

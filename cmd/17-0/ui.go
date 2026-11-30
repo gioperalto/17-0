@@ -14,6 +14,8 @@ import (
 //go:embed web/index.html web/home-online.html web/head-to-head.html web/trophy-room.html web/draft.css web/draft.js web/trophies.css web/trophies.js web/bulma.min.css web/field.svg web/home-playboard.png web/h2h-*.js web/h2h-*.css
 var draftUI embed.FS
 
+const searchSiteOrigin = "https://17-0.top"
+
 var publicProfileHandle = regexp.MustCompile(`^[a-z0-9-]{1,64}$`)
 
 func uiAssetURL(path string, body []byte) string {
@@ -29,7 +31,30 @@ func versionedUIAsset(name string) string {
 	return uiAssetURL("/assets/"+name, body)
 }
 
+func registerSearchDiscovery(mux *http.ServeMux, online bool) {
+	const sitemapPath = "/sitemap.xml"
+	robots := "User-agent: *\nDisallow:\n\nSitemap: " + searchSiteOrigin + sitemapPath + "\n"
+	sitemap := `<?xml version="1.0" encoding="UTF-8"?>` + "\n" +
+		`<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">` + "\n" +
+		"  <url><loc>" + searchSiteOrigin + "/</loc></url>\n"
+	if online {
+		sitemap += "  <url><loc>" + searchSiteOrigin + "/head-to-head</loc></url>\n"
+	}
+	sitemap += "</urlset>\n"
+	serve := func(path, contentType, body string) {
+		mux.HandleFunc("GET "+path, func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", contentType)
+			w.Header().Set("X-Content-Type-Options", "nosniff")
+			w.Header().Set("Cache-Control", "public, max-age=300")
+			http.ServeContent(w, r, path, time.Time{}, bytes.NewReader([]byte(body)))
+		})
+	}
+	serve("/robots.txt", "text/plain; charset=utf-8", robots)
+	serve(sitemapPath, "application/xml; charset=utf-8", sitemap)
+}
+
 func registerUI(mux *http.ServeMux, origin string, online bool) {
+	registerSearchDiscovery(mux, online)
 	type uiAsset struct {
 		path, name, mime string
 		body             []byte
@@ -75,7 +100,17 @@ func registerUI(mux *http.ServeMux, origin string, online bool) {
 		for _, asset := range assets {
 			body = bytes.ReplaceAll(body, []byte(`"`+asset.path+`"`), []byte(`"`+uiAssetURL(asset.path, asset.body)+`"`))
 		}
+		pageBody := body
+		if path == "/head-to-head" {
+			pageBody = bytes.Replace(body, []byte("<!-- lobby-canonical -->"), []byte(`<link rel="canonical" href="`+searchSiteOrigin+path+`">`), 1)
+		}
 		mux.HandleFunc("GET "+path, func(w http.ResponseWriter, r *http.Request) {
+			response := pageBody
+			if path == "/head-to-head" && publicProfileHandle.MatchString(r.URL.Query().Get("player")) {
+				// Profiles are link-shareable client views, not independent search landing pages.
+				w.Header().Set("X-Robots-Tag", "noindex")
+				response = body
+			}
 			if online && path == "/{$}" {
 				if player := r.URL.Query().Get("player"); publicProfileHandle.MatchString(player) {
 					w.Header().Set("Cache-Control", "no-cache")
@@ -87,7 +122,7 @@ func registerUI(mux *http.ServeMux, origin string, online bool) {
 			w.Header().Set("X-Content-Type-Options", "nosniff")
 			w.Header().Set("Cache-Control", "no-cache")
 			w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
-			http.ServeContent(w, r, name, time.Time{}, bytes.NewReader(body))
+			http.ServeContent(w, r, name, time.Time{}, bytes.NewReader(response))
 		})
 	}
 	home := bytes.Replace(read("index.html"), []byte("<!-- tip-jar -->"), tipJarMarkup(), 1)

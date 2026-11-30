@@ -54,7 +54,7 @@ func TestSignedAchievementShare(t *testing.T) {
 				t.Fatalf("status: %d; want %d", w.Code, tc.code)
 			}
 			if tc.code == 200 {
-				for _, want := range []string{award.Name, award.Criteria, signed[0].URL, `property="og:title"`, "not the identity"} {
+				for _, want := range []string{award.Name, award.Criteria, signed[0].URL, `name="robots" content="noindex"`, `property="og:title"`, "not the identity"} {
 					if !strings.Contains(w.Body.String(), want) {
 						t.Fatalf("missing %q in %s", want, w.Body.String())
 					}

@@ -130,7 +130,7 @@ func makeResultShare(key shareKey, origin, mode string, wins int, generated time
 
 var sharePage = template.Must(template.New("share").Parse(`<!doctype html>
 <html lang="en" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{.Title}}</title><meta name="description" content="{{.Description}}">
+<title>{{.Title}}</title><meta name="description" content="{{.Description}}"><meta name="robots" content="noindex">
 <link rel="canonical" href="{{.URL}}">
 <meta property="og:type" content="website"><meta property="og:title" content="{{.Title}}">
 <meta property="og:description" content="{{.Description}}"><meta property="og:url" content="{{.URL}}">

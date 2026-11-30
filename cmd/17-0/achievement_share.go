@@ -30,7 +30,7 @@ func signAchievements(key shareKey, origin string, awards []achievement) []achie
 
 var achievementSharePage = template.Must(template.New("achievement").Parse(`<!doctype html>
 <html lang="en" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{.Award.Name}} · 17–0</title><meta name="description" content="{{.Award.Criteria}}">
+<title>{{.Award.Name}} · 17–0</title><meta name="description" content="{{.Award.Criteria}}"><meta name="robots" content="noindex">
 <link rel="canonical" href="{{.URL}}">
 <meta property="og:type" content="website"><meta property="og:title" content="{{.Award.Name}} · 17–0">
 <meta property="og:description" content="{{.Award.Criteria}}"><meta property="og:url" content="{{.URL}}">

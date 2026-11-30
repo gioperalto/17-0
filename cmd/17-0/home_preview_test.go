@@ -25,7 +25,7 @@ func TestHeadToHeadBetaNotice(t *testing.T) {
 		}
 	}
 	for _, want := range []string{
-		`<title>Head to Head | 17–0</title>`,
+		`<title>Head to Head | Online Football Draft | 17–0</title>`,
 		`id="h2h-title" class="title is-4">Head to Head</h1>`,
 		`<span class="h2h-beta-chip">Beta</span>`,
 		`aria-describedby="h2h-beta-notice"`,
@@ -43,7 +43,7 @@ func TestHomepageSharePreview(t *testing.T) {
 	w := httptest.NewRecorder()
 	mux.ServeHTTP(w, httptest.NewRequest("GET", "https://example.test/", nil))
 	for _, tag := range []string{
-		`<title>17–0 | Think you know ball? Prove it.</title>`,
+		`<title>17–0 | NFL History Draft Game</title>`,
 		`<link rel="canonical" href="https://17-0.top/">`,
 		`property="og:url" content="https://17-0.top/"`,
 		`property="og:title" content="Think you know ball? Prove it."`,
