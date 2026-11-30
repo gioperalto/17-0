@@ -94,8 +94,8 @@
         </ul>
         <p>Game model only. When historical reports are sparse, risk uses the position baseline.</p>
       </aside>
-      <div class="draws">
-        <section class="box draw-panel" aria-labelledby="franchise-title">
+      <section class="box draw-panel draft-franchise-card" aria-labelledby="franchise-title">
+        <div class="draft-franchise-details">
           <h2 id="franchise-title" class="eyebrow">Franchise</h2>
           <p id="franchise-pair" class="pair"></p>
           <p id="franchise-division" hidden></p>
@@ -103,31 +103,35 @@
           <p id="franchise-ratings-note" class="slot-note" hidden></p>
           <p id="franchise-rule" class="rule">Want a different franchise? Reroll before your first pick. Your franchise locks when you fill your first roster slot.</p>
           <div id="franchise-controls" class="controls"></div>
-          <section id="franchise-leadership" hidden aria-labelledby="franchise-leadership-title">
-            <h3 id="franchise-leadership-title" class="eyebrow">Leadership</h3>
-            <div id="franchise-leadership-roles"></div>
-          </section>
+        </div>
+        <section id="franchise-leadership" class="draft-leadership" hidden aria-labelledby="franchise-leadership-title">
+          <h3 id="franchise-leadership-title" class="eyebrow">Leadership</h3>
+          <div id="franchise-leadership-roles"></div>
         </section>
-        <section class="box draw-panel" aria-labelledby="draw-title">
+      </section>
+      <div class="draft-pick-workspace">
+        <section class="box draw-panel draft-player-card" aria-labelledby="draw-title">
           <h2 id="draw-title" class="eyebrow">Player Draw</h2>
           <p id="draw-pair" class="pair"></p>
           <p id="draw-rule" class="rule">Changes the players available for this pick. Each reroll can be used once.</p>
           <div id="player-controls" class="controls"></div>
         </section>
+        <div class="draft-roster-workspace">
+          <div class="section-heading roster-heading">
+            <h2 id="roster-title" class="title is-4" tabindex="-1">Roster</h2>
+            <span id="progress" class="eyebrow"></span>
+          </div>
+          <p id="complete" class="completion mb-4" hidden>Draft complete. All seven roster slots are filled.</p>
+          <p id="roster-trophy-save-status" class="completion mb-4" role="status" hidden></p>
+          <button type="button" class="button secondary mb-4" id="retry-roster-trophies" hidden>Retry trophy save</button>
+          <div id="season-progress" class="completion mb-4" hidden>
+            <p id="season-message" role="status"></p>
+            <p id="season-position" role="status"></p>
+            <button id="retry-season" class="button secondary" type="button" hidden>Retry results</button>
+          </div>
+          <ol id="roster" class="draft-board" aria-labelledby="roster-title"></ol>
+        </div>
       </div>
-      <div class="section-heading roster-heading">
-        <h2 id="roster-title" class="title is-4" tabindex="-1">Roster</h2>
-        <span id="progress" class="eyebrow"></span>
-      </div>
-      <p id="complete" class="completion mb-4" hidden>Draft complete. All seven roster slots are filled.</p>
-      <p id="roster-trophy-save-status" class="completion mb-4" role="status" hidden></p>
-      <button type="button" class="button secondary mb-4" id="retry-roster-trophies" hidden>Retry trophy save</button>
-      <div id="season-progress" class="completion mb-4" hidden>
-        <p id="season-message" role="status"></p>
-        <p id="season-position" role="status"></p>
-        <button id="retry-season" class="button secondary" type="button" hidden>Retry results</button>
-      </div>
-      <ol id="roster" class="draft-board" aria-labelledby="roster-title"></ol>
       <footer class="draft-footer">
         <button type="button" class="button primary" id="view-results" hidden>View results</button>
         <button type="button" class="button secondary" id="new-draft" aria-describedby="reset-note">New draft</button>

@@ -27,7 +27,8 @@
 }
 .h2h-match-readiness.is-drafting { background: #fff2b5; color: #604600; }
 .h2h-match-readiness.is-ready { background: #b8e6cd; color: #104930; }
-#h2h-match-view .draws { margin-block-end: .75rem; align-items: start; }
+#h2h-match-view { --draft-draw-inset: 7rem; }
+#h2h-lobby .draft-pick-workspace > .draft-player-card { margin-block: 0; }
 #h2h-match-view .h2h-reroll-controls .button { min-height: 44px; max-width: 100%; white-space: normal; }
 #h2h-match-view .slot, #h2h-match-view button, #h2h-match-view summary { scroll-margin-block-start: 7rem; }
 #h2h-match-view .section-heading { flex-wrap: wrap; }

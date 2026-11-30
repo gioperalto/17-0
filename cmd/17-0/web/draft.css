@@ -41,9 +41,10 @@ main.shell { padding-block: 1.5rem 3rem; }
 .section-heading { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; margin-bottom: .65rem; }
 .section-heading .title { margin: 0; }
 .mode-tag { color: var(--mode-tag-ink); background: var(--signal); font: 700 .8rem var(--mono); }
-.mode-options, .draws { display: grid; gap: .85rem; }
+.mode-options { display: grid; gap: .85rem; }
 .mode-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.draws:has(#franchise-leadership:not([hidden])) { align-items: start; }
+.draft-pick-workspace { margin-block-start: .85rem; }
+.draft-franchise-details { display: flex; flex-direction: column; gap: .4rem; min-width: 0; }
 .mode-option { background: #f5faf4; border: 1px solid var(--line); border-radius: .4rem; padding: 1rem; }
 .mode-option p { margin-top: .6rem; }
 .mode-options > .mode-option { padding: clamp(.55rem, 3vw, 1rem); overflow-wrap: anywhere; }
@@ -216,9 +217,37 @@ main.shell { padding-block: 1.5rem 3rem; }
 }
 
 @media (min-width: 48rem) {
-  .draws { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .draft-franchise-card.box:has(.draft-leadership:not([hidden])) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, .85fr);
+    gap: 1.25rem;
+    align-items: start;
+  }
+  .draft-franchise-card.box > .draft-leadership {
+    margin-top: 0;
+    padding-top: 0;
+    padding-inline-start: 1.25rem;
+    border-top: 0;
+    border-inline-start: 1px solid var(--line);
+  }
   .slot { display: grid; grid-template-columns: 12rem minmax(0, 1fr); gap: 1.25rem; align-items: start; }
   .slot-content:not(:empty) { margin-top: .3rem; }
+}
+
+@media (min-width: 56rem) {
+  .draft-pick-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(15rem, 27%);
+    grid-template-areas: "roster draw";
+    gap: .85rem;
+    align-items: start;
+  }
+  .draft-roster-workspace { grid-area: roster; }
+  .draft-roster-workspace .roster-heading { margin-top: 0; }
+  .draft-player-card { grid-area: draw; }
+}
+@media (min-width: 56rem) and (min-height: 32rem) {
+  .draft-player-card { position: sticky; inset-block-start: var(--draft-draw-inset, 1rem); }
 }
 
 #perfect-season { width: fit-content; margin-block: .45rem .85rem; padding: .2rem .55rem; border-radius: .3rem; background: var(--signal); color: #3e2b00; font-weight: 800; }

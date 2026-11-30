@@ -229,11 +229,12 @@ const initH2HMatch = (() => {
     }
 
     function draftPanels(draft, disclose, complete) {
-      const panels = el("div", null, "draws");
-      const franchise = drawCard("Your Franchise", team(draft.franchise));
-      const player = drawCard("Player Draw", draft.draw ? team(draft.draw) : "No further draws");
-      panels.append(franchise, player);
-      franchise.append(el("p", "Each player gets their own franchise draw.", "slot-note"));
+      const card = el("section", null, "box draw-panel draft-franchise-card");
+      const franchise = el("div", null, "draft-franchise-details");
+      franchise.append(el("h3", "Your Franchise", "eyebrow"), el("p", team(draft.franchise), "pair"),
+        el("p", "Each player gets their own franchise draw.", "slot-note"));
+      card.append(franchise);
+      const player = drawCard("Player Draw", draft.draw ? team(draft.draw) : "No further draws", "box draw-panel draft-player-card");
       rerollControls(franchise, draft, "franchise", "Franchise", complete);
       rerollControls(player, draft, "player", "Player Draw", complete || !draft.draw);
       if (draft.division?.name) {
@@ -247,7 +248,7 @@ const initH2HMatch = (() => {
         line.append(chip);
         franchise.append(line);
       }
-      if (!disclose) return panels;
+      if (!disclose) return {card, player};
       const ratings = draft.franchise_ratings;
       const fields = [["overall", "Overall"], ["ownership", "Ownership"], ["talent", "Talent"], ["coaching", "Coaching"]];
       if (ratings && fields.every(([key]) => validScore(ratings[key]))) {
@@ -263,7 +264,7 @@ const initH2HMatch = (() => {
         franchise.append(list, el("p", `Game ratings, not historical grades.${limited.length ? ` Limited prior-game evidence for ${limited.join(" and ")}.` : ""}`, "slot-note"));
       }
       if (draft.leadership) {
-        const leadership = el("section", null, "h2h-franchise-leadership");
+        const leadership = el("section", null, "draft-leadership h2h-franchise-leadership");
         leadership.append(el("h4", "Leadership", "eyebrow"));
         for (const [key, label] of [["owners", "Controlling ownership"], ["personnel", "GM / Football personnel"], ["coaches", "Head coach"]]) {
           const list = el("ul");
@@ -279,9 +280,9 @@ const initH2HMatch = (() => {
           }
           leadership.append(el("h5", label), list);
         }
-        franchise.append(leadership);
+        card.append(leadership);
       }
-      return panels;
+      return {card, player};
     }
 
     function rosterView(label, roster, {draftState, standard = false, primaryRoster = false} = {}) {
@@ -481,9 +482,13 @@ const initH2HMatch = (() => {
           const standard = state.mode !== "pro";
           if (isQuickPlay()) buttons.append(action("Exit Quick Play", "exit", exitQuickPlay));
           if (standard) nodes.push(injuryKey());
-          nodes.push(draftPanels(draft, standard || complete, complete));
-          if (complete) nodes.push(el("p", "Your roster is locked. Waiting for the result…", "completion"));
-          nodes.push(rosterView("Your roster", draft.roster, {draftState: state, standard, primaryRoster: true}));
+          const {card, player} = draftPanels(draft, standard || complete, complete);
+          const workspace = el("div", null, "draft-pick-workspace");
+          const roster = el("div", null, "draft-roster-workspace");
+          if (complete) roster.append(el("p", "Your roster is locked. Waiting for the result…", "completion"));
+          roster.append(rosterView("Your roster", draft.roster, {draftState: state, standard, primaryRoster: true}));
+          workspace.append(player, roster);
+          nodes.push(card, workspace);
           break;
         }
         case "settled": {

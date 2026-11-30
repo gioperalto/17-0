@@ -149,7 +149,11 @@ test('resume a match and lock a non-default receiver by its current revision and
   assert.match(root.text, /Visitor 42/);
   const board = root.find(node => node.className === 'draft-board');
   const receiver = board.children[3];
-  assert.match(root.find(node => node.className === 'draws').text, /Your Franchise.*Buffalo Bills.*Each player gets their own franchise draw.*Player Draw.*San Francisco 49ers/);
+  const franchiseCard = root.find(node => node.className?.includes('draft-franchise-card'));
+  const workspace = root.find(node => node.className === 'draft-pick-workspace');
+  assert.match(franchiseCard.text, /Your Franchise.*Buffalo Bills.*Each player gets their own franchise draw/);
+  assert.match(workspace.children[0].text, /Player Draw.*San Francisco 49ers/);
+  assert.match(workspace.children[1].text, /Your roster/);
   assert.match(root.text, /0 \/ 7 locked/);
   assert.match(receiver.text, /Top choice: Top Receiver.*92 \/ 100/);
   assert.equal(receiver.find(node => node.attributes['aria-label'] === 'Injury risk: low').tagName, 'span');
