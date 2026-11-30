@@ -424,7 +424,8 @@ const initH2HMatch = (() => {
         rating.append(label, transition);
         metrics.append(rating);
       } else if (!ranked) {
-        metrics.append(el("p", "Unranked matches do not change your ranked score.", "slot-note"));
+        const note = isQuickPlay() ? "This result counts toward your Quick Play record, not your Pro Arena score." : "Unranked matches do not change your ranked score.";
+        metrics.append(el("p", note, "slot-note"));
       }
       card.append(outcome, metrics);
       return card;

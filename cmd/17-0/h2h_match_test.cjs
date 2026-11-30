@@ -114,6 +114,7 @@ test('a settled Quick Play result stays visible until a live match is assigned',
   await new Promise(setImmediate);
   assert.equal(reads, 2);
   assert.match(root.text, /Quick Play match.*complete/);
+  assert.match(root.text, /counts toward your Quick Play record/);
   activeLive = true;
   t.mock.timers.tick(5000);
   await new Promise(setImmediate);

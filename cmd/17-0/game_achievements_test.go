@@ -100,7 +100,7 @@ func TestAchievementCatalog(t *testing.T) {
 	}
 	want := []string{
 		"perfect", "sixteen", "injured", "homecoming", "winless", "elite", "hospital", "first", "pro", "streak", "road", "clean",
-		"h2h-pro", "h2h-elite", "h2h-ten", "h2h-five", "h2h-upset", "h2h-giant", "h2h-first", "h2h-top-ten",
+		"h2h-pro", "h2h-elite", "h2h-ten", "h2h-five", "h2h-upset", "h2h-giant", "h2h-first", "h2h-top-ten", "quickplay-first",
 	}
 	if !slices.Equal(achievementIDs(got), want) {
 		t.Fatalf("catalog IDs: %v", achievementIDs(got))

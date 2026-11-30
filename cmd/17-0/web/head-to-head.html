@@ -51,15 +51,15 @@
     </div>
     <section id="h2h-match-view" aria-label="Match room" hidden></section>
     <section id="h2h-leaderboard-view" aria-labelledby="h2h-leaderboard-title" hidden>
-      <h3 class="title is-5" id="h2h-leaderboard-title">Ranked leaderboard</h3>
-      <div class="h2h-nav" role="group" aria-label="Ranked mode">
-        <button class="button secondary" type="button" id="h2h-leaderboard-standard" aria-pressed="false">Standard (legacy)</button>
+      <h3 class="title is-5" id="h2h-leaderboard-title">Leaderboards</h3>
+      <div class="h2h-nav" role="group" aria-label="Leaderboard mode">
+        <button class="button secondary" type="button" id="h2h-leaderboard-quickplay" aria-pressed="false">Quick Play</button>
         <button class="button secondary" type="button" id="h2h-leaderboard-pro" aria-pressed="true">Pro Arena</button>
       </div>
-      <p>Top 100 · Score first, then record.</p>
+      <p id="h2h-leaderboard-rules">Top 100 · Score first, then record.</p>
       <p id="h2h-leaderboard-status" role="status" tabindex="-1"></p>
       <table class="h2h-standings" id="h2h-leaderboard-table" aria-label="Ranked standings" hidden>
-        <thead><tr><th scope="col" aria-label="Rank">#</th><th scope="col">Player</th><th scope="col">Score</th><th scope="col">W–L</th></tr></thead>
+        <thead><tr><th scope="col" aria-label="Rank">#</th><th scope="col">Player</th><th scope="col" id="h2h-leaderboard-score">Score</th><th scope="col">W–L</th></tr></thead>
         <tbody id="h2h-leaderboard-rows"></tbody>
       </table>
       <nav aria-label="Leaderboard pages">

@@ -7,7 +7,8 @@
   const modeToggle = by("h2h-mode-toggle");
   const modes = {quickplay: by("h2h-mode-quickplay"), pro: by("h2h-mode-pro")};
   const viewToggle = by("h2h-view-toggle"), playTools = by("h2h-play-tools"), betaNotice = by("h2h-beta-notice");
-  let handle, matchID, mode = "quickplay", drafting = false, modeLocked = false;
+  const params = new URL(location.href).searchParams;
+  let handle, matchID, mode = params.get("mode") === "pro" ? "pro" : "quickplay", drafting = false, modeLocked = false;
   const presence = by("h2h-presence"), count = by("h2h-presence-count");
   let socket, reconnect, online, retryDelay = 1000, leaving = false;
   let pageVisit = 0, resumePlay = false;
@@ -58,7 +59,8 @@
   const standings = by("h2h-leaderboard-table"), rows = by("h2h-leaderboard-rows");
   const status = by("h2h-leaderboard-status"), previous = by("h2h-leaderboard-prev");
   const nextPage = by("h2h-leaderboard-next"), retry = by("h2h-leaderboard-retry");
-  const standardTab = by("h2h-leaderboard-standard"), proTab = by("h2h-leaderboard-pro");
+  const quickTab = by("h2h-leaderboard-quickplay"), proTab = by("h2h-leaderboard-pro");
+  const scoreHeading = by("h2h-leaderboard-score"), boardRules = by("h2h-leaderboard-rules");
   let page = 1, hasNext = false, generation = 0, failedPage, boardMode;
 
   async function request(path, method = "GET", body) {
@@ -136,7 +138,7 @@
     previous.disabled = nextPage.disabled = true;
     retry.hidden = true;
     try {
-      const result = await request(`/api/h2h/leaderboard?${boardMode === "pro" ? "mode=pro&" : ""}page=${target}`);
+      const result = await request(`/api/h2h/leaderboard?mode=${boardMode}&page=${target}`);
       if (token !== generation) return;
       const items = result.entries.map(({rank, handle, score, wins, losses}) => {
         const row = document.createElement("tr");
@@ -152,7 +154,9 @@
         rating.textContent = score;
         const record = document.createElement("td");
         record.textContent = `${wins}–${losses}`;
-        row.append(place, player, rating, record);
+        row.append(place, player);
+        if (boardMode === "pro") row.append(rating);
+        row.append(record);
         return row;
       });
       page = result.page;
@@ -175,7 +179,10 @@
 
   function switchMode(selected) {
     boardMode = selected;
-    standardTab.setAttribute("aria-pressed", String(boardMode === "standard"));
+    quickTab.setAttribute("aria-pressed", String(boardMode === "quickplay"));
+    scoreHeading.hidden = boardMode !== "pro";
+    standings.setAttribute("aria-label", boardMode === "quickplay" ? "Quick Play standings" : "Pro Arena standings");
+    boardRules.textContent = boardMode === "quickplay" ? "Top 100 · Most wins, then fewest losses." : "Top 100 · Score first, then record.";
     proTab.setAttribute("aria-pressed", String(boardMode === "pro"));
     page = 1;
     hasNext = false;
@@ -257,7 +264,7 @@
   accountTab.addEventListener("click", () => switchView("account", true));
   matchTab.addEventListener("click", () => { if (handle) switchView("match", true); });
   leaderboardTab.addEventListener("click", () => { if (leaderboard.hidden) switchView("leaderboard", true); });
-  standardTab.addEventListener("click", () => { if (boardMode !== "standard") switchMode("standard"); });
+  quickTab.addEventListener("click", () => { if (boardMode !== "quickplay") switchMode("quickplay"); });
   proTab.addEventListener("click", () => { if (boardMode !== "pro") switchMode("pro"); });
   previous.addEventListener("click", () => void loadStandings(page - 1));
   nextPage.addEventListener("click", () => void loadStandings(page + 1));
@@ -275,7 +282,7 @@
       switchView("match", false);
     });
   }
-  const playerParam = new URL(location.href).searchParams.get("player");
+  const playerParam = params.get("player");
   const profile = /^[a-z0-9-]{1,64}$/.test(playerParam ?? "") ? playerParam : null;
   void start();
 })();

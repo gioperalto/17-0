@@ -34,17 +34,19 @@ var soloAchievementCatalog = [...]achievement{
 }
 
 var rankedAchievementCatalog = [...]achievement{
-	{ID: headtohead.AwardPro, Name: "Called Up", Criteria: "Advance to Pro League from below it in ranked play.", Mark: "PRO"},
-	{ID: headtohead.AwardElite, Name: "Gold Jacket", Criteria: "Advance to Elite League in ranked play.", Mark: "ELITE"},
-	{ID: headtohead.AwardTen, Name: "Ten Straight", Criteria: "Win 10 consecutive ranked games.", Mark: "10W"},
-	{ID: headtohead.AwardFive, Name: "Rebuild Year", Criteria: "Lose 5 consecutive ranked games.", Mark: "5L"},
-	{ID: headtohead.AwardUpset, Name: "Any Given Sunday", Criteria: "Win a ranked game against an opponent at least one league above you.", Mark: "+1"},
-	{ID: headtohead.AwardGiant, Name: "Giant Slayer", Criteria: "Win a ranked game against an opponent at least two leagues above you.", Mark: "+2"},
-	{ID: headtohead.AwardFirst, Name: "King of the Hill", Criteria: "Reach #1 on the leaderboard after playing a ranked game.", Mark: "#1"},
-	{ID: headtohead.AwardTopTen, Name: "Playoff Picture", Criteria: "Reach the leaderboard top 10 after playing a ranked game.", Mark: "TOP 10"},
+	{ID: headtohead.AwardPro, Name: "Called Up", Criteria: "Advance to Pro League from below it in Pro Arena.", Mark: "PRO"},
+	{ID: headtohead.AwardElite, Name: "Gold Jacket", Criteria: "Advance to Elite League in Pro Arena.", Mark: "ELITE"},
+	{ID: headtohead.AwardTen, Name: "Ten Straight", Criteria: "Win 10 consecutive Pro Arena games.", Mark: "10W"},
+	{ID: headtohead.AwardFive, Name: "Rebuild Year", Criteria: "Lose 5 consecutive Pro Arena games.", Mark: "5L"},
+	{ID: headtohead.AwardUpset, Name: "Any Given Sunday", Criteria: "Win a Pro Arena game against an opponent at least one league above you.", Mark: "+1"},
+	{ID: headtohead.AwardGiant, Name: "Giant Slayer", Criteria: "Win a Pro Arena game against an opponent at least two leagues above you.", Mark: "+2"},
+	{ID: headtohead.AwardFirst, Name: "King of the Hill", Criteria: "Reach #1 on the Pro Arena leaderboard after playing a match.", Mark: "#1"},
+	{ID: headtohead.AwardTopTen, Name: "Playoff Picture", Criteria: "Reach the Pro Arena leaderboard top 10 after playing a match.", Mark: "TOP 10"},
 }
 
-var achievementCatalog = slices.Concat(soloAchievementCatalog[:], rankedAchievementCatalog[:])
+var quickPlayAchievement = achievement{ID: headtohead.AwardQuickPlayFirst, Name: "Quick Play Royalty", Criteria: "Reach #1 on the Quick Play leaderboard after completing a match.", Mark: "QP"}
+
+var achievementCatalog = slices.Concat(soloAchievementCatalog[:], rankedAchievementCatalog[:], []achievement{quickPlayAchievement})
 
 func earnedAchievements(earned map[string]bool) []achievement {
 	var awards []achievement

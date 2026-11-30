@@ -369,7 +369,7 @@ func (s *Store) settle(ctx context.Context, tx *sql.Tx, m *match) error {
 	if err := saveMatch(ctx, tx, *m); err != nil {
 		return err
 	}
-	if m.ranked {
+	if m.ranked && m.mode == Pro {
 		if err := settlementAwards(ctx, tx, m); err != nil {
 			return err
 		}

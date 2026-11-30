@@ -31,6 +31,12 @@ CREATE TABLE IF NOT EXISTS recent_rosters (
  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
  player_id text NOT NULL REFERENCES players(id) ON DELETE CASCADE,
  roster jsonb NOT NULL
+);
+CREATE TABLE IF NOT EXISTS quickplay_standings (
+ player_id text PRIMARY KEY REFERENCES players(id) ON DELETE CASCADE,
+ wins integer NOT NULL CHECK (wins >= 0),
+ losses integer NOT NULL CHECK (losses >= 0),
+ CHECK (wins > 0 OR losses > 0)
 );`)
 		return err
 	})
@@ -163,6 +169,9 @@ func (s *Store) QuickPlay(ctx context.Context, player string, cmd *QuickPlayComm
 				if err := saveRecentRoster(ctx, tx, player, m.Drafts[0]); err != nil {
 					return err
 				}
+				if err := settleQuickPlayStanding(ctx, tx, player, winner == 0); err != nil {
+					return err
+				}
 			}
 		}
 		if changed {
@@ -180,6 +189,23 @@ func (s *Store) QuickPlay(ctx context.Context, player string, cmd *QuickPlayComm
 		return nil
 	})
 	return out, err
+}
+
+func settleQuickPlayStanding(ctx context.Context, tx *sql.Tx, player string, won bool) error {
+	// Final picks already hold the global recent-roster lock through commit.
+	// This serializes the standings write and placement across accounts too.
+	if _, err := tx.ExecContext(ctx, `INSERT INTO quickplay_standings(player_id,wins,losses)
+		VALUES ($1,$2::boolean::integer,(NOT $2::boolean)::integer)
+		ON CONFLICT(player_id) DO UPDATE SET wins=quickplay_standings.wins+excluded.wins,
+		losses=quickplay_standings.losses+excluded.losses`, player, won); err != nil {
+		return err
+	}
+	var first string
+	if err := tx.QueryRowContext(ctx, `SELECT s.player_id`+QuickPlayRankingFrom+`
+		ORDER BY `+QuickPlayRankingOrder+` LIMIT 1`).Scan(&first); err != nil {
+		return err
+	}
+	return recordAwards(ctx, tx, []earnedAward{{first, AwardQuickPlayFirst}})
 }
 
 // QuickPlayStatus reads the latest draft or receipt without starting a draft.

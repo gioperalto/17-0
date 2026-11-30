@@ -27,9 +27,9 @@ func TestH2HPostgresLeaderboardModes(t *testing.T) {
 	read := func(q string) testLeaderboard {
 		return h2hRequest[testLeaderboard](t, mux, "GET", leaderboardURL+q, nil, nil, 200)
 	}
-	standard, pro := read(""), read("?mode=pro")
-	if !reflect.DeepEqual(standard, read("?mode=standard")) || standard.Entries[0].Handle != "fixture-100" || standard.Entries[1].Handle != "fixture-001" {
-		t.Fatalf("Standard: %+v", standard)
+	pro := read("?mode=pro")
+	if !reflect.DeepEqual(pro, read("")) {
+		t.Fatal("default ladder is not Pro")
 	}
 	if len(pro.Entries) != 20 || !pro.HasNext || pro.Entries[0].Handle != "fixture-102" || pro.Entries[1].Handle != "fixture-100" || pro.Entries[2].Handle != "fixture-101" || pro.Entries[3].Score != 1000 || pro.Entries[3].Wins != 0 {
 		t.Fatalf("Pro: %+v", pro)
@@ -37,7 +37,7 @@ func TestH2HPostgresLeaderboardModes(t *testing.T) {
 	if end := read("?mode=pro&page=5"); end.HasNext || len(end.Entries) != 20 || end.Entries[19].Rank != 100 {
 		t.Fatalf("Pro cap: %+v", end)
 	}
-	for _, q := range []string{"?mode=", "?mode=PRO", "?mode=casual", "?mode=standard&mode=pro"} {
+	for _, q := range []string{"?mode=", "?mode=PRO", "?mode=casual", "?mode=standard", "?mode=quickplay&mode=pro"} {
 		if got := h2hRequest[map[string]string](t, mux, "GET", leaderboardURL+q, nil, nil, 400); got["error"] != "invalid_mode" {
 			t.Fatalf("%s: %v", q, got)
 		}
@@ -46,7 +46,7 @@ func TestH2HPostgresLeaderboardModes(t *testing.T) {
 		Rank, Score, Wins, Losses int
 		Pro                       struct{ Rank, Score, Wins, Losses int }
 	}](t, mux, "GET", "/api/h2h/profiles/fixture-102", nil, nil, 200)
-	if profile.Rank != 102 || profile.Score != 1000 || profile.Wins != 0 || profile.Pro.Rank != 1 || profile.Pro.Score != 2400 || profile.Pro.Wins != 50 || profile.Pro.Losses != 2 {
+	if profile.Rank != 1 || profile.Score != 2400 || profile.Wins != 50 || profile.Pro.Rank != 1 || profile.Pro.Score != 2400 || profile.Pro.Wins != 50 || profile.Pro.Losses != 2 {
 		t.Fatalf("dual projection: %+v", profile)
 	}
 }
@@ -87,10 +87,10 @@ func TestH2HPostgresLeaderboard(t *testing.T) {
 	if _, err := a.db.Exec(`INSERT INTO players (id,handle,recovery_hash)
    SELECT i::text, 'player-' || lpad(i::text,3,'0'), sha256(convert_to(i::text,'UTF8'))
    FROM generate_series(1, 102) i;
-   UPDATE players SET score=2400, wins=10, losses=2 WHERE id IN ('71','72');
-   UPDATE players SET score=2400, wins=10, losses=1 WHERE id='73';
-   UPDATE players SET score=2400, wins=9, losses=0 WHERE id='74';
-   UPDATE players SET score=2399, wins=200, losses=0 WHERE id='75';`); err != nil {
+   UPDATE players SET pro_score=2400, pro_wins=10, pro_losses=2 WHERE id IN ('71','72');
+   UPDATE players SET pro_score=2400, pro_wins=10, pro_losses=1 WHERE id='73';
+   UPDATE players SET pro_score=2400, pro_wins=9, pro_losses=0 WHERE id='74';
+   UPDATE players SET pro_score=2399, pro_wins=200, pro_losses=0 WHERE id='75';`); err != nil {
 		t.Fatal(err)
 	}
 	var top []string

@@ -233,9 +233,13 @@ func TestH2HPostgresQueueAndDeadlineRecovery(t *testing.T) {
 		t.Fatalf("invalid standings: %d %d %d %d", count, wins, losses, sum)
 	}
 	board := h2hRequest[testLeaderboard](t, mux, "GET", leaderboardURL, nil, nil, 200)
-	if len(board.Entries) != 3 || board.Entries[0].Handle != ready.Result.Winner || board.Entries[0].Wins != 1 ||
-		board.Entries[1].Score != 1000 || board.Entries[2].Losses != 1 {
-		t.Fatalf("ranked settlement not reflected on leaderboard: %+v", board)
+	if len(board.Entries) != 3 {
+		t.Fatalf("unexpected Pro board: %+v", board)
+	}
+	for _, row := range board.Entries {
+		if row.Score != 1000 || row.Wins != 0 || row.Losses != 0 {
+			t.Fatalf("legacy settlement leaked onto Pro leaderboard: %+v", row)
+		}
 	}
 	if err := a.db.QueryRow(`SELECT count(*) FROM h2h_rating_events WHERE match_id=$1`, q.MatchID).Scan(&count); err != nil || count != 2 {
 		t.Fatalf("rating events: %d %v", count, err)

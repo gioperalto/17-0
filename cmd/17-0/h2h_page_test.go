@@ -78,7 +78,7 @@ func TestHomepageModeGroupsFollowOnlineAvailability(t *testing.T) {
 			}
 		}
 		group := regexp.MustCompile(`(?s)<section[^>]+aria-labelledby="online-title"[^>]*>.*?</section>`).FindString(home)
-		if (group != "") != online || online && (!strings.Contains(group, `>Online</h3>`) || !strings.Contains(group, `href="/head-to-head"`) || !strings.Contains(group, `>Beta</span>`)) {
+		if (group != "") != online || online && (!strings.Contains(group, `>Online</h3>`) || !strings.Contains(group, `href="/head-to-head?mode=quickplay"`) || !strings.Contains(group, `href="/head-to-head?mode=pro"`) || !strings.Contains(group, `>Beta</span>`)) {
 			t.Errorf("unexpected Online group when online=%v: %q", online, group)
 		}
 		if strings.Contains(home, `/assets/h2h-home.js?v=`) != online {

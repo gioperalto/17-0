@@ -1,11 +1,18 @@
       <section class="mode-group" aria-labelledby="online-title">
         <h3 id="online-title" class="eyebrow">Online</h3>
-        <div class="mode-option">
-          <div class="h2h-entry-action">
-            <a class="button secondary" href="/head-to-head" aria-describedby="h2h-beta-chip h2h-description">Head to Head</a>
-            <span id="h2h-beta-chip" class="h2h-beta-chip">Beta</span>
+        <div class="h2h-entry-action mb-2">
+          <span>Head to Head</span>
+          <span id="h2h-beta-chip" class="h2h-beta-chip">Beta</span>
+        </div>
+        <div class="mode-options">
+          <div class="mode-option">
+            <a class="button secondary" href="/head-to-head?mode=quickplay" aria-describedby="quickplay-description">Quick Play</a>
+            <p id="quickplay-description">Draft at your own pace against a saved roster.</p>
           </div>
-          <p id="h2h-description">Draft in 60 seconds. Play one game and climb the league.</p>
+          <div class="mode-option">
+            <a class="button secondary" href="/head-to-head?mode=pro" aria-describedby="pro-arena-description">Pro Arena</a>
+            <p id="pro-arena-description">Draft in 60 seconds against a live opponent.</p>
+          </div>
         </div>
         <noscript><p class="mt-4">Enable JavaScript to play Head to Head.</p></noscript>
       </section>

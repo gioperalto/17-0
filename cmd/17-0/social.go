@@ -143,27 +143,34 @@ type publicProStanding struct {
 	League string `json:"league"`
 }
 
+type publicQuickPlayStanding struct {
+	Wins   int `json:"wins"`
+	Losses int `json:"losses"`
+	Rank   int `json:"rank,omitempty"`
+}
+
 func (s socialHTTP) profile(w http.ResponseWriter, r *http.Request) {
 	p := struct {
-		Handle       string             `json:"handle"`
-		Score        int                `json:"score"`
-		Tier         int                `json:"tier"`
-		League       string             `json:"league"`
-		Rank         int                `json:"rank"`
-		Pro          *publicProStanding `json:"pro,omitempty"`
-		Wins         int                `json:"wins"`
-		Losses       int                `json:"losses"`
-		Achievements []string           `json:"achievements"`
-		Badges       []publicBadge      `json:"badges"`
-	}{Achievements: []string{}, Badges: []publicBadge{}}
+		Handle       string                  `json:"handle"`
+		Score        int                     `json:"score"`
+		Tier         int                     `json:"tier"`
+		League       string                  `json:"league"`
+		Rank         int                     `json:"rank"`
+		Pro          *publicProStanding      `json:"pro,omitempty"`
+		QuickPlay    publicQuickPlayStanding `json:"quickplay"`
+		Wins         int                     `json:"wins"`
+		Losses       int                     `json:"losses"`
+		Achievements []string                `json:"achievements"`
+		Badges       []publicBadge           `json:"badges"`
+	}{Achievements: []string{}, Badges: []publicBadge{}, Score: headtohead.StartingScore}
 	var ids []byte
 	err := s.accounts.db.QueryRowContext(r.Context(), `
-		SELECT p.handle, p.score, p.wins, p.losses, p.rank, COALESCE((
+		SELECT p.handle, COALESCE((
 			SELECT json_agg(json_build_object('id', t.achievement_id, 'verified', t.verified_at IS NOT NULL) ORDER BY t.achievement_id)
             FROM player_trophies t WHERE t.player_id = p.id
               AND (t.verified_at IS NOT NULL OR t.browser_published_at IS NOT NULL)
-		), '[]'::json) FROM (SELECT id, handle, score, wins, losses, row_number() OVER (ORDER BY `+headtohead.RankingOrder+`) AS rank FROM players) p WHERE p.handle = $1`, r.PathValue("handle")).
-		Scan(&p.Handle, &p.Score, &p.Wins, &p.Losses, &p.Rank, &ids)
+		), '[]'::json) FROM players p WHERE p.handle = $1`, r.PathValue("handle")).
+		Scan(&p.Handle, &ids)
 	if errors.Is(err, sql.ErrNoRows) {
 		gameError(w, http.StatusNotFound, "profile_not_found")
 		return
@@ -190,8 +197,6 @@ func (s socialHTTP) profile(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	p.Tier = headtohead.League(p.Score)
-	p.League = headtohead.LeagueName(p.Score)
 	var pro publicProStanding
 	err = s.accounts.db.QueryRowContext(r.Context(), `
 		SELECT pro_score, pro_wins, pro_losses, rank FROM (
@@ -203,8 +208,25 @@ func (s socialHTTP) profile(w http.ResponseWriter, r *http.Request) {
 	case err == nil:
 		pro.League = headtohead.LeagueName(pro.Score)
 		p.Pro = &pro
+		// Keep the top-level fields as Pro aliases, never as legacy standings.
+		p.Score, p.Wins, p.Losses, p.Rank = pro.Score, pro.Wins, pro.Losses, pro.Rank
 	case errors.Is(err, sql.ErrNoRows), errors.As(err, &pgErr) && pgErr.Code == "42703":
-		// Keep the Standard profile usable until the Pro columns are present.
+		// Account-only deployments have no Pro standings.
+	default:
+		gameError(w, http.StatusInternalServerError, "social_error")
+		return
+	}
+	p.Tier = headtohead.League(p.Score)
+	p.League = headtohead.LeagueName(p.Score)
+	err = s.accounts.db.QueryRowContext(r.Context(), `
+		SELECT wins, losses, rank FROM (
+			SELECT p.handle, s.wins, s.losses,
+			       row_number() OVER (ORDER BY `+headtohead.QuickPlayRankingOrder+`) AS rank`+
+		headtohead.QuickPlayRankingFrom+`
+		) ranked WHERE handle = $1`, p.Handle).Scan(&p.QuickPlay.Wins, &p.QuickPlay.Losses, &p.QuickPlay.Rank)
+	switch {
+	case err == nil, errors.Is(err, sql.ErrNoRows), errors.As(err, &pgErr) && pgErr.Code == "42P01":
+		// Account-only deployments and accounts without a game have no Quick Play rank.
 	default:
 		gameError(w, http.StatusInternalServerError, "social_error")
 		return

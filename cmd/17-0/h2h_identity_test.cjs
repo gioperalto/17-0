@@ -140,13 +140,13 @@ test('recovery retains the replacement until confirmation succeeds', async () =>
 
 const contacts = '/api/h2h/contacts';
 const challenges = '/api/h2h/challenges';
-const other = {handle: 'player-0000000002', score: 0, tier: 1, league: 'Garbage Time', wins: 0, losses: 3, achievements: ['elite'], badges: [{id: 'elite', name: 'All-Pro Assembly', source: 'server'}, {id: 'perfect', name: 'The Perfect Script', source: 'legacy'}]};
+const other = {handle: 'player-0000000002', score: 0, tier: 1, league: 'Garbage Time', wins: 0, losses: 3, quickplay: {wins: 2, losses: 1}, achievements: ['elite'], badges: [{id: 'elite', name: 'All-Pro Assembly', source: 'server'}, {id: 'perfect', name: 'The Perfect Script', source: 'legacy'}]};
 const otherProfile = `/api/h2h/profiles/${other.handle}`;
 
 test('public profile opens without a session and links to the public route only', async () => {
   const f = fixture([get(me, error(401)), get(otherProfile, other)]);
   await f.identity.showProfile(other.handle);
-  assert.match(f.text(), /Standard \(legacy\) Garbage Time Score 0 Record \(W–L\) 0–3/);
+  assert.match(f.text(), /Quick Play Record \(W–L\) 2–1/);
   assert.doesNotMatch(f.text(), /#undefined|\bRank\b/);
   assert.match(f.text(), /Pro Arena Standings unavailable\./);
   assert.match(f.text(), /Player 0000000002/);
@@ -160,16 +160,16 @@ test('public profile opens without a session and links to the public route only'
 
 test('public profile keeps each ladder’s stats under its own heading', async () => {
   const pro = {rank: 9, league: 'Pro League', score: 1000, wins: 0, losses: 0};
-  const f = fixture([get(me, error(401)), get(otherProfile, {...other, rank: 4, pro, badges: []})]);
+  const f = fixture([get(me, error(401)), get(otherProfile, {...other, quickplay: {...other.quickplay, rank: 4}, pro, badges: []})]);
   await f.identity.showProfile(other.handle);
   const pairs = list => list.children.map(group => group.children.map(item => item.textContent));
-  f.find('h3', 'Ranked standings');
-  const cards = ['Standard (legacy)', 'Pro Arena'].map(mode => {
+  f.find('h3', 'Online standings');
+  const cards = ['Quick Play', 'Pro Arena'].map(mode => {
     const heading = f.find('h4', mode);
     return f.find('div', undefined, n => n.children.includes(heading));
   });
   assert.deepEqual(cards.map(card => pairs(card.children.find(n => n.tag === 'dl'))), [
-    [['Rank', '#4'], ['Score', '0'], ['Record (W–L)', '0–3']],
+    [['Rank', '#4'], ['Record (W–L)', '2–1']],
     [['Rank', '#9'], ['Score', '1000'], ['Record (W–L)', '0–0']],
   ]);
   assert.match(f.text(), /No achievements on this profile yet\./);

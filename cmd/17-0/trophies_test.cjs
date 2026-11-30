@@ -248,11 +248,38 @@ test('a fresh browser shows permanent private trophies and never caches them loc
   assert.equal(app.get('trophy-account-list').children.length, 0);
 });
 
-const rankedIDs = ['pro', 'elite', 'ten', 'five', 'upset', 'giant', 'first', 'top-ten'].map(id => `h2h-${id}`);
-const rankedNames = ['Called Up', 'Gold Jacket', 'Ten Straight', 'Rebuild Year', 'Any Given Sunday', 'Giant Slayer', 'King of the Hill', 'Playoff Picture'];
+const onlineIDs = ['pro', 'elite', 'ten', 'five', 'upset', 'giant', 'first', 'top-ten'].map(id => `h2h-${id}`).concat('quickplay-first');
+const onlineNames = ['Called Up', 'Gold Jacket', 'Ten Straight', 'Rebuild Year', 'Any Given Sunday', 'Giant Slayer', 'King of the Hill', 'Playoff Picture', 'Quick Play Royalty'];
 const flush = () => new Promise(setImmediate);
 
-test('the signed-in ranked shelf shows eight criteria and counts only known server trophies', async () => {
+test('Quick Play Royalty unlocks only Mascot Mayhem and keeps the solo selection out of the account overlay', async () => {
+  const shared = {stored: JSON.stringify({theme: 'reverse', earned: {winless: {until: Date.now() + 60_000}}})};
+  const app = draftWithTrophies(undefined, false, shared, {accountTrophies: async url => [
+    {id: 'quickplay-first', source: url.endsWith('velvet-blitz') ? 'server' : 'legacy'},
+  ]});
+  const tile = id => app.get('theme-list').children.find(node => node.id === `equip-${id}`);
+  app.click('trophy-open');
+  app.click('theme-tab');
+  assert.ok(tile('mascot-mayhem'), 'Mascot Mayhem appears in the theme picker');
+  assert.equal(tile('mascot-mayhem').disabled, true);
+  app.run('trophies.setAccount("velvet-blitz")');
+  await flush();
+  assert.equal(tile('mascot-mayhem').disabled, false);
+  assert.equal(tile('legendary').disabled, true);
+  tile('mascot-mayhem').listeners.click();
+  assert.equal(app.run('document.documentElement.dataset.theme'), 'mascot-mayhem');
+  assert.equal(tile('mascot-mayhem').children[1].children[2].textContent, 'Equipped');
+  app.click('trophy-export');
+  const backup = await app.backup();
+  assert.equal(backup.theme, 'reverse');
+  assert.deepEqual(Object.keys(backup.earned), ['winless']);
+  app.run('trophies.setAccount("other-player")');
+  await flush();
+  assert.equal(tile('mascot-mayhem').disabled, true);
+  assert.equal(app.run('document.documentElement.dataset.theme'), 'reverse');
+});
+
+test('the signed-in online shelf shows nine criteria and counts only known server trophies', async () => {
   const app = draftWithTrophies(undefined, false, {}, {accountTrophies: async () => [
     {id: 'h2h-pro', source: 'server'}, {id: 'h2h-pro', source: 'server'},
     {id: 'h2h-first', source: 'legacy'}, {id: 'h2h-unknown', source: 'server'},
@@ -262,13 +289,13 @@ test('the signed-in ranked shelf shows eight criteria and counts only known serv
   app.click('trophy-open');
   await flush();
   const rows = app.get('ranked-badge-list').children;
-  assert.deepEqual(Array.from(rows, row => row.children[1].children[0].textContent), rankedNames);
-  assert.deepEqual(Array.from(rows, row => row.dataset.badge), rankedIDs);
-  for (const [i, pattern] of [/into Pro/, /into Elite/, /10 ranked games in a row/, /5 ranked games in a row/, /at least one league/, /at least two leagues/, /#1.*at least one ranked match/, /top 10/].entries()) {
+  assert.deepEqual(Array.from(rows, row => row.children[1].children[0].textContent), onlineNames);
+  assert.deepEqual(Array.from(rows, row => row.dataset.badge), onlineIDs);
+  for (const [i, pattern] of [/Pro League in Pro Arena/, /Elite League in Pro Arena/, /10 Pro Arena matches in a row/, /5 Pro Arena matches in a row/, /at least one league/, /at least two leagues/, /#1.*Pro Arena.*at least one Pro Arena match/, /top 10.*Pro Arena/, /#1 on the Quick Play leaderboard after completing a match/].entries()) {
     assert.match(rows[i].children[1].children[1].textContent, pattern);
   }
-  assert.equal(app.get('ranked-badge-progress').textContent, '1 of 8 ranked badges earned');
-  assert.match(app.get('ranked-badge-rules').textContent, /Standard and Pro.*separate ladders.*one ladder.*account-wide/i);
+  assert.equal(app.get('ranked-badge-progress').textContent, '1 of 9 online trophies earned');
+  assert.match(app.get('ranked-badge-rules').textContent, /Quick Play and Pro Arena.*separate leaderboards.*stay with your account/i);
   assert.match(rows[0].className, /is-earned/);
   assert.match(rows[6].className, /is-locked/);
   assert.equal(app.get('trophy-account-list').children.length, 1);
@@ -286,7 +313,7 @@ test('Legendary requires King of the Hill from the signed-in account and preserv
   app.click('theme-tab');
   assert.equal(theme().disabled, true);
   assert.match(theme().children[1].children[2].textContent, /King of the Hill/);
-  assert.match(theme().children[1].children[1].textContent, /either ranked ladder/);
+  assert.match(theme().children[1].children[1].textContent, /King of the Hill in Pro Arena/);
   app.run('trophies.setAccount("velvet-blitz")');
   await flush();
   assert.equal(theme().disabled, false);
@@ -331,7 +358,7 @@ test('a stale ranked reply cannot unlock the theme after logout or account switc
   await flush();
   deliver([{id: 'h2h-first', source: 'server'}]);
   await flush();
-  assert.equal(app.get('ranked-badge-progress').textContent, '0 of 8 ranked badges earned');
+  assert.equal(app.get('ranked-badge-progress').textContent, '0 of 9 online trophies earned');
   app.click('theme-tab');
   assert.equal(app.get('theme-list').children.find(tile => tile.id === 'equip-legendary').disabled, true);
 });
@@ -616,7 +643,7 @@ test('mode badge text meets WCAG AA against every theme signal color', () => {
       .map((s) => s <= .04045 ? s / 12.92 : ((s + .055) / 1.055) ** 2.4)
       .reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);
   };
-  for (const theme of ['light', 'dynasty', 'reverse', 'emerald', 'triage', 'legendary']) {
+  for (const theme of ['light', 'dynasty', 'reverse', 'emerald', 'triage', 'legendary', 'mascot-mayhem']) {
     const palette = {...base, ...(theme === 'light' ? {} : declarations(trophyCSS, `html[data-theme="${theme}"]`))};
     const resolve = (value) => value.startsWith('var(') ? resolve(palette[value.slice(4, -1)]) : value;
     const [low, high] = [badge.color, badge.background].map(resolve).map(luminance).sort((a, b) => a - b);

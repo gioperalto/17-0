@@ -218,7 +218,8 @@ function initH2HIdentity(root, request, {onSession, onMatch} = {}) {
     if (league) node('p', league, card).className = 'h2h-profile-detail';
     const stats = node('dl', undefined, card);
     stats.className = 'h2h-standing-stats';
-    const metrics = [['Score', String(score)], ['Record (W–L)', `${wins}–${losses}`]];
+    const metrics = [['Record (W–L)', `${wins}–${losses}`]];
+    if (Number.isSafeInteger(score)) metrics.unshift(['Score', String(score)]);
     if (Number.isSafeInteger(rank) && rank > 0) metrics.unshift(['Rank', `#${rank}`]);
     for (const [label, value] of metrics) {
       const metric = node('div', undefined, stats);
@@ -252,11 +253,11 @@ function initH2HIdentity(root, request, {onSession, onMatch} = {}) {
 
     const ranked = node('section');
     ranked.className = 'h2h-profile-section';
-    node('h3', 'Ranked standings', ranked);
+    node('h3', 'Online standings', ranked);
     const ladders = node('div', undefined, ranked);
     ladders.className = 'h2h-standing-grid';
     renderStanding('Pro Arena', profile.pro, ladders);
-    renderStanding('Standard (legacy)', profile, ladders);
+    renderStanding('Quick Play', profile.quickplay, ladders);
 
     const awards = node('section');
     awards.className = 'h2h-profile-section';

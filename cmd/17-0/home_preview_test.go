@@ -17,7 +17,8 @@ func TestHeadToHeadBetaNotice(t *testing.T) {
 	w = httptest.NewRecorder()
 	mux.ServeHTTP(w, httptest.NewRequest("GET", "/head-to-head", nil))
 	for _, want := range []string{
-		`aria-describedby="h2h-beta-chip h2h-description">Head to Head</a>`,
+		`href="/head-to-head?mode=quickplay" aria-describedby="quickplay-description">Quick Play</a>`,
+		`href="/head-to-head?mode=pro" aria-describedby="pro-arena-description">Pro Arena</a>`,
 		`<span id="h2h-beta-chip" class="h2h-beta-chip">Beta</span>`,
 	} {
 		if !strings.Contains(home, want) {

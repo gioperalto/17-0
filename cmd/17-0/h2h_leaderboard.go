@@ -18,7 +18,7 @@ const (
 type leaderboardEntry struct {
 	Rank   int    `json:"rank"`
 	Handle string `json:"handle"`
-	Score  int    `json:"score"`
+	Score  *int   `json:"score,omitempty"`
 	Wins   int    `json:"wins"`
 	Losses int    `json:"losses"`
 }
@@ -30,14 +30,16 @@ func (api *h2hAPI) leaderboard(w http.ResponseWriter, r *http.Request) {
 	}
 	page := 1
 	query, err := url.ParseQuery(r.URL.RawQuery)
-	columns, order := `score, wins, losses`, headtohead.RankingOrder
+	columns, from, order := `handle, pro_score, pro_wins, pro_losses`, ` FROM players`, headtohead.ProRankingOrder
+	quickPlay := false
 	if modes, ok := query["mode"]; ok {
-		if len(modes) != 1 || (modes[0] != "standard" && modes[0] != "pro") {
+		if len(modes) != 1 || (modes[0] != "quickplay" && modes[0] != "pro") {
 			gameError(w, http.StatusBadRequest, "invalid_mode")
 			return
 		}
-		if modes[0] == "pro" {
-			columns, order = `pro_score, pro_wins, pro_losses`, headtohead.ProRankingOrder
+		if modes[0] == "quickplay" {
+			quickPlay = true
+			columns, from, order = `p.handle, s.wins, s.losses`, headtohead.QuickPlayRankingFrom, headtohead.QuickPlayRankingOrder
 		}
 	}
 	if pages, ok := query["page"]; ok {
@@ -58,7 +60,7 @@ func (api *h2hAPI) leaderboard(w http.ResponseWriter, r *http.Request) {
 	if page < leaderboardPageCount {
 		limit++ // Look one row ahead without counting the entire player table.
 	}
-	rows, err := api.accounts.db.QueryContext(ctx, `SELECT handle, `+columns+` FROM players
+	rows, err := api.accounts.db.QueryContext(ctx, `SELECT `+columns+from+`
   ORDER BY `+order+` LIMIT $1 OFFSET $2`, limit, offset)
 	if err != nil {
 		writeH2HError(w, err)
@@ -68,7 +70,11 @@ func (api *h2hAPI) leaderboard(w http.ResponseWriter, r *http.Request) {
 	entries := make([]leaderboardEntry, 0, limit)
 	for rows.Next() {
 		entry := leaderboardEntry{Rank: offset + len(entries) + 1}
-		if err := rows.Scan(&entry.Handle, &entry.Score, &entry.Wins, &entry.Losses); err != nil {
+		dest := []any{&entry.Handle, &entry.Wins, &entry.Losses}
+		if !quickPlay {
+			dest = []any{&entry.Handle, &entry.Score, &entry.Wins, &entry.Losses}
+		}
+		if err := rows.Scan(dest...); err != nil {
 			writeH2HError(w, err)
 			return
 		}

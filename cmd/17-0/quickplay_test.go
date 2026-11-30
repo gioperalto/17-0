@@ -124,6 +124,15 @@ func TestQuickPlayPostgresInstantAndRecent(t *testing.T) {
 	if otherDone.Result.OpponentFranchise != done.Draft.Franchise || !reflect.DeepEqual(otherDone.Result.OpponentRoster, done.Draft.Roster) {
 		t.Fatal("settlement did not face the first account's saved roster")
 	}
+	board := h2hRequest[testLeaderboard](t, right, "GET", leaderboardURL+"?mode=quickplay", nil, nil, 200)
+	if len(board.Entries) != 2 {
+		t.Fatalf("expected one standings row for each initiating account: %+v", board)
+	}
+	for _, row := range board.Entries {
+		if row.Wins+row.Losses != 1 {
+			t.Fatalf("saved roster owner received a result for someone else's game: %+v", row)
+		}
+	}
 }
 
 func TestQuickPlayPostgresRerollSharesTokenAndRevision(t *testing.T) {
@@ -145,7 +154,20 @@ func TestQuickPlayPostgresRerollSharesTokenAndRevision(t *testing.T) {
 
 func TestQuickPlayPostgresConcurrentFinalPick(t *testing.T) {
 	a, left, right := quickPlaySetup(t)
-	_, cookie := h2hAccount(t, left)
+	player, cookie := h2hAccount(t, left)
+	profilePath := "/api/h2h/profiles/" + player.Handle
+	type standing struct {
+		Wins, Losses int
+		Rank         *int
+		Score        *int
+		League       *string
+	}
+	profile := func() *standing {
+		return h2hRequest[struct{ QuickPlay *standing }](t, right, "GET", profilePath, nil, nil, 200).QuickPlay
+	}
+	if q := profile(); q == nil || q.Rank != nil || q.Wins != 0 || q.Losses != 0 || q.Score != nil || q.League != nil {
+		t.Fatalf("unplayed Quick Play profile: %+v", q)
+	}
 	v := h2hRequest[quickPlayResponse](t, left, "GET", quickPlayMatch, nil, cookie, 200)
 	for i := 0; i < len(headtohead.Slots)-1; i++ {
 		v = h2hRequest[quickPlayResponse](t, left, "POST", quickPlayMatch+"/pick", quickPlayPick(v), cookie, 200)
@@ -165,6 +187,10 @@ func TestQuickPlayPostgresConcurrentFinalPick(t *testing.T) {
 	if resumed.Token != v.Token || resumed.Result != nil {
 		t.Fatal("failed settlement advanced draft")
 	}
+	if q := profile(); q.Wins+q.Losses != 0 || q.Rank != nil {
+		t.Fatalf("failed settlement advanced standings: %+v", q)
+	}
+	rankedTestTrophies(t, right, cookie)
 	if _, err := a.db.Exec(`ALTER TABLE quickplay_drafts DROP CONSTRAINT test_unsettled`); err != nil {
 		t.Fatal(err)
 	}
@@ -186,6 +212,18 @@ func TestQuickPlayPostgresConcurrentFinalPick(t *testing.T) {
 	}
 	if err := a.db.QueryRow(`SELECT count(*) FROM recent_rosters`).Scan(&n); err != nil || n != 1 {
 		t.Fatalf("recent roster count: %d (%v)", n, err)
+	}
+	q := profile()
+	if q.Wins+q.Losses != 1 || q.Rank == nil || *q.Rank != 1 || (q.Wins == 1) != (responses[0].Result.Winner == "You") || q.Score != nil || q.League != nil {
+		t.Fatalf("settled Quick Play standing: %+v, result: %+v", q, responses[0].Result)
+	}
+	before := rankedTestTrophies(t, right, cookie, "quickplay-first")
+	finishQuickPlay(t, right, cookie, h2hRequest[quickPlayResponse](t, right, "GET", quickPlayMatch, nil, cookie, 200))
+	if q := profile(); q.Wins+q.Losses != 2 || q.Rank == nil || *q.Rank != 1 {
+		t.Fatalf("second game did not add exactly one result: %+v", q)
+	}
+	if after := rankedTestTrophies(t, left, cookie, "quickplay-first"); !reflect.DeepEqual(before, after) {
+		t.Fatal("remaining #1 rewrote the original trophy")
 	}
 }
 

@@ -118,12 +118,9 @@ func TestPostgresSocialPublicProfileProjection(t *testing.T) {
 	}
 	w := accountRequest(mux, "GET", "/api/h2h/profiles/"+handle, nil, nil)
 	var p map[string]any
-	want := map[string]any{"handle": handle, "score": float64(1399), "tier": float64(3), "rank": float64(1), "league": "Pro League", "wins": float64(2), "losses": float64(1), "achievements": []any{"perfect"}, "badges": []any{map[string]any{"id": "perfect", "name": "The Perfect Script", "source": "server"}, map[string]any{"id": "sixteen", "name": "One More Sunday", "source": "legacy"}}}
+	want := map[string]any{"handle": handle, "score": float64(1000), "tier": float64(2), "rank": float64(0), "league": "Rookie League", "wins": float64(0), "losses": float64(0), "quickplay": map[string]any{"wins": float64(0), "losses": float64(0)}, "achievements": []any{"perfect"}, "badges": []any{map[string]any{"id": "perfect", "name": "The Perfect Script", "source": "server"}, map[string]any{"id": "sixteen", "name": "One More Sunday", "source": "legacy"}}}
 	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &p) != nil {
 		t.Fatalf("public projection: %d %s", w.Code, w.Body)
-	}
-	if _, ok := p["pro"]; ok {
-		want["pro"] = map[string]any{"league": "Rookie League", "score": float64(1000), "wins": float64(0), "losses": float64(0), "rank": float64(1)}
 	}
 	if !reflect.DeepEqual(p, want) {
 		t.Fatalf("public projection: %d %s", w.Code, w.Body)

@@ -32,8 +32,14 @@ func rankedTestTrophies(t *testing.T, mux http.Handler, cookie *http.Cookie, wan
 
 func rankedTestMatch(t *testing.T, a *accountHTTP, mux http.Handler, one, two *http.Cookie) string {
 	t.Helper()
-	h2hRequest[headtohead.QueueStatus](t, mux, "POST", h2hQueuePath, nil, one, 200)
-	q := h2hRequest[headtohead.QueueStatus](t, mux, "POST", h2hQueuePath, nil, two, 200)
+	return rankedTestMatchMode(t, a, mux, one, two, "pro")
+}
+
+func rankedTestMatchMode(t *testing.T, a *accountHTTP, mux http.Handler, one, two *http.Cookie, mode string) string {
+	t.Helper()
+	queue := h2hQueuePath + "?mode=" + mode
+	h2hRequest[headtohead.QueueStatus](t, mux, "POST", queue, nil, one, 200)
+	q := h2hRequest[headtohead.QueueStatus](t, mux, "POST", queue, nil, two, 200)
 	if q.Status != "matched" || q.MatchID == "" {
 		t.Fatalf("matchmaking: %+v", q)
 	}
@@ -41,6 +47,27 @@ func rankedTestMatch(t *testing.T, a *accountHTTP, mux http.Handler, one, two *h
 		t.Fatal(err)
 	}
 	return "/api/h2h/matches/" + q.MatchID
+}
+
+func TestH2HPostgresLegacySettlementDoesNotAwardTrophies(t *testing.T) {
+	a, mux, _ := h2hTestSetup(t, accountTestDSN(t))
+	player, one := h2hAccount(t, mux)
+	if _, err := a.db.Exec(`INSERT INTO player_trophies(player_id,achievement_id,verified_at)
+		SELECT id,'h2h-first','2025-01-02 00:00:00+00' FROM players WHERE handle=$1`, player.Handle); err != nil {
+		t.Fatal(err)
+	}
+	before := rankedTestTrophies(t, mux, one, "h2h-first")
+	_, two := h2hAccount(t, mux)
+	path := rankedTestMatchMode(t, a, mux, one, two, "standard")
+	v := h2hRequest[h2hMatchView](t, mux, "GET", path, nil, one, 200)
+	if v.Result == nil || v.Result.ScoreAfter == nil {
+		t.Fatal("legacy match did not settle")
+	}
+	after := rankedTestTrophies(t, mux, one, "h2h-first")
+	if !slices.Equal(before, after) {
+		t.Fatal("legacy award was rewritten")
+	}
+	rankedTestTrophies(t, mux, two)
 }
 
 func TestH2HPostgresRankedAwardsPersistOnce(t *testing.T) {
@@ -100,7 +127,7 @@ func TestH2HPostgresRankedAwardsCannotBeImported(t *testing.T) {
 	_, mux, _ := h2hTestSetup(t, accountTestDSN(t))
 	_, cookie := h2hAccount(t, mux)
 	earned := map[string]map[string]int64{}
-	for _, id := range []string{"h2h-pro", "h2h-elite", "h2h-ten", "h2h-five", "h2h-upset", "h2h-giant", "h2h-first", "h2h-top-ten", "perfect"} {
+	for _, id := range []string{"h2h-pro", "h2h-elite", "h2h-ten", "h2h-five", "h2h-upset", "h2h-giant", "h2h-first", "h2h-top-ten", "quickplay-first", "perfect"} {
 		earned[id] = map[string]int64{"until": time.Now().Add(time.Hour).UnixMilli()}
 	}
 	trophies := h2hRequest[[]accounts.Trophy](t, mux, "POST", trophyPath+"/import", map[string]any{"version": 1, "earned": earned}, cookie, 200)
@@ -129,7 +156,7 @@ func TestH2HPostgresRankedAwardsRollbackAndConcurrentRetry(t *testing.T) {
 	h2hRequest[any](t, mux, "GET", path, nil, one, 503)
 	var events, changed, finished, trophies int
 	if err := a.db.QueryRow(`SELECT (SELECT count(*) FROM h2h_rating_events),
-		(SELECT count(*) FROM players WHERE score<>1000 OR wins<>0 OR losses<>0),
+		(SELECT count(*) FROM players WHERE pro_score<>1000 OR pro_wins<>0 OR pro_losses<>0),
 		(SELECT count(*) FROM h2h_matches WHERE settled_at IS NOT NULL),
 		(SELECT count(*) FROM player_trophies)`).Scan(&events, &changed, &finished, &trophies); err != nil {
 		t.Fatal(err)
@@ -164,7 +191,7 @@ func TestH2HPostgresRankedPlacementUsesWholeLadder(t *testing.T) {
 	// Both participants will stay below this group regardless of the winner.
 	// The unplayed account is #1, but does not earn either trophy. A wins,
 	// losses, then bytewise handle tie-break decides the last paid places.
-	if _, err := a.db.Exec(`INSERT INTO players(id,handle,recovery_hash,score,wins,losses)
+	if _, err := a.db.Exec(`INSERT INTO players(id,handle,recovery_hash,pro_score,pro_wins,pro_losses)
 		SELECT id, id, decode(md5(id)||md5(id), 'hex'), score, wins, losses FROM (
 			SELECT 'seed-'||i AS id, 1200 AS score, 3 AS wins, 0 AS losses FROM generate_series(1,7) i
 			UNION ALL VALUES ('fresh',1300,0,0), ('ties-A',1200,2,1), ('ties-a',1200,2,1),
@@ -202,8 +229,8 @@ func TestH2HPostgresRankedStreakOnlyCountsConsecutiveRankedGames(t *testing.T) {
 			bob, two := h2hAccount(t, mux)
 			// Seed the same streak for both sides, an older opposite result,
 			// and a more recent unranked game. The current winner is not fixed.
-			if _, err := a.db.Exec(`INSERT INTO h2h_matches(id,ranked,deadline,settled_at,state)
-				SELECT 'prior-'||i, i<= $1, now(), now()+(i-$1-2)*interval '1 day', '{}'::jsonb
+			if _, err := a.db.Exec(`INSERT INTO h2h_matches(id,ranked,mode,deadline,settled_at,state)
+				SELECT 'prior-'||i, i<= $1, CASE WHEN i<=$1 THEN 'pro' ELSE 'standard' END, now(), now()+(i-$1-2)*interval '1 day', '{}'::jsonb
 				FROM generate_series(0,$1::int+1) i`, tc.length); err != nil {
 				t.Fatal(err)
 			}

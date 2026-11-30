@@ -12,19 +12,23 @@ const trophyThemes = [
   {id: "emerald", name: "Emerald Club", line: "Deep pine, fresh mint and diamond hash marks.", award: "elite"},
   {id: "triage", name: "Blue Tent", line: "Ice blue, navy and a sideline pulse trace.", award: "hospital"},
 ];
-const rankedBadges = [
-  ["h2h-pro", "Called Up", "Cross up into Pro League on either ranked ladder.", "↑"],
-  ["h2h-elite", "Gold Jacket", "Cross up into Elite league on either ranked ladder.", "★"],
-  ["h2h-ten", "Ten Straight", "Win 10 ranked games in a row on the same ladder.", "10"],
-  ["h2h-five", "Rebuild Year", "Lose 5 ranked games in a row on the same ladder.", "5"],
-  ["h2h-upset", "Any Given Sunday", "Win a ranked game against an opponent at least one league above you.", "1↑"],
-  ["h2h-giant", "Giant Slayer", "Win a ranked game against an opponent at least two leagues above you.", "2↑"],
-  ["h2h-first", "King of the Hill", "Reach #1 on either leaderboard after playing at least one ranked match on that ladder.", "#1"],
-  ["h2h-top-ten", "Playoff Picture", "Reach the top 10 on either ranked leaderboard.", "10"],
+const onlineBadges = [
+  ["h2h-pro", "Called Up", "Earn promotion to Pro League in Pro Arena.", "↑"],
+  ["h2h-elite", "Gold Jacket", "Earn promotion to Elite League in Pro Arena.", "★"],
+  ["h2h-ten", "Ten Straight", "Win 10 Pro Arena matches in a row.", "10"],
+  ["h2h-five", "Rebuild Year", "Lose 5 Pro Arena matches in a row.", "5"],
+  ["h2h-upset", "Any Given Sunday", "Win a Pro Arena match against an opponent at least one league above you.", "1↑"],
+  ["h2h-giant", "Giant Slayer", "Win a Pro Arena match against an opponent at least two leagues above you.", "2↑"],
+  ["h2h-first", "King of the Hill", "Reach #1 on the Pro Arena leaderboard after playing at least one Pro Arena match.", "#1"],
+  ["h2h-top-ten", "Playoff Picture", "Reach the top 10 on the Pro Arena leaderboard after playing at least one Pro Arena match.", "10"],
+  ["quickplay-first", "Quick Play Royalty", "Reach #1 on the Quick Play leaderboard after completing a match.", "QP"],
 ];
-const rankedBadgeIDs = new Set(rankedBadges.map(([id]) => id));
-const legendaryTheme = {id: "legendary", name: "The Gold Throne", line: "Royal purple and gilded end zones. Earn King of the Hill on either ranked ladder."};
-const legendaryBadge = "h2h-first";
+const onlineBadgeNames = new Map(onlineBadges.map(([id, name]) => [id, name]));
+// Account themes are visit-only overlays, never part of a browser save or backup.
+const accountThemes = [
+  {id: "legendary", name: "The Gold Throne", line: "Royal purple and gilded end zones. Earn King of the Hill in Pro Arena.", accountAward: "h2h-first"},
+  {id: "mascot-mayhem", name: "Mascot Mayhem", line: "Bubblegum turf and confetti in the end zones. Earn Quick Play Royalty.", accountAward: "quickplay-first"},
+];
 
 function trophyURL(value, origin, id) {
   if (typeof value !== "string" || value.length > 512 || !validTrophyID(id)) return "";
@@ -207,11 +211,11 @@ function initTrophies() {
       notice.textContent = storageBlocked ? message : "";
     }
   }
-  function canEquipLegendary() {
-    return Boolean(accountHandle && rankedEarned?.has(legendaryBadge));
+  function canEquipAccountTheme(theme) {
+    return Boolean(theme && accountHandle && onlineEarned?.has(theme.accountAward));
   }
   function equippedTheme(state) {
-    return legendaryEquipped && canEquipLegendary() ? legendaryTheme.id : state.theme;
+    return canEquipAccountTheme(accountTheme) ? accountTheme.id : state.theme;
   }
   function refresh(state = read()) {
     watchOrphanedReveals(state);
@@ -304,9 +308,9 @@ function initTrophies() {
     by("trophy-progress").textContent = themesShown ? "Equip a theme to change the look of the game." :
       catalogReady ? `${count} of ${known.length} earned` : request ? "Loading achievements…" : "Couldn’t load all achievements. Reopen the Trophy Room to retry.";
     if (themesShown) {
-      by("theme-list").replaceChildren(...[...trophyThemes, legendaryTheme].map((theme) => {
-        const legendary = theme === legendaryTheme;
-        const locked = legendary ? Boolean(accountRead) || !canEquipLegendary() : Boolean(theme.award && !state.earned[theme.award]);
+      by("theme-list").replaceChildren(...[...trophyThemes, ...accountThemes].map((theme) => {
+        const checking = theme.accountAward && accountRead;
+        const locked = theme.accountAward ? Boolean(checking) || !canEquipAccountTheme(theme) : Boolean(theme.award && !state.earned[theme.award]);
         const equipped = equippedTheme(state) === theme.id;
         const tile = make("button", "theme-choice");
         tile.type = "button";
@@ -318,19 +322,19 @@ function initTrophies() {
         swatches.setAttribute("aria-hidden", "true");
         swatches.append(make("i", ""), make("i", ""), make("i", ""));
         const copy = make("span", "theme-copy");
-        const unlock = legendary ? "King of the Hill" : catalog.get(theme.award)?.name;
+        const unlock = theme.accountAward ? onlineBadgeNames.get(theme.accountAward) : catalog.get(theme.award)?.name;
         copy.append(make("strong", "", theme.name), make("span", "", theme.line),
-          make("small", "", equipped ? "Equipped" : legendary && accountRead ? "Checking ranked badge…" : locked ? `Locked${unlock ? ` · ${unlock}` : ""}` : "Equip"));
+          make("small", "", equipped ? "Equipped" : checking ? "Checking online trophy…" : locked ? `Locked${unlock ? ` · ${unlock}` : ""}` : "Equip"));
         tile.append(swatches, copy);
         tile.addEventListener("click", () => {
           const next = read();
-          if (legendary) {
-            if (!room.open || accountRead || !canEquipLegendary()) return;
-            legendaryEquipped = true;
+          if (theme.accountAward) {
+            if (!room.open || accountRead || !canEquipAccountTheme(theme)) return;
+            accountTheme = theme;
             return refresh(next);
           }
           if (theme.award && !visible(next).earned[theme.award]) return refresh(next);
-          legendaryEquipped = false;
+          accountTheme = null;
           next.theme = theme.id;
           save(next);
           refresh(next);
@@ -385,7 +389,7 @@ function initTrophies() {
   const accountSave = by("trophy-save-account"), accountStatus = by("trophy-account-status");
   let accountHandle = null, accountRequest, accountRead;
   let accountEntries = null;
-  let rankedEarned = null, rankedError = false, legendaryEquipped = false;
+  let onlineEarned = null, onlineError = false, accountTheme = null;
   const accountList = by("trophy-account-list"), accountSummary = by("trophy-account-summary");
   const profile = by("player-profile"), profileStats = by("profile-stats");
   const profileStatus = by("profile-status"), profileShare = by("profile-share");
@@ -467,26 +471,26 @@ function initTrophies() {
   });
 
   const rankedShelf = by("ranked-badge-shelf"), rankedList = by("ranked-badge-list"), rankedProgress = by("ranked-badge-progress");
-  by("ranked-badge-rules").textContent = "Standard and Pro have separate ladders. Qualify on one ladder; earned badges are account-wide.";
+  by("ranked-badge-rules").textContent = "Quick Play and Pro Arena have separate leaderboards. Once earned, online trophies stay with your account.";
 
-  function renderRankedBadges() {
+  function renderOnlineBadges() {
     rankedShelf.hidden = !accountHandle || tab === "themes";
     if (!accountHandle) {
       rankedList.replaceChildren();
       rankedProgress.textContent = "";
       return;
     }
-    rankedProgress.textContent = rankedEarned ? `${rankedEarned.size} of ${rankedBadges.length} ranked badges earned` :
-      rankedError ? "Couldn’t load ranked badges. Reopen the Trophy Room to retry." : "Loading ranked badges…";
-    rankedList.replaceChildren(...rankedBadges.map(([id, name, criteria, mark]) => {
-      const earned = rankedEarned?.has(id);
-      const row = make("li", `trophy-item${rankedEarned ? earned ? " is-earned" : " is-locked" : ""}`);
+    rankedProgress.textContent = onlineEarned ? `${onlineEarned.size} of ${onlineBadges.length} online trophies earned` :
+      onlineError ? "Couldn’t load online trophies. Reopen My profile to retry." : "Loading online trophies…";
+    rankedList.replaceChildren(...onlineBadges.map(([id, name, criteria, mark]) => {
+      const earned = onlineEarned?.has(id);
+      const row = make("li", `trophy-item${onlineEarned ? earned ? " is-earned" : " is-locked" : ""}`);
       row.dataset.badge = id;
       const emblem = make("span", "trophy-mark", mark);
       emblem.setAttribute("aria-hidden", "true");
       const copy = make("div", "trophy-copy");
       copy.append(make("strong", "", name), make("p", "", criteria),
-        make("small", "", rankedEarned ? earned ? "Earned" : "Locked" : "Not checked"));
+        make("small", "", onlineEarned ? earned ? "Earned" : "Locked" : "Not checked"));
       row.append(emblem, copy);
       return row;
     }));
@@ -501,7 +505,7 @@ function initTrophies() {
   }
 
   function renderAccountTrophies(state) {
-    renderRankedBadges();
+    renderOnlineBadges();
     const section = by("trophy-account");
     section.hidden = !accountHandle || tab === "themes";
     // The account write can commit before the draft response arrives and
@@ -528,8 +532,8 @@ function initTrophies() {
 
   async function loadAccountTrophies() {
     clearAccountTrophies();
-    if (!accountHandle || !room.open) return renderRankedBadges();
-    rankedError = false;
+    if (!accountHandle || !room.open) return renderOnlineBadges();
+    onlineError = false;
     const controller = new AbortController();
     const handle = accountHandle;
     accountRead = controller;
@@ -543,16 +547,16 @@ function initTrophies() {
       const body = await res.json();
       if (accountRead !== controller || !room.open) return;
       accountEntries = body.filter((row) => trophyBackupIDs.has(row?.id) && ["legacy", "server"].includes(row?.source));
-      rankedEarned = new Set(body.filter(row => row?.source === "server" && rankedBadgeIDs.has(row.id)).map(row => row.id));
+      onlineEarned = new Set(body.filter(row => row?.source === "server" && onlineBadgeNames.has(row.id)).map(row => row.id));
       accountRead = null;
-      if (!canEquipLegendary()) legendaryEquipped = false;
+      if (!canEquipAccountTheme(accountTheme)) accountTheme = null;
       refresh();
     } catch {
       if (accountRead === controller) {
         accountRead = null;
-        rankedEarned = null;
-        rankedError = true;
-        legendaryEquipped = false;
+        onlineEarned = null;
+        onlineError = true;
+        accountTheme = null;
         accountSummary.textContent = "Couldn’t load account trophies. Check your sign-in and reopen the Trophy Room.";
         refresh();
       }
@@ -661,9 +665,9 @@ function initTrophies() {
       by("profile-handle").textContent = next ? (globalThis.h2hDisplayName?.(next) ?? next) : "";
       void loadProfile();
 
-      rankedEarned = null;
-      rankedError = false;
-      legendaryEquipped = false;
+      onlineEarned = null;
+      onlineError = false;
+      accountTheme = null;
       by("trophy-account").hidden = !next || tab === "themes";
       void loadAccountTrophies();
       refresh();

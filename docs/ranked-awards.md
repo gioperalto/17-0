@@ -1,20 +1,24 @@
-# Permanent ranked achievements
+# Permanent online achievements
 
-The Standard and Pro settlement transactions grant the server trophies below. It updates both ratings and records, saves the result and rating events, writes any trophies, and closes the match atomically. Both final-pick and deadline settlement use this path. The transaction-level ranked lock serializes standings snapshots across ranked matches; it is separate from the matchmaking lock. Existing awards keep their original unlock time on conflict. Unranked games neither earn awards nor count toward (or break) a ranked streak.
+Pro Arena settlement updates both players’ ratings and records, saves the result and rating events, and grants eligible trophies in one transaction. Both final-pick and deadline settlement use this path. Direct challenges and legacy Standard matches cannot earn new online trophies or affect a Pro Arena streak.
 
-| Key | Name | Requirement |
-| --- | --- | --- |
-| `h2h-pro` | Called Up | Cross into Pro (tier 3, 1200+) from below. |
-| `h2h-elite` | Gold Jacket | Cross into Elite (tier 5, 2000+) from below. |
-| `h2h-ten` | Ten Straight | Win 10 consecutive ranked games. |
-| `h2h-five` | Rebuild Year | Lose 5 consecutive ranked games. |
-| `h2h-upset` | Any Given Sunday | Win against a player at least one tier higher before the match. |
-| `h2h-giant` | Giant Slayer | Win against a player at least two tiers higher before the match; also qualifies for Any Given Sunday. |
-| `h2h-first` | King of the Hill | Place #1 after a ranked settlement, with at least one ranked game on that ladder. |
-| `h2h-top-ten` | Playoff Picture | Place in the top 10 after a ranked settlement, with at least one ranked game on that ladder. |
+## Pro Arena
 
-`GET /api/achievements` includes the eight definitions. `GET /api/identity/trophies` returns earned keys with `source: "server"`; the verified public profile projection uses the same catalog. Browser imports and solo achievement issuance/sharing continue to accept only the solo keys. Either ladder’s verified `h2h-first` unlocks The Gold Throne theme.
+- **Called Up** (`h2h-pro`): Cross into Pro League from below.
+- **Gold Jacket** (`h2h-elite`): Cross into Elite League from below.
+- **Ten Straight** (`h2h-ten`): Win 10 consecutive Pro Arena games.
+- **Rebuild Year** (`h2h-five`): Lose 5 consecutive Pro Arena games.
+- **Any Given Sunday** (`h2h-upset`): Beat an opponent at least one league higher before the match.
+- **Giant Slayer** (`h2h-giant`): Beat an opponent at least two leagues higher; this also qualifies for Any Given Sunday.
+- **King of the Hill** (`h2h-first`): Reach #1 after playing at least one Pro Arena match. Unlocks **The Gold Throne**.
+- **Playoff Picture** (`h2h-top-ten`): Reach the top 10 after playing at least one Pro Arena match.
 
-All accounts occupy leaderboard positions, ordered by score descending, wins descending, losses ascending, then handle ascending under `COLLATE "C"`. The played-game requirement is applied **after** positions are assigned. Settlement checks the whole top ten, including nonparticipants who move up. No trophies are issued at signup. There is no schema migration or retrospective award pass in this slice: old ranked events can extend a streak on a new settlement, but past promotions, upsets, ended streaks, and historical placements are not retroactively awarded. Current placements are first evaluated on the next ranked settlement.
+The Pro Arena board sorts by score, wins, fewest losses, then handle. All accounts have a position, but only players who have played qualify for placement achievements. Settlement checks the whole top ten, including nonparticipants who move up.
 
-Badges belong to the account, but a qualifying streak, promotion, upset, or placement must come from one ladder. Existing ranked games are Standard history. Earning the same badge on the other ladder does not change its original unlock time.
+## Quick Play
+
+- **Quick Play Royalty** (`quickplay-first`): Reach #1 after completing at least one Quick Play match. Unlocks **Mascot Mayhem**.
+
+Each completed Quick Play match adds one win or loss to the drafting account’s record. The saved opponent’s account is unaffected. The board sorts by most wins, fewest losses, then handle. Older Quick Play results are not backfilled. Quick Play doesn’t affect Pro Arena ratings or trophies.
+
+Both boards use a stable handle order (`COLLATE "C"`). Achievements are permanent: previously earned Standard awards remain in the account, with their original unlock dates. `GET /api/achievements` lists current criteria; `GET /api/identity/trophies` and public profiles project verified server awards. Browser imports and solo achievement sharing still accept only solo badges.
