@@ -22,12 +22,16 @@ func TestHeadToHeadPage(t *testing.T) {
 	if page.Code != http.StatusOK || page.Header().Get("Cache-Control") != "no-cache" || !strings.Contains(page.Header().Get("Content-Security-Policy"), "connect-src 'self'") {
 		t.Fatalf("unexpected H2H page response: %d %v", page.Code, page.Header())
 	}
-	for _, want := range []string{`<main `, `<h1 id="h2h-title"`, `href="/">Home</a>`, `id="h2h-match-view"`, `id="trophy-room"`, `name="achievement-share-origin" content="https://example.test"`} {
+	const logo = `<a class="wordmark" id="game-wordmark" href="/" aria-label="17–0 home">17–0</a>`
+	if !strings.Contains(get("GET", "/").Body.String(), logo) {
+		t.Error("homepage wordmark must be a native home link")
+	}
+	for _, want := range []string{`<main `, `<h1 id="h2h-title"`, logo, `id="h2h-match-view"`, `id="trophy-room"`, `name="achievement-share-origin" content="https://example.test"`} {
 		if !strings.Contains(page.Body.String(), want) {
 			t.Errorf("H2H page is missing %s", want)
 		}
 	}
-	for _, unwanted := range []string{`<dialog id="h2h-lobby"`, `id="setup"`, `/assets/draft.js`} {
+	for _, unwanted := range []string{`<dialog id="h2h-lobby"`, `id="setup"`, `/assets/draft.js`, `href="/">Home</a>`, `href="/">Go Home</a>`} {
 		if strings.Contains(page.Body.String(), unwanted) {
 			t.Errorf("H2H page contains %s", unwanted)
 		}

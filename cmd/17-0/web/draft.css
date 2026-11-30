@@ -23,6 +23,9 @@ main.shell { padding-block: 1.5rem 3rem; }
 .masthead { background: var(--turf); color: white; }
 .masthead-inner { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1.2rem; padding-block: .8rem; }
 .wordmark { font: 900 2rem/1 var(--mono); letter-spacing: -.09em; }
+.masthead a.wordmark { color: inherit; display: inline-flex; align-items: center; min-height: 44px; }
+.masthead a.wordmark:hover { text-decoration: underline; }
+.masthead a.wordmark:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
 .eyebrow { font: 700 .8rem/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; }
 .title { color: inherit; }
 .welcome { position: relative; text-align: center; padding-block: clamp(1.5rem, 5vw, 3.75rem) clamp(4.5rem, 10vw, 6.8rem); }

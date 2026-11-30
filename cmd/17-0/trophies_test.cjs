@@ -99,6 +99,7 @@ function draftWithTrophies(outcome = {ok: true, body: {...completed, results: re
     AbortSignal, AbortController, document, addEventListener(type, fn) { events[type] = fn; }, ...platform,
     clearTimeout() {}, setTimeout(callback, delay) { if (delay < 5000) delays.push(callback); },
     localStorage: {getItem: () => shared.stored ?? null, setItem: (_, value) => { if (blockStorage) throw new Error("Test storage blocked"); shared.stored = value; }},
+    sessionStorage: {getItem: key => shared[key] ?? null, setItem: (key, value) => { shared[key] = value; }, removeItem: key => { delete shared[key]; }},
     fetch: async (url, options) => {
       platform.observeRequest?.(url, options);
       if (url === '/api/achievements') return wireResponse([rosterAward, seasonAward]);
@@ -251,6 +252,31 @@ test('a fresh browser shows permanent private trophies and never caches them loc
 const onlineIDs = ['pro', 'elite', 'ten', 'five', 'upset', 'giant', 'first', 'top-ten'].map(id => `h2h-${id}`).concat('quickplay-first');
 const onlineNames = ['Called Up', 'Gold Jacket', 'Ten Straight', 'Rebuild Year', 'Any Given Sunday', 'Giant Slayer', 'King of the Hill', 'Playoff Picture', 'Quick Play Royalty'];
 const flush = () => new Promise(setImmediate);
+
+test('an equipped banner survives Solo to Quick Play only for its verified owner', async () => {
+  const shared = {stored: JSON.stringify({theme: 'reverse', earned: {winless: {until: Date.now() + 60_000}}})};
+  const award = {id: 'quickplay-first', source: 'server'};
+  const solo = draftWithTrophies(undefined, false, shared, {accountTrophies: async () => [award]});
+  solo.run('trophies.setAccount("velvet-blitz")');
+  solo.click('trophy-open');
+  solo.click('theme-tab');
+  await flush();
+  solo.get('theme-list').children.find(tile => tile.id === 'equip-mascot-mayhem').listeners.click();
+  let resolve;
+  const pending = new Promise(r => { resolve = r; });
+  const online = draftWithTrophies(undefined, false, shared, {noSolo: true, accountTrophies: () => pending});
+  const theme = () => online.run('document.documentElement.dataset.theme');
+  online.run('trophies.setAccount("velvet-blitz")');
+  assert.equal(theme(), 'reverse');
+  resolve([award]);
+  await flush();
+  assert.equal(theme(), 'mascot-mayhem');
+  assert.equal(online.get('trophy-room').open, false);
+  online.run('trophies.setAccount("other-player")');
+  await flush();
+  assert.equal(theme(), 'reverse');
+  assert.equal(JSON.parse(shared.stored).theme, 'reverse');
+});
 
 test('Quick Play Royalty unlocks only Mascot Mayhem and keeps the solo selection out of the account overlay', async () => {
   const shared = {stored: JSON.stringify({theme: 'reverse', earned: {winless: {until: Date.now() + 60_000}}})};

@@ -24,7 +24,8 @@ const onlineBadges = [
   ["quickplay-first", "Quick Play Royalty", "Reach #1 on the Quick Play leaderboard after completing a match.", "QP"],
 ];
 const onlineBadgeNames = new Map(onlineBadges.map(([id, name]) => [id, name]));
-// Account themes are visit-only overlays, never part of a browser save or backup.
+// Remember only the selection for this tab, never trophies or backup data.
+const accountThemeKey = "17-0:account-theme:v1";
 const accountThemes = [
   {id: "legendary", name: "The Gold Throne", line: "Royal purple and gilded end zones. Earn King of the Hill in Pro Arena.", accountAward: "h2h-first"},
   {id: "mascot-mayhem", name: "Mascot Mayhem", line: "Bubblegum turf and confetti in the end zones. Earn Quick Play Royalty.", accountAward: "quickplay-first"},
@@ -214,6 +215,19 @@ function initTrophies() {
   function canEquipAccountTheme(theme) {
     return Boolean(theme && accountHandle && onlineEarned?.has(theme.accountAward));
   }
+  function savedAccountTheme(handle) {
+    try {
+      const choice = JSON.parse(sessionStorage.getItem(accountThemeKey));
+      return choice?.handle === handle ? (accountThemes.find(({id}) => id === choice.id) ?? null) : null;
+    } catch { return undefined; }
+  }
+  function selectAccountTheme(theme) {
+    accountTheme = theme;
+    try {
+      if (theme) sessionStorage.setItem(accountThemeKey, JSON.stringify({handle: accountHandle, id: theme.id}));
+      else sessionStorage.removeItem(accountThemeKey);
+    } catch { /* The selection still works in this document. */ }
+  }
   function equippedTheme(state) {
     return canEquipAccountTheme(accountTheme) ? accountTheme.id : state.theme;
   }
@@ -222,7 +236,9 @@ function initTrophies() {
     renderStorageWarning();
     const theme = equippedTheme(visible(state));
     document.documentElement.dataset.theme = theme;
-    by("game-wordmark").textContent = theme === "reverse" ? "0–17" : "17–0";
+    const wordmark = by("game-wordmark");
+    wordmark.textContent = theme === "reverse" ? "0–17" : "17–0";
+    wordmark.setAttribute("aria-label", `${wordmark.textContent} home`);
     clearTimeout(expiryTimer);
     const next = Math.min(...Object.values(state.earned).map(({until, revealAfter, revealOwner: owner}) => owner ? until : revealAfter ?? until));
     if (Number.isFinite(next)) expiryTimer = setTimeout(() => { save(read()); refresh(); }, Math.max(1, next - Date.now()));
@@ -330,11 +346,11 @@ function initTrophies() {
           const next = read();
           if (theme.accountAward) {
             if (!room.open || accountRead || !canEquipAccountTheme(theme)) return;
-            accountTheme = theme;
+            selectAccountTheme(theme);
             return refresh(next);
           }
           if (theme.award && !visible(next).earned[theme.award]) return refresh(next);
-          accountTheme = null;
+          selectAccountTheme(null);
           next.theme = theme.id;
           save(next);
           refresh(next);
@@ -351,7 +367,7 @@ function initTrophies() {
   }
   function dismissRoom() {
     room.close();
-    clearAccountTrophies();
+    if (!accountTheme || !accountRead || onlineEarned) clearAccountTrophies();
     clearProfile();
     open.focus();
     clearShare();
@@ -532,24 +548,26 @@ function initTrophies() {
 
   async function loadAccountTrophies() {
     clearAccountTrophies();
-    if (!accountHandle || !room.open) return renderOnlineBadges();
+    if (!accountHandle || (!room.open && !accountTheme)) return renderOnlineBadges();
     onlineError = false;
     const controller = new AbortController();
     const handle = accountHandle;
     accountRead = controller;
-    accountSummary.textContent = "Loading account trophies…";
-    renderRoom(read());
+    if (room.open) {
+      accountSummary.textContent = "Loading account trophies…";
+      renderRoom(read());
+    }
     try {
       const res = await fetch(`/api/identity/trophies?handle=${encodeURIComponent(handle)}`, {
         cache: "no-store", credentials: "same-origin", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]),
       });
       if (!res.ok) throw new Error("Account trophies unavailable");
       const body = await res.json();
-      if (accountRead !== controller || !room.open) return;
-      accountEntries = body.filter((row) => trophyBackupIDs.has(row?.id) && ["legacy", "server"].includes(row?.source));
+      if (accountRead !== controller) return;
+      if (room.open) accountEntries = body.filter((row) => trophyBackupIDs.has(row?.id) && ["legacy", "server"].includes(row?.source));
       onlineEarned = new Set(body.filter(row => row?.source === "server" && onlineBadgeNames.has(row.id)).map(row => row.id));
       accountRead = null;
-      if (!canEquipAccountTheme(accountTheme)) accountTheme = null;
+      if (accountTheme && !canEquipAccountTheme(accountTheme)) selectAccountTheme(null);
       refresh();
     } catch {
       if (accountRead === controller) {
@@ -653,7 +671,16 @@ function initTrophies() {
   return {
     setAccount(handle) {
       const next = typeof handle === "string" && /^[a-z0-9-]{1,64}$/.test(handle) ? handle : null;
-      if (next === accountHandle) return;
+      const savedTheme = next ? savedAccountTheme(next) : null;
+      if (next === accountHandle) {
+        // An older page restored from history may have a different selection.
+        if (next && savedTheme !== undefined && savedTheme !== accountTheme) {
+          accountTheme = savedTheme;
+          if (accountTheme && !canEquipAccountTheme(accountTheme)) void loadAccountTrophies();
+          refresh();
+        }
+        return;
+      }
       accountRequest?.abort();
       accountRequest = null;
       accountHandle = next;
@@ -667,7 +694,7 @@ function initTrophies() {
 
       onlineEarned = null;
       onlineError = false;
-      accountTheme = null;
+      accountTheme = savedTheme ?? null;
       by("trophy-account").hidden = !next || tab === "themes";
       void loadAccountTrophies();
       refresh();

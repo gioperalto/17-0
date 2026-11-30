@@ -12,6 +12,10 @@
       }
     } catch { /* Solo play and browser trophies remain available offline. */ }
   }
+  addEventListener("pagehide", () => {
+    ++generation;
+    globalThis.trophies?.setAccount(undefined);
+  });
   addEventListener("pageshow", ({persisted}) => { if (persisted) void refreshAccount(); });
   void refreshAccount();
 })();
