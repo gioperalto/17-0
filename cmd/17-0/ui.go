@@ -16,6 +16,9 @@ import (
 //go:embed web/index.html web/home-online.html web/head-to-head.html web/trophy-room.html web/draft.css web/draft.js web/h5-ads.js web/trophies.css web/trophies.js web/bulma.min.css web/field.svg web/home-playboard.png web/h2h-*.js web/h2h-*.css
 var draftUI embed.FS
 
+//go:embed web/ads.txt
+var adsTxt string
+
 const searchSiteOrigin = "https://17-0.top"
 
 var publicProfileHandle = regexp.MustCompile(`^[a-z0-9-]{1,64}$`)
@@ -53,6 +56,7 @@ func registerSearchDiscovery(mux *http.ServeMux, online bool) {
 	}
 	serve("/robots.txt", "text/plain; charset=utf-8", robots)
 	serve(sitemapPath, "application/xml; charset=utf-8", sitemap)
+	serve("/ads.txt", "text/plain; charset=utf-8", adsTxt)
 }
 
 func registerUI(mux *http.ServeMux, origin string, online bool) {
