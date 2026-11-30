@@ -28,10 +28,11 @@
   <link rel="stylesheet" href="/assets/draft.css">
   <link rel="stylesheet" href="/assets/trophies.css">
   <script src="/assets/trophies.js" defer></script>
+  <script src="/assets/h5-ads.js" defer></script>
   <script src="/assets/draft.js" defer></script>
   <!-- online-assets -->
 </head>
-<body>
+<body class="solo-page">
   <header class="masthead">
     <div class="shell masthead-inner">
       <span class="wordmark" id="game-wordmark">17–0</span>
@@ -134,8 +135,8 @@
       </footer>
     </section>
   </main>
-  <dialog id="results-dialog" aria-labelledby="results-title" aria-describedby="results-record results-grade-label results-grade results-difficulty">
-    <div class="results-heading">
+  <dialog id="results-dialog" aria-labelledby="results-title" aria-describedby="results-record results-grade-label results-grade results-difficulty" class="modal-card">
+    <div class="results-heading modal-card-head">
       <h2 id="results-title" class="eyebrow" tabindex="-1" autofocus>Projected record</h2>
       <button type="button" class="button secondary results-close" id="close-results" aria-label="Close results">×</button>
     </div>
@@ -182,5 +183,6 @@
     <!-- tip-jar -->
   </dialog>
   <!-- trophy-room -->
+  <div id="ad-footer-slot" aria-hidden="true"></div>
 </body>
 </html>

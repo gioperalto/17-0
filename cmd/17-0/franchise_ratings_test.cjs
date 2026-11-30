@@ -158,7 +158,7 @@ test('copies only the card link, offers selectable fallback and resets share UI'
   ui.run(`view = {mode:'pro',complete:true,results:{wins:17,losses:0,recap:'Recap',grade:'S+',grade_tone:'gold',
     share:{url:'https://game.example/share/pro/17',intent_url:'https://x.com/intent/tweet?url=share'}}}; openResults()`);
   assert.equal(ui.get('results-difficulty').textContent, 'Pro · Hard');
-  assert.equal(ui.get('results-dialog').className, 'results-pro');
+  assert.equal(ui.get('results-dialog').className, 'modal-card results-pro');
   assert.equal(ui.get('share-x').attrs.href,'https://x.com/intent/tweet?url=share');
   await ui.get('copy-result').listeners.click();
   assert.equal(ui.get('manual-share').hidden,false);

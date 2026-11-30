@@ -2,8 +2,10 @@ package main
 
 import (
 	"bytes"
+	"crypto/rand"
 	"crypto/sha256"
 	"embed"
+	"encoding/base64"
 	"fmt"
 	"html"
 	"net/http"
@@ -11,7 +13,7 @@ import (
 	"time"
 )
 
-//go:embed web/index.html web/home-online.html web/head-to-head.html web/trophy-room.html web/draft.css web/draft.js web/trophies.css web/trophies.js web/bulma.min.css web/field.svg web/home-playboard.png web/h2h-*.js web/h2h-*.css
+//go:embed web/index.html web/home-online.html web/head-to-head.html web/trophy-room.html web/draft.css web/draft.js web/h5-ads.js web/trophies.css web/trophies.js web/bulma.min.css web/field.svg web/home-playboard.png web/h2h-*.js web/h2h-*.css
 var draftUI embed.FS
 
 const searchSiteOrigin = "https://17-0.top"
@@ -55,6 +57,8 @@ func registerSearchDiscovery(mux *http.ServeMux, online bool) {
 
 func registerUI(mux *http.ServeMux, origin string, online bool) {
 	registerSearchDiscovery(mux, online)
+	ads := configuredH5Ads()
+	ads.register(mux)
 	type uiAsset struct {
 		path, name, mime string
 		body             []byte
@@ -62,6 +66,7 @@ func registerUI(mux *http.ServeMux, origin string, online bool) {
 	assets := []uiAsset{
 		{path: "/assets/draft.css", name: "draft.css", mime: "text/css; charset=utf-8"},
 		{path: "/assets/draft.js", name: "draft.js", mime: "text/javascript; charset=utf-8"},
+		{path: "/assets/h5-ads.js", name: "h5-ads.js", mime: "text/javascript; charset=utf-8"},
 		{path: "/assets/trophies.css", name: "trophies.css", mime: "text/css; charset=utf-8"},
 		{path: "/assets/trophies.js", name: "trophies.js", mime: "text/javascript; charset=utf-8"},
 		{path: "/assets/h2h-lobby.css", name: "h2h-lobby.css", mime: "text/css; charset=utf-8"},
@@ -122,6 +127,15 @@ func registerUI(mux *http.ServeMux, origin string, online bool) {
 			w.Header().Set("X-Content-Type-Options", "nosniff")
 			w.Header().Set("Cache-Control", "no-cache")
 			w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+			if path == "/{$}" && ads.forRequest(r).Enabled {
+				var random [18]byte
+				_, _ = rand.Read(random[:])
+				nonce := base64.StdEncoding.EncodeToString(random[:])
+				// Only our embedded markup and static fragments reach this response.
+				response = bytes.ReplaceAll(response, []byte("<script "), []byte(`<script nonce="`+nonce+`" `))
+				w.Header().Set("Content-Security-Policy", h5AdsPagePolicy(nonce))
+				w.Header().Set("Cache-Control", "no-store")
+			}
 			http.ServeContent(w, r, name, time.Time{}, bytes.NewReader(response))
 		})
 	}

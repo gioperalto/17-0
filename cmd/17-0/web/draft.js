@@ -318,7 +318,7 @@ function openResults() {
   const chip = byID("results-grade");
   chip.textContent = results.grade;
   chip.className = `record-grade tone-${results.grade_tone}`;
-  resultsDialog.className = view.mode === "pro" ? "results-pro" : "";
+  resultsDialog.className = view.mode === "pro" ? "modal-card results-pro" : "modal-card";
   byID("results-difficulty").textContent = view.mode === "pro" ? "Pro · Hard" : "Standard";
   clearShare();
   if (results.share) {
@@ -556,7 +556,7 @@ function resetDraft() {
   const grade = byID("results-grade");
   grade.textContent = "";
   grade.className = "record-grade";
-  resultsDialog.className = "";
+  resultsDialog.className = "modal-card";
   byID("results-difficulty").textContent = "";
   clearShare();
   clearResultsRecap();
