@@ -286,8 +286,9 @@ func (api *gameAPI) makeSeasonResults(s gameState, roster []gameSlot) *gameResul
 	for _, slot := range roster {
 		names[slot.Pick.Player.ID] = slot.Pick.Player.Name
 	}
-	result := &gameResults{Wins: season.Wins, Losses: season.Losses, Recap: simulation.Recap(season, names), Timeline: seasonTimeline(season, names)}
+	result := &gameResults{Wins: season.Wins, Losses: season.Losses, Timeline: seasonTimeline(season, names)}
 	result.Grade, result.GradeTone = resultGrade(season.Wins)
+	result.Recap = seasonRecap(result.Grade, season, names)
 	result.Share = makeResultShare(api.shareKey, api.shareOrigin, s.Mode, season.Wins, time.Now())
 	result.Achievements = signAchievements(api.shareKey, api.shareOrigin, seasonAchievements(s.Mode, season))
 	return result

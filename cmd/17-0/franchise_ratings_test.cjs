@@ -111,13 +111,15 @@ test('grades every valid final record, never an incomplete draft', () => {
   assert.equal(new Set(tones.values()).size, 7);
 });
 
-test('shows all played games, distinguishes flips and clears results on reset', () => {
+test('shows all played games and absences without counterfactuals, and clears results on reset', () => {
   for (const mode of ['standard', 'pro']) {
     const ui = board();
     ui.run(`view = {mode:'${mode}', complete:true, roster:[{slot:'QB',pick:{player:{name:'Casey'}}}],
       results:{wins:16, losses:1, recap:'Recap\\n\\nInjury details', timeline:Array.from({length:17}, (_, i) => ({
         number:i+1, opponent:'Opponent', venue:i===7?'neutral':'home', won:i!==7, wins:i+1-(i>=7), losses:+(i>=7),
-        absences:i===7?[{player:'Casey',decisive:true},{player:'Taylor',decisive:false}]:[]
+        ...('${mode}' === 'standard'
+          ? {injuries:i===7?[{player:'Casey'},{player:'Taylor'}]:[]}
+          : {absences:i===7?[{player:'Casey',decisive:true},{player:'Taylor',decisive:false}]:[]})
       }))}}; openResults()`);
     const timeline = ui.get('results-timeline');
     assert.equal(ui.get('results-recap').hidden, true);
@@ -134,8 +136,7 @@ test('shows all played games, distinguishes flips and clears results on reset', 
     assert.equal(gameHeader.children[1].textContent, 'Loss');
     assert.equal(gameHeader.children[2].textContent, '7–1 overall');
     assert.equal(timeline.children[0].children[0].children[1].className, 'game-outcome game-win');
-    assert.match(timeline.children[7].textContent, /Casey out — returning alone would have flipped/);
-    assert.match(timeline.children[7].textContent, /Taylor out — returning alone would not have flipped/);
+    assert.deepEqual(Array.from(timeline.children[7].children[1].children, row => row.textContent), ['Casey out', 'Taylor out']);
     assert.equal(ui.get('results-roster').textContent, 'QB: Casey');
     ui.get('close-results').listeners.click();
     assert.equal(ui.get('results-recap').hidden, true);

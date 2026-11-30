@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/gioperalto/17-0/internal/catalog"
@@ -58,6 +59,10 @@ func TestGameResultsOnlyAfterFinalPick(t *testing.T) {
 					if err := json.Unmarshal(v["results"], &result); err != nil || result.Wins != 16 || result.Losses != 1 || len(result.Timeline) != 17 || result.Timeline[4].Won || len(result.Timeline[4].Absences) != 0 {
 						t.Fatalf("unexpected results: %s", v["results"])
 					}
+					intro, record, ok := strings.Cut(result.Recap, "\n\n")
+					if !ok || !strings.Contains(intro, "One Sunday") || !strings.HasPrefix(record, "You finished 16–1.") {
+						t.Fatalf("missing grade S opener before record: %q", result.Recap)
+					}
 					repeat, _ := postGame(t, host, "pick", req, 200)
 					if string(repeat["results"]) != string(v["results"]) {
 						t.Fatal("retry changed season results")
@@ -65,6 +70,49 @@ func TestGameResultsOnlyAfterFinalPick(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestSeasonRecapOpeningForEveryGrade(t *testing.T) {
+	seen := make(map[string]string)
+	for wins := 0; wins <= simulation.Games; wins++ {
+		grade, _ := resultGrade(wins)
+		season := simulation.Season{Wins: wins, Losses: simulation.Games - wins}
+		if wins < simulation.Games {
+			season.FirstLoss = 1
+		}
+		opening, rest, ok := strings.Cut(seasonRecap(grade, season, nil), "\n\n")
+		if !ok || opening == "" || rest != simulation.Recap(season, nil) {
+			t.Fatalf("grade %s: missing distinct opening before the factual recap", grade)
+		}
+		if prev, exists := seen[opening]; exists && prev != grade {
+			t.Fatalf("grades %s and %s share an opening", prev, grade)
+		}
+		if grade == "S+" && (!strings.Contains(opening, "’72 Dolphins") || !strings.Contains(opening, "17-game")) {
+			t.Fatalf("perfect-season opening lost its historical nod: %q", opening)
+		}
+		seen[opening] = grade
+	}
+	if len(seen) != 7 {
+		t.Fatalf("expected seven distinct grade openings, got %d", len(seen))
+	}
+}
+
+func TestSeasonTimelineDoesNotExposeInjuryCounterfactual(t *testing.T) {
+	var season simulation.Season
+	season.Games[0].Absent = []string{"qb", "te"}
+	season.Games[0].CostWin = []string{"qb"}
+	body, err := json.Marshal(seasonTimeline(season, map[string]string{"qb": "Casey", "te": "Taylor"})[0])
+	if err != nil || !strings.Contains(string(body), `"injuries":[{"player":"Casey"},{"player":"Taylor"}]`) {
+		t.Fatalf("expected both injuries without outcome hints: %s (%v)", body, err)
+	}
+	// A tab running the old renderer interprets a missing decisive flag as false.
+	// It must not see names-only data in the field it uses for counterfactuals.
+	var legacy struct {
+		Absences []json.RawMessage `json:"absences"`
+	}
+	if err := json.Unmarshal(body, &legacy); err != nil || len(legacy.Absences) != 0 || strings.Contains(string(body), `"decisive"`) {
+		t.Fatalf("legacy renderer could show a false claim: %s (%v)", body, err)
 	}
 }
 

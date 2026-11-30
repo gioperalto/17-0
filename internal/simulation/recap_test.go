@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestRecapUsesEnteringRecordAndOnlyCreditsAFlippedResult(t *testing.T) {
+func TestRecapUsesEnteringRecordAndLeavesInjuryImpactUnstated(t *testing.T) {
 	var draws [Games]float64
 	for i := range draws {
 		draws[i] = .5
@@ -25,13 +25,13 @@ func TestRecapUsesEnteringRecordAndOnlyCreditsAFlippedResult(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := Recap(season, map[string]string{"qb": "Casey Quarterback", "te": "Taylor Tight End", "wr": "Wes Receiver"})
-	for _, want := range []string{"16–1", "Game 8", "7–0", "9-game winning run", "Casey Quarterback missed Game 8 with an injury", "available again in Game 9", "Taylor Tight End missed Games 8–9", "available again in Game 10", "Wes Receiver missed Game 17", "no return was recorded", "Having Casey Quarterback available would have flipped"} {
+	for _, want := range []string{"16–1", "Game 8", "7–0", "9-game winning run", "Casey Quarterback missed Game 8 with an injury", "available again in Game 9", "Taylor Tight End missed Games 8–9", "available again in Game 10", "Wes Receiver missed Game 17", "no return was recorded"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("recap missing %q: %s", want, got)
 		}
 	}
-	if strings.Contains(got, "Having Taylor Tight End available would have flipped") {
-		t.Errorf("recap credited a noncausal absence: %s", got)
+	if strings.Contains(got, "flipped") {
+		t.Errorf("recap exposed a counterfactual: %s", got)
 	}
 	if strings.Contains(strings.ToLower(got), "simulat") {
 		t.Errorf("recap uses simulation labels: %s", got)

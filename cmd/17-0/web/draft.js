@@ -605,12 +605,11 @@ function revealResults() {
       el("span", game.won ? "Win" : "Loss", `game-outcome ${game.won ? "game-win" : "game-loss"}`),
       el("span", `${game.wins}–${game.losses} overall`, "game-record"));
     row.append(header);
-    if (game.absences?.length) {
+    const injuries = game.injuries ?? game.absences;
+    if (injuries?.length) {
       const list = el("ul");
-      for (const {player, decisive} of game.absences) {
-        const detail = decisive ? " — returning alone would have flipped this loss" :
-          game.won ? "" : " — returning alone would not have flipped this loss";
-        list.append(el("li", `${player} out${detail}`));
+      for (const {player} of injuries) {
+        list.append(el("li", `${player} out`));
       }
       row.append(list);
     }

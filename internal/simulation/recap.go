@@ -30,7 +30,7 @@ func Recap(season Season, playerNames map[string]string) string {
 		}
 		return "An unavailable player"
 	}
-	var spans, flips []string
+	var spans []string
 	for i, game := range season.Games {
 		for _, id := range game.Absent {
 			if i > 0 && slices.Contains(season.Games[i-1].Absent, id) {
@@ -52,15 +52,9 @@ func Recap(season Season, playerNames map[string]string) string {
 			}
 			spans = append(spans, text+".")
 		}
-		for _, id := range game.CostWin {
-			flips = append(flips, fmt.Sprintf("Having %s available would have flipped the Game %d loss to a win.", name(id), i+1))
-		}
 	}
 	if len(spans) > 0 {
 		story = append(story, strings.Join(spans, " "))
-		if len(flips) > 0 {
-			story = append(story, strings.Join(flips, " "))
-		}
 	}
 	return strings.Join(story, "\n\n")
 }
