@@ -93,21 +93,14 @@ main.shell { padding-block: 1.5rem 3rem; }
 .draft-footer { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem 1rem; margin-top: 1rem; }
 .completion { padding: .8rem; background: var(--signal); border-radius: .35rem; font-weight: 700; }
 
-.solo-page { --ad-footer-height: calc(90px + env(safe-area-inset-bottom, 0px)); padding-bottom: var(--ad-footer-height); }
-#ad-footer-slot {
-  position: fixed;
-  inset: auto 0 0;
-  min-height: var(--ad-footer-height);
-}
-#ad-footer-slot:empty { pointer-events: none; }
-
 #results-dialog {
+  --results-bottom-clearance: calc(90px + env(safe-area-inset-bottom, 0px));
   position: fixed;
-  inset: .75rem 0 calc(var(--ad-footer-height) + .75rem);
+  inset: .75rem 0 calc(var(--results-bottom-clearance) + .75rem);
   box-sizing: border-box;
   margin: auto;
   width: min(38rem, calc(100% - 2rem));
-  max-height: min(75vh, calc(100% - var(--ad-footer-height) - 1.5rem));
+  max-height: min(75vh, calc(100% - var(--results-bottom-clearance) - 1.5rem));
   padding: clamp(1rem, 4vw, 1.75rem);
   overflow: auto;
   overscroll-behavior: contain;

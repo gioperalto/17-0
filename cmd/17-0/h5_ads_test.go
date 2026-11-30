@@ -9,15 +9,14 @@ import (
 	"testing"
 )
 
-func TestSoloAdLayoutMarkup(t *testing.T) {
+func TestSoloResultsLayoutWithoutAdFooter(t *testing.T) {
 	mux := http.NewServeMux()
 	registerUI(mux, "https://17-0.top", true)
 	w := httptest.NewRecorder()
 	mux.ServeHTTP(w, httptest.NewRequest("GET", "/", nil))
 	page := w.Body.String()
-	slot := strings.Index(page, `<div id="ad-footer-slot" aria-hidden="true"></div>`)
-	if slot < strings.LastIndex(page, `</dialog>`) || slot < 0 || strings.Count(page, `id="ad-footer-slot"`) != 1 {
-		t.Fatal("expected a single empty footer slot outside all dialogs")
+	if strings.Contains(page, `id="ad-footer-slot"`) || strings.Contains(page, `data-ad-slot=`) {
+		t.Fatal("homepage must not reserve or render a footer ad slot")
 	}
 	if !regexp.MustCompile(`<dialog id="results-dialog"[^>]*class="modal-card"`).MatchString(page) {
 		t.Fatal("expected native results dialog with Bulma modal-card class")

@@ -1,6 +1,6 @@
 # AdSense layout and H5 Ads readiness (M67)
 
-The solo page reserves a fixed bottom slot of at least 90 px, plus any bottom safe-area inset. It is empty and noninteractive. The native results dialog (including the expanded recap) scrolls internally and stays above the slot at no more than 75% of the viewport height. The visual treatments for Standard and Pro are unchanged. This milestone does not create a display ad unit, enable Auto ads, offer a rewarded ad in gameplay, or add a reward to any server state.
+The solo page has no display-ad footer or reserved footer space. The native results dialog (including the expanded recap) scrolls internally, stays clear of the bottom of the viewport, and is capped at 75% of the viewport height. The visual treatments for Standard and Pro are unchanged. H5 Ads readiness does not enable Auto ads, offer a rewarded ad in gameplay, or add a reward to any server state.
 
 ## Configuration
 
